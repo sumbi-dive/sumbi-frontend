@@ -1,15 +1,18 @@
 import * as THREE from 'three';
 import { SoundEngine } from './audio/sound';
+import { DiveFlow } from './dive/flow';
 import { persist, save } from './save';
 import { Controls, isTouch } from './sea/controls';
 import { DiverBody } from './sea/diver';
+import { Hands } from './sea/hands';
 import { Hud } from './sea/hud';
-import { BUBBLE_VENT, LINE_POS, PLATE_DEPTH, SEABED_DEPTH, SeaScene } from './sea/scene';
+import { BUBBLE_VENT, SEABED_DEPTH, SeaScene } from './sea/scene';
 import { Splash } from './sea/splash';
 import { loadTuning } from './sea/tuning';
+import { Overlay } from './ui/overlay';
 import './style.css';
 
-// 3단계 소리: 1인칭으로 줄을 따라 내려가며 빛과 색, 소리로 바다를 느껴요
+// 4-1단계: 브리드업 → 입수 → 이퀄라이징 → 몸의 신호 → 수면 프로토콜 → 휴식, 다이빙 한 번의 흐름
 
 const tuning = loadTuning();
 const touch = isTouch();
@@ -29,7 +32,13 @@ const sound = new SoundEngine(BUBBLE_VENT);
 sound.setMuted(save.muted);
 world.setViewport(window.innerHeight, tuning.fov);
 
+// 1인칭 손: 카메라에 붙여요
+const hands = new Hands();
+camera.add(hands.group);
+world.scene.add(camera);
+
 let running = false;
+let started = false;
 
 const hud = new Hud(
   document.getElementById('hud')!,
@@ -37,6 +46,10 @@ const hud = new Hud(
   touch,
   () => {
     sound.start();
+    if (!started) {
+      started = true;
+      flow.begin();
+    }
     if (touch) {
       running = true;
       hud.showIntro(false);
@@ -56,14 +69,38 @@ hud.setMuted(save.muted);
 window.addEventListener('pointerdown', () => sound.start());
 window.addEventListener('keydown', () => sound.start());
 
+const overlay = new Overlay(
+  document.getElementById('hud')!,
+  {
+    onGo: () => flow.go(),
+    onEqualize: () => flow.equalize(),
+    onWrist: (on) => (flow.wrist = on),
+    onProtocol: (id) => flow.protocolStep(id),
+    onPause: (p) => (flow.paused = p),
+  },
+  touch,
+);
+const flow = new DiveFlow(body, sound, splash, overlay);
+
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || !running || overlay.paused) return;
+  if (e.key === 'Enter') flow.go();
+  else if (e.code === 'KeyE') flow.equalize();
+  else if (e.code === 'KeyQ' && flow.phase === 'dive') overlay.setWrist(true);
+  else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) overlay.pressProtocolSlot(Number(e.code.slice(5)) - 1);
+});
+window.addEventListener('keyup', (e) => {
+  if (e.code === 'KeyQ') overlay.setWrist(false);
+});
+
 const controls = new Controls(renderer.domElement, hud.kickButton, {
   look: (dx, dy) => running && body.look(dx, dy, tuning),
-  kick: (on) => (body.kicking = running && on),
+  kick: (on) => flow.hold(running && on),
   lockChange: (locked) => {
     running = locked;
     hud.showIntro(!locked, true);
   },
-  dragMode: () => hud.setNotice('이 브라우저는 마우스 잠금을 막아서, 화면을 누른 채 끌어서 둘러보고 스페이스로 핀킥해요'),
+  dragMode: () => hud.setNotice('이 브라우저는 마우스 잠금을 막아서, 화면을 누른 채 끌어서 둘러보고 스페이스로 숨·핀킥해요'),
   toggleTuning: () => hud.toggleTuning(),
 });
 
@@ -74,17 +111,6 @@ window.addEventListener('resize', () => {
   world.setViewport(window.innerHeight, tuning.fov);
 });
 
-function hintFor(): string {
-  const d = body.depth;
-  if (d < 0.05) return '아래를 보고 핀킥하면 물속으로 들어가요';
-  if (d >= PLATE_DEPTH - 0.2) {
-    const nearLine = Math.hypot(body.position.x - LINE_POS.x, body.position.z - LINE_POS.y) < 1.5;
-    return nearLine ? '바닥 플레이트예요. 위를 보고 핀킥해서 올라가요' : '바닥이에요. 줄은 이 근처에 있어요. 둘러보고 위를 보며 올라가요';
-  }
-  if (!body.kicking && body.velocity.y > 0.05 && d < 6) return '얕은 곳에서는 몸이 저절로 떠올라요';
-  return '';
-}
-
 const clock = new THREE.Clock();
 let wasUnder = false;
 let lastCross = -10;
@@ -93,7 +119,12 @@ renderer.setAnimationLoop(() => {
   // 탭을 오래 비웠다 돌아와도 한 번에 튀지 않게
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
-  if (running) body.update(dt, tuning);
+  const active = running && !overlay.paused;
+  if (active) {
+    flow.update(dt);
+    body.update(dt, tuning);
+  }
+  hands.update(active ? dt : 0, flow.handsState());
   body.applyTo(camera, tuning, time);
   if (lastFov !== tuning.fov) {
     lastFov = tuning.fov;
@@ -123,9 +154,9 @@ renderer.setAnimationLoop(() => {
     volume: tuning.volume,
     heartVolume: tuning.heartVolume,
   });
-  hud.update(body.depth, body.underwaterTime, body.speed, running ? hintFor() : '');
+  hud.update(body.depth, body.underwaterTime, body.speed, running ? flow.hint : '');
   renderer.render(world.scene, camera);
 });
 
 // 개발 중에만: 콘솔에서 위치를 바로 옮겨 확인할 수 있게 (예: __sumbi.body.position.y = -5)
-if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound } });
+if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow } });

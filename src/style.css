@@ -27,7 +27,7 @@ html, body {
 }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
-#hud button, #hud .panel, #hud .intro { pointer-events: auto; }
+#hud button, #hud .panel, #hud .intro, #hud .overlay-card { pointer-events: auto; }
 
 button { font: inherit; cursor: pointer; border: 0; color: inherit; }
 .hidden { display: none !important; }
@@ -116,9 +116,11 @@ kbd { font: inherit; font-size: 11px; padding: 1px 5px; border: 1px solid curren
   position: absolute;
   inset: 0;
   display: grid;
-  place-items: center;
+  place-items: safe center;
   padding: 20px;
   background: rgba(40, 48, 52, 0.35);
+  /* 화면이 낮으면 카드를 스크롤해서 볼 수 있게 */
+  overflow-y: auto;
 }
 .card {
   width: min(420px, 100%);
@@ -177,4 +179,122 @@ kbd { font: inherit; font-size: 11px; padding: 1px 5px; border: 1px solid curren
   0% { opacity: 0.95; transform: translateY(0); }
   70% { opacity: 0.8; }
   100% { opacity: 0; transform: translateY(18vh); }
+}
+
+/* ── 4-1 다이빙 흐름 ── */
+
+/* 산소가 모자라면 좁아지는 시야 */
+.tunnel {
+  --r: 62%;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse 80% 75% at 50% 50%, transparent calc(var(--r) - 18%), rgba(1, 8, 14, 0.96) var(--r));
+}
+.tunnel.pulse { animation: tunnel-pulse 0.45s ease-out; }
+@keyframes tunnel-pulse {
+  0% { opacity: 0.85; --r: 48%; }
+  100% { }
+}
+.blackout { position: fixed; inset: 0; pointer-events: none; background: #010407; opacity: 0; }
+
+/* 브리드업 */
+.breath {
+  position: absolute;
+  left: 50%;
+  bottom: max(70px, calc(env(safe-area-inset-bottom) + 50px));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.ring { width: 132px; height: 132px; border-radius: 50%; border: 1.5px dashed rgba(255, 255, 255, 0.7); display: grid; place-items: center; }
+.circle {
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.35));
+  box-shadow: 0 0 40px rgba(255, 255, 255, 0.35);
+  display: grid;
+  place-items: center;
+  will-change: transform;
+}
+.circle span { font-weight: 700; font-size: 17px; color: var(--ink); }
+.breath .sub { margin: 0; color: #fff; font-size: 14px; text-shadow: 0 1px 8px rgba(0, 30, 45, 0.6); }
+.go {
+  min-width: 150px;
+  padding: 12px 24px;
+  border-radius: 999px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.35);
+  color: rgba(255, 255, 255, 0.85);
+  transition: all 0.4s;
+}
+.go.ready { background: #fff; color: var(--ink); box-shadow: 0 6px 24px rgba(0, 40, 60, 0.25); }
+.go:disabled { cursor: default; }
+
+/* 물속 버튼 */
+.actions {
+  position: absolute;
+  left: 18px;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.act { padding: 11px 14px; border-radius: 14px; background: var(--glass); font-weight: 700; font-size: 14px; text-align: left; }
+.act.on { background: #fff; }
+.act.pulse { background: #fff3cf; animation: act-pulse 1.1s ease-in-out infinite; }
+.act.pain { background: #ffd6d6; }
+@keyframes act-pulse { 50% { box-shadow: 0 0 0 8px rgba(255, 255, 255, 0); } 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.7); } }
+
+/* 수면 프로토콜 */
+.protocol {
+  position: absolute;
+  left: 50%;
+  bottom: max(70px, calc(env(safe-area-inset-bottom) + 50px));
+  transform: translateX(-50%);
+  width: min(92vw, 420px);
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--glass);
+  backdrop-filter: blur(10px);
+  text-align: center;
+}
+.ptimer { height: 4px; border-radius: 2px; background: rgba(0, 0, 0, 0.08); margin: 8px 0 12px; overflow: hidden; }
+.ptimer b { display: block; height: 100%; background: #2ec4b6; transition: width 0.2s linear; }
+.pbtns { display: flex; gap: 8px; }
+.pbtn { flex: 1; padding: 12px 4px; border-radius: 12px; background: #fff; font-weight: 700; font-size: 14px; display: flex; flex-direction: column; gap: 3px; align-items: center; }
+.pbtn small { font-size: 11px; opacity: 0.45; font-weight: 500; }
+.pbtn.done { background: #2ec4b6; color: #fff; }
+.psub { margin: 10px 0 0; font-size: 13px; color: var(--ink-soft); }
+
+/* 카드 알림 */
+.toasts {
+  position: absolute;
+  right: 16px;
+  top: calc(max(16px, env(safe-area-inset-top)) + 46px);
+  width: min(320px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.toast { padding: 12px 14px; border-radius: 16px; background: var(--glass); backdrop-filter: blur(10px); animation: toast-in 0.45s ease-out; transition: opacity 0.6s, transform 0.6s; }
+.toast.out { opacity: 0; transform: translateY(-6px); }
+.toast.rule { border-left: 4px solid #2ec4b6; }
+.toast .ttl { margin: 2px 0 0; font-weight: 700; font-size: 15px; }
+.toast .body { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
+
+.overlay-card { position: absolute; inset: 0; display: grid; place-items: safe center; overflow-y: auto; padding: 20px; background: rgba(2, 20, 30, 0.35); }
+.overlay-card .card h2 { margin: 6px 0 10px; font-size: 20px; }
+
+/* 브리드업 원이나 프로토콜 버튼이 떠 있을 때는 안내를 그 위로 올려요 */
+body[data-phase='breathe'] .hint { bottom: calc(max(70px, env(safe-area-inset-bottom) + 50px) + 250px); }
+body[data-phase='protocol'] .hint { bottom: calc(max(70px, env(safe-area-inset-bottom) + 50px) + 190px); }
+/* 좁은 화면에서는 물속 버튼과 겹치지 않게 */
+@media (max-width: 600px) {
+  body[data-phase='dive'] .hint { bottom: 150px; }
 }

@@ -3,13 +3,17 @@ import { LINE_POS, SEABED_DEPTH, WORLD_RADIUS } from './scene';
 import type { Tuning } from './tuning';
 
 /** 수면에 떠 있을 때 눈 높이 (m). 머리가 살짝 물 밖에 나와 있어요 */
-const FLOAT_EYE = 0.25;
+export const FLOAT_EYE = 0.25;
 /** 바닥에 너무 붙지 않게 */
 const BED_GAP = 0.5;
 
 /**
  * 1인칭 다이버의 몸: 위치, 속도, 바라보는 방향.
  * 수심은 눈 위치 기준이에요 (y가 아래로 갈수록 음수).
+ *
+ * mode
+ * - float: 수면에 떠서 숨 쉬는 중. 핀킥으로 움직이지 않아요
+ * - swim: 물속. 바라보는 방향으로 핀킥해요
  */
 export class DiverBody {
   readonly position = new THREE.Vector3(1.4, FLOAT_EYE, 0.8);
@@ -17,19 +21,33 @@ export class DiverBody {
   /** 좌우 (라디안) */
   yaw = 0;
   /** 위아래 (라디안). 음수면 아래를 봐요 */
-  pitch = -1.0;
+  pitch = -0.35;
   kicking = false;
+  mode: 'float' | 'swim' = 'float';
+  /** 귀가 아파서 더 내려갈 수 없어요 */
+  blockDown = false;
+  /** 숨을 들이쉬면 몸이 살짝 떠올라요 (0~1) */
+  breathLift = 0;
+  /** 이 값이 있으면 고개가 저절로 그쪽으로 돌아가요 (덕다이브) */
+  pitchTarget: number | null = null;
+  /** 시야각을 잠깐 줄여요 (귀 통증으로 화면이 조이는 느낌) */
+  fovOffset = 0;
   /** 물속에 있었던 시간 (초) */
   underwaterTime = 0;
+  /** 발차기 횟수. 바뀔 때마다 물 가르는 소리를 내요 */
+  strokes = 0;
   private kickPhase = 0;
   private kickAmount = 0;
   private lastStroke = 0;
-  /** 발차기 횟수. 바뀔 때마다 물 가르는 소리를 내요 */
-  strokes = 0;
+  private shake = 0;
   private forward = new THREE.Vector3();
 
   constructor() {
-    // 처음엔 줄 쪽을 바라봐요
+    this.faceLine();
+  }
+
+  /** 다이빙 줄 쪽을 바라봐요 */
+  faceLine() {
     this.yaw = Math.atan2(-(LINE_POS.x - this.position.x), -(LINE_POS.y - this.position.z));
   }
 
@@ -41,10 +59,21 @@ export class DiverBody {
     return this.velocity.length();
   }
 
+  get kickLevel() {
+    return this.kickAmount;
+  }
+
   look(dx: number, dy: number, t: Tuning) {
     const k = 0.0022 * t.lookSpeed;
     this.yaw -= dx * k;
-    this.pitch = THREE.MathUtils.clamp(this.pitch - dy * k, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
+    if (this.pitchTarget === null) {
+      this.pitch = THREE.MathUtils.clamp(this.pitch - dy * k, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
+    }
+  }
+
+  /** 몸이 움찔해요 (횡격막 수축) */
+  jolt(amount = 1) {
+    this.shake = Math.max(this.shake, amount);
   }
 
   /** 바라보는 방향 */
@@ -58,40 +87,52 @@ export class DiverBody {
     const v = this.velocity;
     const underwater = p.y < 0;
 
-    // 핀킥: 바라보는 방향으로 밀어줘요
-    if (this.kicking) {
-      const dir = this.facing();
-      // 물 밖에서는 아래로만 잠길 수 있어요 (덕다이브)
-      if (!underwater && dir.y > 0) dir.y = 0;
-      v.addScaledVector(dir, t.kick * dt);
+    if (this.pitchTarget !== null) {
+      this.pitch += (this.pitchTarget - this.pitch) * Math.min(1, dt * 3.5);
+      if (Math.abs(this.pitchTarget - this.pitch) < 0.02) this.pitchTarget = null;
     }
 
-    // 부력: 얕을수록 떠올라요. 부력 0 수심보다 깊으면 살짝 가라앉아요
-    if (underwater) {
-      const b = t.buoyancy * (1 - this.depth / t.neutralDepth);
-      v.y += b * dt;
-    } else if (!this.kicking) {
-      // 물 밖에서 가만히 있으면 수면 높이로 돌아와요. 핀킥하는 동안에는 덕다이브를 막지 않아요
-      v.y += (FLOAT_EYE - p.y) * 3 * dt;
-      v.y *= 1 - Math.min(1, 3 * dt);
-    }
+    if (this.mode === 'float') {
+      // 수면에 떠서 숨 쉬는 중: 숨에 맞춰 살짝 오르내리고 제자리에 머물러요
+      const target = FLOAT_EYE + this.breathLift * 0.06;
+      v.y += (target - p.y) * 6 * dt;
+      v.multiplyScalar(Math.max(0, 1 - 3 * dt));
+      p.addScaledVector(v, dt);
+    } else {
+      // 핀킥: 바라보는 방향으로 밀어줘요
+      if (this.kicking) {
+        const dir = this.facing();
+        if (!underwater && dir.y > 0) dir.y = 0;
+        v.addScaledVector(dir, t.kick * dt);
+      }
 
-    // 물 저항
-    v.multiplyScalar(Math.max(0, 1 - t.drag * dt));
-    p.addScaledVector(v, dt);
+      // 부력: 얕을수록 떠올라요. 부력 0 수심보다 깊으면 살짝 가라앉아요
+      if (underwater) {
+        const b = t.buoyancy * (1 - this.depth / t.neutralDepth);
+        v.y += b * dt;
+        // 귀가 아플 때 힘을 빼면 몸이 조금 떠올라요
+        if (this.blockDown && !this.kicking) v.y += 0.3 * dt;
+      } else if (!this.kicking) {
+        v.y += (FLOAT_EYE - p.y) * 3 * dt;
+        v.y *= 1 - Math.min(1, 3 * dt);
+      }
+
+      v.multiplyScalar(Math.max(0, 1 - t.drag * dt));
+      if (this.blockDown && v.y < 0) v.y = 0;
+      p.addScaledVector(v, dt);
+    }
 
     // 수면 위로 튀어나가지 않게
-    if (p.y > FLOAT_EYE) {
-      p.y = FLOAT_EYE;
+    const top = FLOAT_EYE + 0.08;
+    if (p.y > top) {
+      p.y = top;
       if (v.y > 0) v.y = 0;
     }
-    // 바닥
     const floor = -SEABED_DEPTH + BED_GAP;
     if (p.y < floor) {
       p.y = floor;
       if (v.y < 0) v.y = 0;
     }
-    // 너무 멀리 가지 않게
     const r = Math.hypot(p.x, p.z);
     if (r > WORLD_RADIUS) {
       p.x *= WORLD_RADIUS / r;
@@ -100,24 +141,34 @@ export class DiverBody {
 
     this.underwaterTime = underwater ? this.underwaterTime + dt : 0;
 
-    // 발차기 리듬 (시야 흔들림에 써요)
-    this.kickAmount += ((this.kicking ? 1 : 0) - this.kickAmount) * Math.min(1, dt * 4);
+    // 발차기 리듬 (시야 흔들림과 소리에 써요)
+    const kickingNow = this.kicking && this.mode === 'swim';
+    this.kickAmount += ((kickingNow ? 1 : 0) - this.kickAmount) * Math.min(1, dt * 4);
     this.kickPhase += dt * (1.5 + 2.5 * this.kickAmount);
     const stroke = Math.sin(this.kickPhase * 2);
-    if (this.kicking && this.lastStroke < 0 && stroke >= 0) this.strokes++;
+    if (kickingNow && this.lastStroke < 0 && stroke >= 0) this.strokes++;
     this.lastStroke = stroke;
+
+    this.shake = Math.max(0, this.shake - dt * 2.5);
   }
 
-  /** 카메라에 위치와 방향을 옮겨요. 핀킥할 때 아주 살짝 오르내려요 */
+  /** 카메라에 위치와 방향을 옮겨요 */
   applyTo(camera: THREE.PerspectiveCamera, t: Tuning, time: number) {
     const bob = t.bob * this.kickAmount;
-    const floatBob = this.position.y >= 0 ? Math.sin(time * 1.4) * 0.03 : 0;
+    const floatBob = this.mode === 'float' ? Math.sin(time * 1.4) * 0.025 : 0;
+    // 움찔: 아래로 툭 떨어졌다 돌아와요
+    const jolt = this.shake * this.shake;
     camera.position.copy(this.position);
-    camera.position.y += Math.sin(this.kickPhase * 2) * 0.03 * bob + floatBob;
+    camera.position.y += Math.sin(this.kickPhase * 2) * 0.03 * bob + floatBob - jolt * 0.035;
     camera.rotation.order = 'YXZ';
-    camera.rotation.set(this.pitch + Math.sin(this.kickPhase * 2 + 0.6) * 0.006 * bob, this.yaw, Math.sin(this.kickPhase) * 0.008 * bob);
-    if (camera.fov !== t.fov) {
-      camera.fov = t.fov;
+    camera.rotation.set(
+      this.pitch + Math.sin(this.kickPhase * 2 + 0.6) * 0.006 * bob - jolt * 0.05,
+      this.yaw,
+      Math.sin(this.kickPhase) * 0.008 * bob + Math.sin(time * 40) * jolt * 0.01,
+    );
+    const fov = t.fov + this.fovOffset;
+    if (Math.abs(camera.fov - fov) > 0.01) {
+      camera.fov = fov;
       camera.updateProjectionMatrix();
     }
   }

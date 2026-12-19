@@ -28,33 +28,33 @@ export class Hud {
         <button class="sound-toggle" data-el="soundToggle" aria-label="소리 켜기/끄기">소리 켜짐</button>
         <button class="tune-toggle" data-el="tuneToggle">숫자 맞추기${touch ? '' : ' <kbd>T</kbd>'}</button>
       </div>
-      <button class="kick ${touch ? '' : 'hidden'}" data-el="kick">핀킥</button>
+      <button class="kick ${touch ? '' : 'hidden'}" data-el="kick">누르기</button>
 
       <div class="panel hidden" data-el="panel">
         <header><b>숫자 맞추기</b><button data-el="reset">처음 값으로</button></header>
         <div data-el="fields"></div>
         <section class="checks">
           <p>확인할 것</p>
-          <label><input type="checkbox" /> 눈을 감아도 수면인지 물속인지, 얕은지 깊은지 알 수 있다</label>
-          <label><input type="checkbox" /> 입수하는 순간 세상이 갑자기 조용해진다</label>
-          <label><input type="checkbox" /> 헤드폰으로 공기방울 줄기가 어느 쪽인지 들린다</label>
+          <label><input type="checkbox" /> 브리드업부터 수면 프로토콜까지 끊기지 않고 한 번에 이어진다</label>
+          <label><input type="checkbox" /> 숫자 없이 몸의 신호만으로 올라갈 때를 알 수 있다</label>
+          <label><input type="checkbox" /> 이퀄라이징을 잊으면 귀가 먹먹해지는 게 자연스럽다</label>
         </section>
       </div>
 
       <div class="intro" data-el="intro">
         <div class="card">
-          <p class="kicker">숨비 · 3단계 소리</p>
-          <h1>눈을 감아도 바다가 느껴지게</h1>
-          <p class="lead"><b>헤드폰을 써주세요.</b> 수면의 바람과 파도, 입수하는 순간의 정적, 깊어질수록 느려지는 심장 소리를 들어봐요.</p>
+          <p class="kicker">숨비 · 4-1단계 다이빙 한 번</p>
+          <h1>숨 쉬고, 내려가고, 돌아오기</h1>
+          <p class="lead">진짜 프리다이빙처럼 한 번 다녀와요. 숨이 얼마나 남았는지는 숫자로 알려주지 않아요. <b>몸이 보내는 신호</b>를 느껴봐요.</p>
           <ul>
             ${
               touch
-                ? '<li><b>둘러보기</b> 화면을 한 손가락으로 끌기</li><li><b>핀킥</b> 오른쪽 아래 버튼을 누르고 있기</li>'
-                : '<li><b>둘러보기</b> 마우스 움직이기</li><li><b>핀킥</b> 왼쪽 버튼이나 스페이스를 누르고 있기</li><li><b>멈추기</b> Esc</li>'
+                ? '<li><b>둘러보기</b> 화면을 한 손가락으로 끌기</li><li><b>숨·핀킥</b> 오른쪽 아래 버튼을 누르고 있기</li>'
+                : '<li><b>둘러보기</b> 마우스 움직이기</li><li><b>숨·핀킥</b> 스페이스를 누르고 있기</li><li><b>입수</b> Enter · <b>이퀄라이징</b> E · <b>손목 보기</b> Q · <b>멈추기</b> Esc</li>'
             }
-            <li><b>내려가기</b> 아래를 보고 핀킥. 줄을 따라 10m 바닥 플레이트까지</li>
-            <li><b>공기방울</b> 줄 옆 바위 기둥에서 올라와요. 고개를 돌리며 소리 방향을 들어봐요</li>
-            <li><b>바닥</b> 가까이 가면 산호초가 탁탁거리는 소리가 커져요</li>
+            <li><b>브리드업</b> 원에 맞춰 천천히 숨 쉬기. 몰아쉬면 안 돼요</li>
+            <li><b>내려가기</b> 조금 내려갈 때마다 이퀄라이징. 바닥 플레이트는 10m</li>
+            <li><b>올라오기</b> 배가 꿀렁이면 돌아갈 때. 수면에선 후크 호흡 → 마스크 → OK</li>
           </ul>
           <button class="start" data-el="start">들어가기</button>
         </div>

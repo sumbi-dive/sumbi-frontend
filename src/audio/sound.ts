@@ -92,7 +92,9 @@ export class SoundEngine {
     comp.threshold.value = -16;
     comp.ratio.value = 4;
     comp.connect(ctx.destination);
-    this.master = this.gain(this.muted ? 0 : 0.8, comp);
+    // 블랙아웃 때 모든 소리를 멀어지게 하는 층
+    this.fade = this.gain(1, comp);
+    this.master = this.gain(this.muted ? 0 : 0.8, this.fade);
 
     this.surface = this.gain(1, this.master);
     this.under = this.gain(0, this.master);
@@ -161,6 +163,105 @@ export class SoundEngine {
   }
 
   private reefInput!: AudioNode;
+  private fade!: GainNode;
+  private ringGain?: GainNode;
+
+  /** 귀 울림 (0~1): 압력이 쌓이면 가늘고 높은 소리가 들려요 */
+  setRinging(level: number) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    if (!this.ringGain) {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = 5200;
+      const trem = ctx.createOscillator();
+      trem.frequency.value = 5.5;
+      const tremGain = this.gain(0.4);
+      this.ringGain = this.gain(0, this.master);
+      const body = this.gain(0.6, this.ringGain);
+      trem.connect(tremGain).connect(body.gain);
+      osc.connect(body);
+      osc.start();
+      trem.start();
+    }
+    const v = level < 0.6 ? 0 : Math.min(1, (level - 0.6) / 0.4) * 0.05;
+    this.ringGain.gain.setTargetAtTime(v, ctx.currentTime, 0.15);
+  }
+
+  /** 이퀄라이징: 귀에서 작게 '뽁' */
+  pop() {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(900, t);
+    osc.frequency.exponentialRampToValueAtTime(240, t + 0.05);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.35, t + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
+    osc.connect(g).connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.1);
+    this.burst(t, this.brown, 300, 0.15, 0.25, this.master);
+  }
+
+  /** 횡격막 수축: 몸 안에서 울리는 둔한 '쿵' */
+  contraction() {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(70, t);
+    osc.frequency.exponentialRampToValueAtTime(32, t + 0.3);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.8, t + 0.03);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+    osc.connect(g).connect(this.master);
+    osc.start(t);
+    osc.stop(t + 0.45);
+  }
+
+  /** 브리드업 숨소리: 들이쉴 때 4초, 내쉴 때 6초 */
+  breathCue(inhale: boolean) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    const len = inhale ? 3.6 : 5.4;
+    const src = ctx.createBufferSource();
+    src.buffer = this.white;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 1.1;
+    f.frequency.setValueAtTime(inhale ? 700 : 520, t);
+    f.frequency.linearRampToValueAtTime(inhale ? 1100 : 380, t + len);
+    const g = ctx.createGain();
+    const peak = inhale ? 0.07 : 0.05;
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(peak, t + len * 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(f).connect(g).connect(this.surface);
+    src.start(t, rand(0, 1));
+    src.stop(t + len + 0.05);
+  }
+
+  /** 블랙아웃: 모든 소리가 멀어져요 (0이면 원래대로) */
+  setBlackout(level: number) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    this.fade.gain.setTargetAtTime(1 - level * 0.97, ctx.currentTime, level > 0 ? 0.5 : 0.3);
+  }
+
+  /** 수면 프로토콜의 후크 호흡 */
+  breathe() {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    this.hookBreath(ctx.currentTime + 0.02);
+  }
 
   setMuted(m: boolean) {
     this.muted = m;
@@ -272,8 +373,8 @@ export class SoundEngine {
     this.surface.gain.setTargetAtTime(1, now, 0.06);
     // 물이 흘러내리는 소리
     this.burst(now, this.white, 2200, 0.4, 0.35, this.surface);
-    // 잠깐 이상 물속에 있었다면 후크 호흡 (짧고 깊게 들이쉬기)
-    if (underTime > 2) this.hookBreath(now + 0.18);
+    // 후크 호흡은 수면 프로토콜에서 직접 해요
+    void underTime;
   }
 
   // ── 소리 조각들 ───────────────────────────────────

@@ -1,0 +1,205 @@
+/**
+ * 다이빙 흐름에 쓰는 화면 요소 (DOM)
+ * - 브리드업 원과 입수 버튼
+ * - 물속 버튼 (이퀄라이징, 손목 보기)
+ * - 수면 프로토콜 버튼 세 개
+ * - 카드 알림 (게임을 멈추지 않음) / 카드 창 (누를 때까지 멈춤)
+ * - 시야 효과: 산소 부족으로 좁아지는 시야, 블랙아웃 암전
+ */
+
+export interface OverlayHandlers {
+  onGo(): void;
+  onEqualize(): void;
+  onWrist(on: boolean): void;
+  onProtocol(id: string): void;
+  onPause(paused: boolean): void;
+}
+
+export const PROTOCOL_STEPS = ['breathe', 'mask', 'ok'] as const;
+export const PROTOCOL_LABEL: Record<string, string> = {
+  breathe: '후크 호흡',
+  mask: '마스크 벗기',
+  ok: 'OK 사인',
+};
+
+const h = (html: string) => {
+  const t = document.createElement('template');
+  t.innerHTML = html.trim();
+  return t.content.firstElementChild as HTMLElement;
+};
+
+export class Overlay {
+  private el: Record<string, HTMLElement> = {};
+  private openCount = 0;
+  private wristOn = false;
+
+  constructor(root: HTMLElement, private on: OverlayHandlers, touch: boolean) {
+    root.insertAdjacentHTML(
+      'beforeend',
+      `
+      <div class="tunnel" data-o="tunnel"></div>
+      <div class="blackout" data-o="blackout"></div>
+
+      <div class="breath hidden" data-o="breath">
+        <div class="ring"><div class="circle" data-o="circle"><span data-o="breathLabel"></span></div></div>
+        <p class="sub" data-o="breathSub"></p>
+        <button class="go" data-o="go">입수${touch ? '' : ' <kbd>Enter</kbd>'}</button>
+      </div>
+
+      <div class="actions hidden" data-o="actions">
+        <button class="act" data-o="eq">이퀄라이징${touch ? '' : ' <kbd>E</kbd>'}</button>
+        <button class="act" data-o="wrist">손목 보기${touch ? '' : ' <kbd>Q</kbd>'}</button>
+      </div>
+
+      <div class="protocol hidden" data-o="protocol">
+        <p class="kicker">수면 프로토콜 · 15초 안에 순서대로</p>
+        <div class="ptimer"><b data-o="ptimer"></b></div>
+        <div class="pbtns" data-o="pbtns"></div>
+        <p class="psub" data-o="phint">후크 호흡 → 마스크 벗기 → OK 사인</p>
+      </div>
+
+      <div class="toasts" data-o="toasts"></div>
+    `,
+    );
+    root.querySelectorAll<HTMLElement>('[data-o]').forEach((e) => (this.el[e.dataset.o!] = e));
+
+    this.el.go.addEventListener('click', () => on.onGo());
+    this.el.eq.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      on.onEqualize();
+    });
+    // 손목 보기: 누르고 있는 동안 (터치에서는 눌러서 켜고 끄기)
+    const wrist = this.el.wrist;
+    if (touch) {
+      wrist.addEventListener('click', () => this.setWrist(!this.wristOn));
+    } else {
+      wrist.addEventListener('pointerdown', () => this.setWrist(true));
+      wrist.addEventListener('pointerup', () => this.setWrist(false));
+      wrist.addEventListener('pointerleave', () => this.setWrist(false));
+    }
+    this.el.pbtns.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-step]');
+      if (b) on.onProtocol(b.dataset.step!);
+    });
+  }
+
+  setWrist(on: boolean) {
+    this.wristOn = on;
+    this.el.wrist.classList.toggle('on', on);
+    this.on.onWrist(on);
+  }
+
+  private show(name: string, v: boolean) {
+    this.el[name].classList.toggle('hidden', !v);
+  }
+
+  setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout') {
+    document.body.dataset.phase = phase;
+    this.show('breath', phase === 'breathe');
+    this.show('actions', phase === 'dive');
+    this.show('protocol', phase === 'protocol');
+    if (phase !== 'dive' && this.wristOn) this.setWrist(false);
+  }
+
+  updateBreath(scale: number, inhale: boolean, sub: string, ready: boolean) {
+    this.el.circle.style.transform = `scale(${scale.toFixed(3)})`;
+    this.el.breathLabel.textContent = inhale ? '들이쉬고' : '내쉬어요';
+    this.el.breathSub.textContent = sub;
+    (this.el.go as HTMLButtonElement).disabled = !ready;
+    this.el.go.classList.toggle('ready', ready);
+  }
+
+  setEarWarning(level: number) {
+    this.el.eq.classList.toggle('pulse', level >= 0.6);
+    this.el.eq.classList.toggle('pain', level >= 1);
+  }
+
+  showProtocol(order: readonly string[]) {
+    this.el.pbtns.innerHTML = order
+      .map((id, i) => `<button class="pbtn" data-step="${id}"><small>${i + 1}</small>${PROTOCOL_LABEL[id]}</button>`)
+      .join('');
+    this.el.phint.textContent = '후크 호흡 → 마스크 벗기 → OK 사인';
+  }
+
+  updateProtocol(done: string[], left: number, hint?: string) {
+    this.el.ptimer.style.width = `${Math.max(0, left / 15) * 100}%`;
+    this.el.pbtns.querySelectorAll<HTMLElement>('.pbtn').forEach((b) => b.classList.toggle('done', done.includes(b.dataset.step!)));
+    if (hint) this.el.phint.textContent = hint;
+  }
+
+  /** 1, 2, 3 키로 누를 수 있게 */
+  pressProtocolSlot(n: number) {
+    const b = this.el.pbtns.querySelectorAll<HTMLElement>('.pbtn')[n];
+    if (b) this.on.onProtocol(b.dataset.step!);
+  }
+
+  /** 산소가 모자라면 가장자리부터 시야가 좁아져요 (0~1) */
+  setTunnel(level: number) {
+    this.el.tunnel.style.opacity = level.toFixed(3);
+    this.el.tunnel.style.setProperty('--r', `${(62 - level * 38).toFixed(1)}%`);
+    const app = document.getElementById('app')!;
+    app.style.filter = level > 0.01 ? `saturate(${(1 - level * 0.8).toFixed(2)}) brightness(${(1 - level * 0.25).toFixed(2)})` : '';
+  }
+
+  /** 횡격막 수축: 시야 가장자리가 순간 어두워져요 */
+  pulse() {
+    this.el.tunnel.classList.remove('pulse');
+    void this.el.tunnel.offsetWidth;
+    this.el.tunnel.classList.add('pulse');
+  }
+
+  setBlackout(level: number, ms = 1200) {
+    const b = this.el.blackout;
+    b.style.transition = `opacity ${ms}ms ease`;
+    b.style.opacity = String(level);
+  }
+
+  toast(kicker: string, title: string, body = '', tone: 'rule' | 'soft' = 'soft') {
+    const e = h(`<div class="toast ${tone}"><p class="kicker"></p><p class="ttl"></p>${body ? '<p class="body"></p>' : ''}</div>`);
+    e.querySelector('.kicker')!.textContent = kicker;
+    e.querySelector('.ttl')!.textContent = title;
+    if (body) e.querySelector('.body')!.textContent = body;
+    const box = this.el.toasts;
+    box.appendChild(e);
+    while (box.children.length > 3) box.firstElementChild!.remove();
+    const life = 4000 + body.length * 45;
+    setTimeout(() => e.classList.add('out'), life);
+    setTimeout(() => e.remove(), life + 600);
+  }
+
+  modal(kicker: string, title: string, bodies: string[], button: string, onClose?: () => void) {
+    const e = h(`<div class="overlay-card"><div class="card"><p class="kicker"></p><h2></h2><div class="bodies"></div><button class="start"></button></div></div>`);
+    e.querySelector('.kicker')!.textContent = kicker;
+    e.querySelector('h2')!.textContent = title;
+    for (const b of bodies) {
+      const p = document.createElement('p');
+      p.className = 'lead';
+      p.textContent = b;
+      e.querySelector('.bodies')!.appendChild(p);
+    }
+    const btn = e.querySelector('button')!;
+    btn.textContent = button;
+    document.getElementById('hud')!.appendChild(e);
+    if (this.openCount++ === 0) this.on.onPause(true);
+    const close = () => {
+      e.remove();
+      window.removeEventListener('keydown', onKey, { capture: true });
+      if (--this.openCount === 0) this.on.onPause(false);
+      onClose?.();
+    };
+    const onKey = (k: KeyboardEvent) => {
+      if (k.key === 'Enter') {
+        k.preventDefault();
+        k.stopImmediatePropagation();
+        close();
+      }
+    };
+    btn.addEventListener('click', close);
+    // 카드가 떠 있는 동안 Enter로 닫을 수 있어요 (입수 Enter와 겹치지 않게 먼저 받아요)
+    window.addEventListener('keydown', onKey, { capture: true });
+  }
+
+  get paused() {
+    return this.openCount > 0;
+  }
+}
