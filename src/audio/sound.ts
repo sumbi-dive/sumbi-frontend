@@ -256,6 +256,28 @@ export class SoundEngine {
     this.fade.gain.setTargetAtTime(1 - level * 0.97, ctx.currentTime, level > 0 ? 0.5 : 0.3);
   }
 
+  /** 버디가 얼굴에 '후~' 하고 바람을 불어요 */
+  blow() {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    for (const at of [0, 1.1]) {
+      const t = ctx.currentTime + at;
+      const src = ctx.createBufferSource();
+      src.buffer = this.white;
+      const f = ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 900;
+      f.Q.value = 0.8;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.18, t + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.8);
+      src.connect(f).connect(g).connect(this.master);
+      src.start(t, rand(0, 1));
+      src.stop(t + 0.85);
+    }
+  }
+
   /** 수면 프로토콜의 후크 호흡 */
   breathe() {
     const ctx = this.ctx;

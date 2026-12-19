@@ -14,6 +14,7 @@ const BED_GAP = 0.5;
  * mode
  * - float: 수면에 떠서 숨 쉬는 중. 핀킥으로 움직이지 않아요
  * - swim: 물속. 바라보는 방향으로 핀킥해요
+ * - carried: 블랙아웃. 버디가 안고 올라가요 (위치를 흐름이 직접 옮겨요)
  */
 export class DiverBody {
   readonly position = new THREE.Vector3(1.4, FLOAT_EYE, 0.8);
@@ -23,7 +24,7 @@ export class DiverBody {
   /** 위아래 (라디안). 음수면 아래를 봐요 */
   pitch = -0.35;
   kicking = false;
-  mode: 'float' | 'swim' = 'float';
+  mode: 'float' | 'swim' | 'carried' = 'float';
   /** 귀가 아파서 더 내려갈 수 없어요 */
   blockDown = false;
   /** 숨을 들이쉬면 몸이 살짝 떠올라요 (0~1) */
@@ -92,7 +93,9 @@ export class DiverBody {
       if (Math.abs(this.pitchTarget - this.pitch) < 0.02) this.pitchTarget = null;
     }
 
-    if (this.mode === 'float') {
+    if (this.mode === 'carried') {
+      v.set(0, 0, 0);
+    } else if (this.mode === 'float') {
       // 수면에 떠서 숨 쉬는 중: 숨에 맞춰 살짝 오르내리고 제자리에 머물러요
       const target = FLOAT_EYE + this.breathLift * 0.06;
       v.y += (target - p.y) * 6 * dt;

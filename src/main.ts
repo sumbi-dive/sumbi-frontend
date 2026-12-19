@@ -4,6 +4,7 @@ import { DiveFlow } from './dive/flow';
 import { persist, save } from './save';
 import { Controls, isTouch } from './sea/controls';
 import { DiverBody } from './sea/diver';
+import { Buddy } from './sea/buddy';
 import { Hands } from './sea/hands';
 import { Hud } from './sea/hud';
 import { BUBBLE_VENT, SEABED_DEPTH, SeaScene } from './sea/scene';
@@ -12,7 +13,7 @@ import { loadTuning } from './sea/tuning';
 import { Overlay } from './ui/overlay';
 import './style.css';
 
-// 4-1단계: 브리드업 → 입수 → 이퀄라이징 → 몸의 신호 → 수면 프로토콜 → 휴식, 다이빙 한 번의 흐름
+// 4-2단계: 다이빙 한 번의 흐름에 버디 해솔이 함께해요
 
 const tuning = loadTuning();
 const touch = isTouch();
@@ -36,6 +37,10 @@ world.setViewport(window.innerHeight, tuning.fov);
 const hands = new Hands();
 camera.add(hands.group);
 world.scene.add(camera);
+
+// 버디 해솔
+const buddy = new Buddy();
+world.scene.add(buddy.group);
 
 let running = false;
 let started = false;
@@ -80,7 +85,7 @@ const overlay = new Overlay(
   },
   touch,
 );
-const flow = new DiveFlow(body, sound, splash, overlay);
+const flow = new DiveFlow(body, sound, splash, overlay, buddy);
 
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !running || overlay.paused) return;
@@ -123,6 +128,7 @@ renderer.setAnimationLoop(() => {
   if (active) {
     flow.update(dt);
     body.update(dt, tuning);
+    buddy.update(dt, time, body);
   }
   hands.update(active ? dt : 0, flow.handsState());
   body.applyTo(camera, tuning, time);
@@ -159,4 +165,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // 개발 중에만: 콘솔에서 위치를 바로 옮겨 확인할 수 있게 (예: __sumbi.body.position.y = -5)
-if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow } });
+if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy } });

@@ -35,17 +35,17 @@ export class Hud {
         <div data-el="fields"></div>
         <section class="checks">
           <p>확인할 것</p>
-          <label><input type="checkbox" /> 브리드업부터 수면 프로토콜까지 끊기지 않고 한 번에 이어진다</label>
-          <label><input type="checkbox" /> 숫자 없이 몸의 신호만으로 올라갈 때를 알 수 있다</label>
-          <label><input type="checkbox" /> 이퀄라이징을 잊으면 귀가 먹먹해지는 게 자연스럽다</label>
+          <label><input type="checkbox" /> 혼자 다이빙하는 느낌이 들지 않는다</label>
+          <label><input type="checkbox" /> 마지막 5m에서 해솔이 마중 나오는 게 든든하다</label>
+          <label><input type="checkbox" /> 블랙아웃 구조 장면이 무섭기보다 안심된다</label>
         </section>
       </div>
 
       <div class="intro" data-el="intro">
         <div class="card">
-          <p class="kicker">숨비 · 4-1단계 다이빙 한 번</p>
-          <h1>숨 쉬고, 내려가고, 돌아오기</h1>
-          <p class="lead">진짜 프리다이빙처럼 한 번 다녀와요. 숨이 얼마나 남았는지는 숫자로 알려주지 않아요. <b>몸이 보내는 신호</b>를 느껴봐요.</p>
+          <p class="kicker">숨비 · 4-2단계 버디</p>
+          <h1>혼자가 아니에요</h1>
+          <p class="lead">버디 <b>해솔</b>이 함께해요. 내가 내려가면 수면에서 지켜보고, 깊이 다녀오면 마지막 구간을 마중 나와요. 숨은 숫자 대신 <b>몸이 보내는 신호</b>로 느껴요.</p>
           <ul>
             ${
               touch

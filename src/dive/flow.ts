@@ -1,7 +1,9 @@
+import * as THREE from 'three';
 import { SoundEngine } from '../audio/sound';
 import { ruleById } from '../data';
 import { learnRule } from '../save';
 import { DiverBody, FLOAT_EYE } from '../sea/diver';
+import type { Buddy } from '../sea/buddy';
 import { LINE_POS, PLATE_DEPTH } from '../sea/scene';
 import { Splash } from '../sea/splash';
 import type { HandsState } from '../sea/hands';
@@ -12,6 +14,9 @@ import { Overlay, PROTOCOL_STEPS } from '../ui/overlay';
  *
  *  breathe ──입수──▶ dive ──수면──▶ protocol ──▶ breathe (휴식)
  *                     └──숨 바닥──▶ blackout ──▶ breathe (긴 휴식)
+ *
+ * 버디 해솔: 브리드업 때 옆에서 OK, 내가 내려가면 수면에서 지켜보고,
+ * 깊이 다녀오면 마지막 구간을 마중 나오고, 블랙아웃이면 데리고 올라와요.
  *
  * 숨 여유는 숫자로 보여주지 않아요. 몸의 신호(움찔, 좁아지는 시야)로만 느껴요.
  */
@@ -71,6 +76,9 @@ export class DiveFlow {
   private okT = 0;
   private maskT = 0;
   private blackoutT = 0;
+  private rescue: 'fade' | 'reach' | 'carry' | 'wake' | 'done' = 'done';
+  private buddyOkGiven = false;
+  private met = false;
 
   hint = '';
   private hintLock = 0;
@@ -80,13 +88,15 @@ export class DiveFlow {
     private sound: SoundEngine,
     private splash: Splash,
     private ui: Overlay,
+    private buddy: Buddy,
   ) {}
 
   // ── 바깥에서 부르는 것들 ─────────────────────────────
   begin() {
+    this.buddy.appear(this.body);
     this.enterBreathe(FIRST_CYCLES, 0);
     this.learn('buddy');
-    this.ui.toast('버디', '해솔이 수면에서 지켜볼게요', '4-2단계에서 해솔이 직접 나와요. 지금은 글로만 함께해요.');
+    this.ui.toast('해솔', '오늘 버디는 나예요', '내가 수면에서 지켜볼게요. 준비되면 OK 사인 보낼게요.');
   }
 
   hold(on: boolean) {
@@ -113,6 +123,8 @@ export class DiveFlow {
     this.maxDepth = 0;
     this.nextContraction = 0;
     this.lastMetersShown = false;
+    this.met = false;
+    this.learn('one-up-one-down');
     this.say('아래를 보고 누르고 있으면 핀킥 · 조금 내려갈 때마다 E로 이퀄라이징', 4);
   }
 
@@ -150,6 +162,8 @@ export class DiveFlow {
       const inTime = this.protocolLeft > 0;
       this.ui.toast('수면 프로토콜', inTime ? '화이트카드 · 잘 올라왔어요' : '조금 늦었지만 괜찮아요. 다음엔 바로 숨부터 쉬어요');
       this.learn('surface-protocol');
+      this.buddy.ok();
+      this.ui.toast('해솔', 'OK 확인했어요', '숨 고르면서 푹 쉬어요.');
       // 물속에 있던 시간의 두 배만큼 쉬어요 (15~60초)
       this.enterBreathe(1, clamp(this.diveTime * 2, 15, 60));
       this.learn('rest');
@@ -220,6 +234,10 @@ export class DiveFlow {
     this.cycles = 0;
     this.needCycles = cycles;
     this.restLeft = rest;
+    this.buddyOkGiven = false;
+    // 구조 뒤 얼굴 앞에 있던 해솔도 평소 거리로 물러나요
+    if (this.buddy.mode === 'face') this.buddy.comeInFront(this.body);
+    else this.buddy.mode = 'surface';
     this.syncTime = 0;
     this.totalTime = 0;
     this.presses = [];
@@ -262,6 +280,12 @@ export class DiveFlow {
     if (this.restLeft > 0) sub = `쉬는 중 · ${Math.ceil(this.restLeft)}초`;
     else if (this.cycles < this.needCycles) sub = `호흡 ${this.cycles} / ${this.needCycles}`;
     else sub = '준비됐어요 · 입수하면 고개를 숙여 들어가요';
+    // 준비되면 해솔이 OK 사인을 보내요
+    if (this.ready && !this.buddyOkGiven) {
+      this.buddyOkGiven = true;
+      this.buddy.ok();
+      this.say('해솔이 OK 사인을 보냈어요. 입수해도 돼요', 3);
+    }
     this.ui.updateBreath(scale, inhale, sub, this.ready);
   }
 
@@ -307,6 +331,14 @@ export class DiveFlow {
     const nearLine = Math.hypot(b.position.x - LINE_POS.x, b.position.z - LINE_POS.y) < 1.2;
     if (depth >= PLATE_DEPTH - 0.3 && nearLine) this.say('바닥 플레이트예요. 위를 보고 핀킥해서 올라가요');
 
+    // 깊이 다녀오면 해솔이 마지막 구간을 마중 나와요.
+    // 돌아서 올라오기 시작하면 바로 출발해서, 5m 근처에서 만나요
+    if (!this.met && this.maxDepth > 5.5 && b.velocity.y > 0.05) {
+      this.met = true;
+      this.buddy.mode = 'meet';
+      this.say('해솔이 마중 나와요', 2.5);
+    }
+
     // 마지막 5m
     if (!this.lastMetersShown && this.maxDepth > 5.5 && depth < 5 && b.velocity.y > 0) {
       this.lastMetersShown = true;
@@ -333,6 +365,7 @@ export class DiveFlow {
     b.kicking = false;
     b.pitchTarget = -0.1;
     this.setPhase('protocol');
+    this.buddy.comeInFront(b);
     this.protocolLeft = PROTOCOL_SECONDS;
     this.protocolDone = [];
     const order = [...PROTOCOL_STEPS].sort(() => Math.random() - 0.5);
@@ -350,31 +383,63 @@ export class DiveFlow {
   private startBlackout() {
     this.setPhase('blackout');
     this.blackoutT = 0;
+    this.rescue = 'fade';
     this.body.kicking = false;
     this.ui.setBlackout(1, 1500);
     this.sound.setBlackout(1);
     this.hint = '';
   }
 
+  /**
+   * 블랙아웃 구조: 암전 → 해솔이 내려와 붙잡기 → 같이 올라오기
+   * → 수면에서 바람 불며 깨우기 (화면이 반쯤 밝아지며 해솔 얼굴) → 안내 카드
+   */
   private tickBlackout(dt: number) {
     this.blackoutT += dt;
-    if (this.blackoutT < 2.2 || this.blackoutT > 100) return;
-    this.blackoutT = 1000;
-    // 버디가 데리고 올라왔어요 (4-2에서 해솔이 직접 나와요)
     const b = this.body;
-    b.mode = 'float';
-    b.position.y = FLOAT_EYE;
-    b.velocity.set(0, 0, 0);
-    b.pitch = 0.9; // 눈을 뜨면 하늘
-    b.pitchTarget = null;
-    this.o2 = 0.4;
-    const rule = ruleById('blackout')!;
-    learnRule('blackout');
-    this.ui.modal('해솔이 데리고 올라왔어요', rule.title, ['괜찮아요. 버디가 함께 있었어요.', rule.body], '알겠어요', () => {
-      this.ui.setBlackout(0, 1800);
+    const bd = this.buddy;
+    if (this.rescue === 'fade') {
+      if (this.blackoutT < 1.6) return;
+      this.rescue = 'reach';
+      bd.mode = 'rescue';
+      // 화면이 까매서 보이지 않으니, 멀리 있으면 가까이 데려와요
+      if (bd.position.distanceTo(b.position) > 4) bd.position.copy(b.position).add(new THREE.Vector3(1.2, 1.6, 0.8));
+    } else if (this.rescue === 'reach') {
+      if (bd.position.distanceTo(b.position) < 1.0 || this.blackoutT > 7) {
+        this.rescue = 'carry';
+        bd.mode = 'carry';
+        b.mode = 'carried';
+        b.blockDown = false;
+      }
+    } else if (this.rescue === 'carry') {
+      b.position.y = Math.min(FLOAT_EYE, b.position.y + 1.0 * dt);
+      if (b.position.y >= FLOAT_EYE - 0.01) {
+        this.rescue = 'wake';
+        this.blackoutT = 0;
+        b.mode = 'float';
+        b.velocity.set(0, 0, 0);
+        b.pitch = -0.1;
+        b.pitchTarget = null;
+        bd.mode = 'face';
+        this.o2 = 0.4;
+        this.splash.setUnder(false);
+        this.ui.setBlackout(0.5, 2500);
+        this.sound.setBlackout(0.35);
+        this.sound.blow();
+        this.ui.toast('해솔', '숨 쉬어! 숨 쉬어!', '마스크를 벗기고 얼굴에 바람을 불어요.');
+      }
+    } else if (this.rescue === 'wake' && this.blackoutT > 3.2) {
+      this.rescue = 'done';
+      const rule = ruleById('blackout')!;
+      const help = ruleById('buddy-rescue')!;
+      learnRule('blackout');
+      learnRule('buddy-rescue');
+      this.ui.setBlackout(0, 1500);
       this.sound.setBlackout(0);
-      this.enterBreathe(2, 60);
-    });
+      this.ui.modal('해솔이 데리고 올라왔어요', rule.title, ['괜찮아요. 해솔이 끝까지 함께 있었어요.', rule.body, help.body], '알겠어요', () => {
+        this.enterBreathe(2, 60);
+      });
+    }
   }
 
   // ── 수칙과 안내 ─────────────────────────────────────
