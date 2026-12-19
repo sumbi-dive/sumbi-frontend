@@ -27,6 +27,8 @@ export interface Quality {
   particles: number;
   /** 바닥에 일렁이는 빛 그물 */
   caustics: boolean;
+  /** 물고기 마릿수 배율 (종마다 최소 한 마리는 남겨요) */
+  fishScale: number;
 }
 
 const PRESETS: Record<QualityMode, Omit<Quality, 'mode'>> = {
@@ -41,6 +43,7 @@ const PRESETS: Record<QualityMode, Omit<Quality, 'mode'>> = {
     pebbles: 160,
     particles: 1400,
     caustics: true,
+    fishScale: 1,
   },
   light: {
     maxPixelRatio: 1.5,
@@ -53,6 +56,7 @@ const PRESETS: Record<QualityMode, Omit<Quality, 'mode'>> = {
     pebbles: 80,
     particles: 700,
     caustics: false,
+    fishScale: 0.5,
   },
 };
 

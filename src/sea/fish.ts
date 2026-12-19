@@ -5,6 +5,7 @@ import type { DiverBody } from './diver';
 import { CHROMIS_HIDE, CORAL_SPOTS, PINNACLE, ROCKS, bedHeight, pushOut } from './reef';
 import { PILLAR, SEABED_DEPTH } from './scene';
 import { waterize } from './water';
+import { QUALITY } from '../quality';
 
 /**
  * 5단계 물고기.
@@ -61,31 +62,65 @@ const KIND: Record<string, Kind> = {
   moray: 'moray',
 };
 
-/** 떼 지어 다니는 종이 놀라면 숨는 곳 */
-const HIDE: Record<string, THREE.Vector3> = {
-  chromis: CHROMIS_HIDE,
-  anthias: new THREE.Vector3(PILLAR.x, PILLAR.top + 0.3, PILLAR.z),
-};
+/** 사는 곳 하나: 가운데(x,z)와 반지름, 머무는 높이(없으면 종의 수심 범위), 놀라면 숨는 곳, 마릿수 비중 */
+interface Spot {
+  x: number;
+  z: number;
+  r: number;
+  w: number;
+  y?: [number, number];
+  hide?: THREE.Vector3;
+}
 
-/** 사는 곳: 가운데, 반지름 */
-const HABITAT: Record<string, [x: number, z: number, r: number]> = {
-  chromis: [PINNACLE.x, PINNACLE.z, 2.5],
-  bluetang: [0, 0, 8],
-  butterflyfish: [PILLAR.x, PILLAR.z, 3.2],
-  parrotfish: [3, 3, 6],
-  lionfish: [1.6, -1.4, 0.5],
-  clownfish: [ANEMONE_POS.x, ANEMONE_POS.z, 0.5],
-  nudibranch: [0.7, 0.9, 0.3],
-  anthias: [PILLAR.x, PILLAR.z, 2.2],
-  goatfish: [2.2, 2.6, 3.5],
-  barracuda: [1, 1, 7],
-  moorishidol: [-2.5, 3.5, 4],
-  angelfish: [PINNACLE.x, PINNACLE.z, 3],
-  boxfish: [-1.5, -1.6, 2.5],
-  porcupinefish: [1.8, 3.8, 2.5],
-  ray: [-0.6, 3.0, 2.2],
-  moray: [0, 0, 0],
-};
+let bommieCache: { x: number; z: number; top: number; rx: number }[] | null = null;
+
+/** 줄에서 가까운 순서로 k번째 암초 덩이 (암초는 늘 같은 자리에 만들어져요) */
+function bommie(k: number) {
+  if (!bommieCache) {
+    bommieCache = ROCKS.map((rock) => {
+      rock.updateMatrixWorld(true);
+      const b = new THREE.Box3().setFromObject(rock);
+      return { x: rock.position.x, z: rock.position.z, top: b.max.y, rx: (b.max.x - b.min.x) / 2 };
+    }).sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  }
+  return bommieCache[Math.min(k, bommieCache.length - 1)] ?? { x: 6, z: 6, top: BED_Y + 1.5, rx: 1.5 };
+}
+
+const spot = (x: number, z: number, r: number, w = 1, extra: Partial<Spot> = {}): Spot => ({ x, z, r, w, ...extra });
+
+/** k번째 암초 덩이 둘레. 높이는 꼭대기 기준 lo~hi */
+function onRock(k: number, lo: number, hi: number, w = 1, pad = 1): Spot {
+  const b = bommie(k);
+  return { x: b.x, z: b.z, r: b.rx + pad, w, y: [b.top + lo, b.top + hi], hide: new THREE.Vector3(b.x, b.top + 0.2, b.z) };
+}
+
+/**
+ * 종마다 사는 곳 목록. 줄 근처 한 곳에만 몰려 있지 않고, 둘레의 암초 덩이에도 나눠 살아요.
+ * 떼 짓는 종은 사는 곳마다 따로 한 무리씩이에요.
+ */
+function spotsOf(id: string): Spot[] {
+  const P = PINNACLE;
+  const Q = PILLAR;
+  switch (id) {
+    case 'chromis': return [spot(P.x, P.z, 2.5, 2, { hide: CHROMIS_HIDE }), onRock(1, 0.6, 2.2), onRock(4, 0.6, 2.2)];
+    case 'anthias': return [spot(Q.x, Q.z, 2.2, 2, { hide: new THREE.Vector3(Q.x, Q.top + 0.3, Q.z) }), onRock(0, 0.4, 1.6), onRock(3, 0.4, 1.6)];
+    case 'goatfish': return [spot(2.2, 2.6, 3.5), spot(-2.6, -6.2, 2.6)];
+    case 'barracuda': return [spot(1, 1, 7)];
+    case 'bluetang': return [spot(0, 0, 8, 2), onRock(2, 0.3, 2.5, 1, 3)];
+    case 'butterflyfish': return [spot(Q.x, Q.z, 3.2), onRock(3, 0.2, 1.4, 1, 1.5)];
+    case 'parrotfish': return [spot(3, 3, 6, 2), onRock(0, -0.3, 1, 1, 2)];
+    case 'moorishidol': return [spot(-2.5, 3.5, 4), onRock(4, 0.2, 1.6, 1, 2)];
+    case 'angelfish': return [spot(P.x, P.z, 3), onRock(5, -0.2, 1.2, 1, 1.5)];
+    case 'boxfish': return [spot(-1.5, -1.6, 2.5), onRock(1, -0.4, 0.6, 1, 1.2), onRock(6, -0.4, 0.6, 1, 1.2)];
+    case 'porcupinefish': return [spot(1.8, 3.8, 2.5), onRock(2, -0.4, 0.8, 1, 1.5)];
+    case 'ray': return [spot(-0.6, 3.0, 2.2), spot(4.6, -6.2, 2.5)];
+    case 'lionfish': return [spot(1.6, -1.4, 0.5)];
+    case 'clownfish': return [spot(ANEMONE_POS.x, ANEMONE_POS.z, 0.5)];
+    case 'nudibranch': return [spot(0.7, 0.9, 0.3)];
+    case 'moray': return [spot(0, 0, 0)];
+    default: return [spot(0, 0, 6)];
+  }
+}
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
@@ -467,6 +502,8 @@ interface Agent {
   target: THREE.Vector3;
   offset: THREE.Vector3;
   fleeDir: THREE.Vector3;
+  /** 사는 곳 번호 (떼 짓는 종은 무리 번호이기도 해요) */
+  spot: number;
   timer: number;
   flee: number;
   pause: number;
@@ -477,6 +514,19 @@ interface Agent {
   puffHold: number;
 }
 
+/** 떼 하나의 상태 */
+interface School {
+  center: THREE.Vector3;
+  target: THREE.Vector3;
+  /** 떼의 평균 헤엄 방향 (서로 방향을 맞춰요) */
+  vel: THREE.Vector3;
+  timer: number;
+  /** 숨어 있는 시간 */
+  hide: number;
+}
+
+const SCHOOLING: Kind[] = ['school', 'forage', 'cruise'];
+
 class Species {
   readonly mesh: THREE.InstancedMesh;
   readonly agents: Agent[] = [];
@@ -485,32 +535,32 @@ class Species {
   private swim: THREE.InstancedBufferAttribute;
   private yMin: number;
   private yMax: number;
-  private home: THREE.Vector3;
-  private radius: number;
+  private spots: Spot[];
+  private schools: School[] = [];
+  private schoolSize: number[] = [];
   private maxSpeed: number;
-  private school = new THREE.Vector3();
-  private schoolTarget = new THREE.Vector3();
-  private schoolTimer = 0;
-  /** 산호 숲에 숨어 있는 시간 */
-  private hide = 0;
   private crawlAngle = Math.random() * 6;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
   private s = new THREE.Vector3();
   private tmp = new THREE.Vector3();
+  private tmp2 = new THREE.Vector3();
 
   constructor(readonly sp: FishSpecies) {
     this.kind = KIND[sp.id] ?? 'wander';
     this.len = BASE_LEN * sp.size;
     this.yMin = -sp.depth[1];
     this.yMax = -sp.depth[0];
-    const [hx, hz, r] = HABITAT[sp.id] ?? [0, 0, 6];
-    this.home = new THREE.Vector3(hx, (this.yMin + this.yMax) / 2, hz);
-    this.radius = r;
+    this.spots = spotsOf(sp.id);
     this.maxSpeed = sp.speed * 0.35;
+    const schooling = SCHOOLING.includes(this.kind);
+
+    // 가벼움 화질에서는 마릿수를 줄여요. 짝 짓는 종은 짝수로
+    let count = Math.max(1, Math.round(sp.count * QUALITY.fishScale));
+    if (this.kind === 'pair' && count > 1) count -= count % 2;
 
     const geo = makeGeometry(sp, this.len);
-    this.swim = new THREE.InstancedBufferAttribute(new Float32Array(sp.count * 2), 2);
+    this.swim = new THREE.InstancedBufferAttribute(new Float32Array(count * 2), 2);
     this.swim.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aSwim', this.swim);
     const mat = waterize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), false, {
@@ -533,56 +583,110 @@ class Species {
         transformed.y -= uJaw * jaw * (0.5 + 0.5 * sin(aSwim.x * 1.3)) * 0.045 * uFishLen * (position.z / uFishLen - 0.3) * 6.0;
       `,
     });
-    this.mesh = new THREE.InstancedMesh(geo, mat, sp.count);
+    this.mesh = new THREE.InstancedMesh(geo, mat, count);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
 
-    for (let i = 0; i < sp.count; i++) {
+    // 사는 곳마다 비중대로 나눠요 (짝은 같은 곳에)
+    const totalW = this.spots.reduce((t, s) => t + s.w, 0);
+    const units = this.kind === 'pair' ? Math.ceil(count / 2) : count;
+    const spotFor = (unit: number) => {
+      const f = ((unit + 0.5) / units) * totalW;
+      let acc = 0;
+      for (let k = 0; k < this.spots.length; k++) {
+        acc += this.spots[k].w;
+        if (f < acc) return k;
+      }
+      return this.spots.length - 1;
+    };
+    const perSpot = this.spots.map(() => 0);
+    const tint = new THREE.Color();
+
+    for (let i = 0; i < count; i++) {
+      const k = spotFor(this.kind === 'pair' ? Math.floor(i / 2) : i);
+      const first = perSpot[k]++ === 0;
+      // 같은 종이어도 크기와 빛깔이 조금씩 달라요 (떼는 덜, 혼자 다니는 종은 더)
+      const vary = schooling ? 0.1 : 0.2;
+      let scale = rand(1 - vary, 1 + vary);
+      const light = rand(1 - vary * 0.7, 1 + vary * 0.7);
+      tint.setRGB(light * rand(0.95, 1.05), light * rand(0.95, 1.05), light * rand(0.95, 1.05));
+      if (sp.id === 'anthias' && first) {
+        // 무리마다 수컷 한 마리: 더 크고 자줏빛이 짙어요
+        scale = 1.3;
+        tint.setRGB(1.1, 0.78, 1.18);
+      }
+      this.mesh.setColorAt(i, tint);
       const a: Agent = {
-        pos: this.randomPoint(),
+        pos: new THREE.Vector3(),
         vel: new THREE.Vector3(),
         face: new THREE.Vector3(rand(-1, 1), 0, rand(-1, 1)).normalize(),
         target: new THREE.Vector3(),
         offset: new THREE.Vector3(rand(-1, 1), rand(-0.4, 0.4), rand(-1, 1)).multiplyScalar(this.kind === 'school' ? 0.8 : 0.5),
         fleeDir: new THREE.Vector3(),
+        spot: k,
         timer: rand(0, 3),
         flee: 0,
         pause: 0,
         phase: rand(0, 10),
-        scale: rand(0.88, 1.12),
+        scale,
         puff: 0,
         puffHold: 0,
       };
+      this.randomPoint(a.spot, a.pos);
       a.target.copy(a.pos);
       this.agents.push(a);
     }
-    this.school.copy(this.home);
-    this.schoolTarget.copy(this.home);
-    if (this.kind === 'forage') for (const a of this.agents) a.offset.y *= 0.15;
-    if (this.kind === 'cruise') for (const a of this.agents) a.offset.multiplyScalar(1.6).setY(a.offset.y * 0.5);
-    if (this.kind === 'school' || this.kind === 'forage' || this.kind === 'cruise') for (const a of this.agents) a.pos.copy(this.home).add(a.offset);
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+
+    if (schooling) {
+      this.schoolSize = perSpot;
+      for (let k = 0; k < this.spots.length; k++) {
+        const c = this.spotCenter(k);
+        this.schools.push({ center: c.clone(), target: c.clone(), vel: new THREE.Vector3(), timer: rand(0, 4), hide: 0 });
+        // 무리가 클수록 넓게 퍼져요
+        const spread = Math.sqrt(Math.max(1, perSpot[k]) / 12);
+        for (const a of this.agents) if (a.spot === k) a.offset.multiplyScalar(spread);
+      }
+      if (this.kind === 'forage') for (const a of this.agents) a.offset.y *= 0.15;
+      if (this.kind === 'cruise') for (const a of this.agents) a.offset.multiplyScalar(1.6).setY(a.offset.y * 0.5);
+      for (const a of this.agents) a.pos.copy(this.schools[a.spot].center).add(a.offset);
+    }
     if (this.kind === 'ray') for (const a of this.agents) this.settle(a);
     if (this.kind === 'crawl') this.crawl(this.agents[0], 0);
     if (this.kind === 'anemone') for (const a of this.agents) a.pos.copy(ANEMONE_POS).add(this.tmp.set(rand(-0.3, 0.3), 0.2, rand(-0.3, 0.3)));
   }
 
-  private randomPoint(out = new THREE.Vector3()) {
+  private yRange(k: number): [number, number] {
+    return this.spots[k].y ?? [this.yMin, this.yMax];
+  }
+
+  private spotCenter(k: number, out = new THREE.Vector3()) {
+    const s = this.spots[k];
+    const [lo, hi] = this.yRange(k);
+    return out.set(s.x, (lo + hi) / 2, s.z);
+  }
+
+  private randomPoint(k: number, out = new THREE.Vector3()) {
+    const s = this.spots[k];
+    const [lo, hi] = this.yRange(k);
     const a = Math.random() * Math.PI * 2;
-    const r = Math.sqrt(Math.random()) * this.radius;
-    return out.set(this.home.x + Math.cos(a) * r, rand(this.yMin, this.yMax), this.home.z + Math.sin(a) * r);
+    const r = Math.sqrt(Math.random()) * s.r;
+    return out.set(s.x + Math.cos(a) * r, rand(lo, hi), s.z + Math.sin(a) * r);
   }
 
   /** 사는 곳 근처로만 다니게 */
-  private leash(p: THREE.Vector3, extra = 3) {
-    const dx = p.x - this.home.x;
-    const dz = p.z - this.home.z;
+  private leash(p: THREE.Vector3, k: number, extra = 3) {
+    const s = this.spots[k];
+    const [lo, hi] = this.yRange(k);
+    const dx = p.x - s.x;
+    const dz = p.z - s.z;
     const d = Math.hypot(dx, dz);
-    const max = this.radius + extra;
+    const max = s.r + extra;
     if (d > max) {
-      p.x = this.home.x + (dx / d) * max;
-      p.z = this.home.z + (dz / d) * max;
+      p.x = s.x + (dx / d) * max;
+      p.z = s.z + (dz / d) * max;
     }
-    p.y = clamp(p.y, this.yMin - 0.6, this.yMax + 0.6);
+    p.y = clamp(p.y, lo - 0.6, hi + 0.6);
     return p;
   }
 
@@ -592,12 +696,15 @@ class Species {
     const shy = this.sp.shyness;
     // 사람에게 다가오는 정도: 겁이 많을수록 늦게
     const want = clamp((curiosity - (1.5 + shy * 6)) / 4, 0, 1);
-    const near = under && eye.y > this.yMin - 3 && eye.y < this.yMax + 3 && Math.hypot(eye.x - this.home.x, eye.z - this.home.z) < this.radius + 8;
-    const approach = near && want > 0;
+    // 사는 곳마다, 사람이 가까이 있는지
+    const approachAt = this.spots.map((s, k) => {
+      const [lo, hi] = this.yRange(k);
+      return under && want > 0 && eye.y > lo - 3 && eye.y < hi + 3 && Math.hypot(eye.x - s.x, eye.z - s.z) < s.r + 8;
+    });
     // 눈앞, 겁 많은 종일수록 멀리
-    const meet = this.tmp.copy(eye).addScaledVector(facing, 0.7 + shy * 1.5);
+    const meet = this.tmp2.copy(eye).addScaledVector(facing, 0.7 + shy * 1.5);
     meet.y -= 0.15;
-    const meetPoint = this.leash(meet.clone());
+    const meetPoint = meet.clone();
 
     // 놀라면 흩어져요
     if (startled && under) {
@@ -607,69 +714,83 @@ class Species {
         if (d < 1.6 + shy * 3 && !['crawl', 'hover', 'anemone', 'cruise', 'ray', 'moray'].includes(this.kind)) {
           a.flee = this.kind === 'school' ? 0.8 : 1.4;
           a.fleeDir.copy(a.pos).sub(eye).normalize().add(new THREE.Vector3(rand(-0.4, 0.4), rand(-0.2, 0.3), rand(-0.4, 0.4))).normalize();
-          const hideAt = HIDE[this.sp.id];
+          const hideAt = this.spots[a.spot].hide;
           if (this.kind === 'school' && hideAt) {
-            // 떼 전체가 기둥 꼭대기의 산호 숲으로 숨어요
-            this.hide = rand(5, 7);
-            this.schoolTarget.copy(hideAt);
+            // 그 무리가 통째로 꼭대기 산호 숲으로 숨어요
+            const g = this.schools[a.spot];
+            g.hide = rand(5, 7);
+            g.target.copy(hideAt);
           }
         }
       }
     }
 
-    // 떼의 중심이 천천히 돌아다녀요
-    if (this.kind === 'cruise') {
-      // 꼬치고기: 사는 곳 둘레를 천천히 크게 맴돌아요
-      this.crawlAngle += dt * (this.maxSpeed * 0.8) / this.radius;
-      const ang = this.crawlAngle;
-      this.school.set(this.home.x + Math.cos(ang) * this.radius, this.home.y + Math.sin(ang * 0.7) * 0.8, this.home.z + Math.sin(ang) * this.radius);
-    }
-    if (this.kind === 'school' || this.kind === 'forage') {
-      this.schoolTimer -= dt;
-      this.hide = Math.max(0, this.hide - dt);
-      const hideAt = HIDE[this.sp.id];
-      if (this.hide > 0 && hideAt) this.schoolTarget.copy(hideAt);
-      else if (approach && this.kind === 'school') this.schoolTarget.copy(meetPoint);
-      else if (this.schoolTimer <= 0) {
-        this.randomPoint(this.schoolTarget);
-        this.schoolTarget.y = clamp(this.schoolTarget.y, this.yMin + 0.5, this.yMax - 0.5);
-        // 촉수는 모래 바로 위를 따라 다녀요
-        if (this.kind === 'forage') this.schoolTarget.y = BED_Y + bedHeight(this.schoolTarget.x, this.schoolTarget.z) + 0.28;
-        this.schoolTimer = this.kind === 'forage' ? rand(6, 12) : rand(5, 10);
+    // 떼마다 중심이 천천히 돌아다녀요
+    for (let k = 0; k < this.schools.length; k++) {
+      const g = this.schools[k];
+      const s = this.spots[k];
+      const [lo, hi] = this.yRange(k);
+      g.vel.set(0, 0, 0);
+      if (this.kind === 'cruise') {
+        // 꼬치고기: 사는 곳 둘레를 천천히 크게 맴돌아요
+        this.crawlAngle += dt * (this.maxSpeed * 0.8) / s.r;
+        const ang = this.crawlAngle;
+        g.center.set(s.x + Math.cos(ang) * s.r, (lo + hi) / 2 + Math.sin(ang * 0.7) * 0.8, s.z + Math.sin(ang) * s.r);
+        continue;
       }
-      const to = this.schoolTarget.clone().sub(this.school);
+      g.timer -= dt;
+      g.hide = Math.max(0, g.hide - dt);
+      if (g.hide > 0 && s.hide) g.target.copy(s.hide);
+      else if (approachAt[k] && this.kind === 'school') this.leash(g.target.copy(meetPoint), k);
+      else if (g.timer <= 0) {
+        this.randomPoint(k, g.target);
+        g.target.y = clamp(g.target.y, lo + 0.5, hi - 0.5);
+        // 촉수는 모래 바로 위를 따라 다녀요
+        if (this.kind === 'forage') g.target.y = BED_Y + bedHeight(g.target.x, g.target.z) + 0.28;
+        g.timer = this.kind === 'forage' ? rand(6, 12) : rand(5, 10);
+      }
+      const to = this.tmp.copy(g.target).sub(g.center);
       const d = to.length();
-      const pace = this.hide > 0 ? 2.5 : this.kind === 'forage' ? 0.45 : 0.7;
-      if (d > 0.01) this.school.addScaledVector(to, Math.min(1, (this.maxSpeed * pace * dt) / d));
+      const pace = g.hide > 0 ? 2.5 : this.kind === 'forage' ? 0.45 : 0.7;
+      if (d > 0.01) g.center.addScaledVector(to, Math.min(1, (this.maxSpeed * pace * dt) / d));
     }
+    // 떼의 평균 방향
+    if (this.schools.length) {
+      for (const a of this.agents) this.schools[a.spot].vel.add(a.vel);
+      for (let k = 0; k < this.schools.length; k++) this.schools[k].vel.multiplyScalar(1 / Math.max(1, this.schoolSize[k]));
+    }
+    const schooling = this.schools.length > 0;
 
     for (let i = 0; i < this.agents.length; i++) {
       const a = this.agents[i];
       let speed = this.maxSpeed;
       let accel = 1.5;
       a.timer -= dt;
+      const approach = approachAt[a.spot];
 
       switch (this.kind) {
         case 'school':
         case 'forage':
-        case 'cruise':
+        case 'cruise': {
+          const g = this.schools[a.spot];
           // 숨을 때는 산호 사이로 바짝 모여요
-          a.target.copy(this.school).addScaledVector(a.offset, this.hide > 0 ? 0.35 : 1);
+          a.target.copy(g.center).addScaledVector(a.offset, g.hide > 0 ? 0.35 : 1);
           if (this.kind === 'cruise') a.target.addScaledVector(a.offset, Math.sin(time * 0.2 + i) * 0.3);
-          speed *= this.hide > 0 ? 2.5 : 1.4;
+          speed *= g.hide > 0 ? 2.5 : 1.4;
           break;
+        }
         case 'wander':
         case 'pair':
         case 'grazer': {
-          const leader = this.kind === 'pair' && i > 0 ? this.agents[0] : null;
+          const leader = this.kind === 'pair' && i % 2 === 1 ? this.agents[i - 1] : null;
           if (leader) {
             // 짝을 따라 옆에 붙어 다녀요
             const side = this.tmp.set(-leader.face.z, 0, leader.face.x).multiplyScalar(0.32);
             a.target.copy(leader.pos).add(side).addScaledVector(leader.face, -0.12);
             speed *= 1.6;
           } else if (approach) {
-            a.target.copy(meetPoint).add(a.offset);
-            if (this.kind === 'grazer') a.target.y = Math.min(a.target.y, this.yMax);
+            this.leash(a.target.copy(meetPoint).add(a.offset), a.spot);
+            if (this.kind === 'grazer') a.target.y = Math.min(a.target.y, this.yRange(a.spot)[1]);
             speed *= 0.6;
             a.pause = 0;
           } else if (a.pause > 0) {
@@ -682,10 +803,11 @@ class Species {
               a.timer = -1000;
               break;
             }
-            this.randomPoint(a.target);
+            this.randomPoint(a.spot, a.target);
             if (this.kind === 'grazer') {
               // 가까운 산호를 골라 쪼러 가요
-              const spots = CORAL_SPOTS.filter((c) => Math.hypot(c.x - this.home.x, c.z - this.home.z) < this.radius + 2);
+              const s = this.spots[a.spot];
+              const spots = CORAL_SPOTS.filter((c) => Math.hypot(c.x - s.x, c.z - s.z) < s.r + 2);
               if (spots.length) a.target.copy(spots[Math.floor(Math.random() * spots.length)]);
               else a.target.y = rand(BED_Y + 0.5, BED_Y + 1.0);
             }
@@ -695,11 +817,8 @@ class Species {
         }
         case 'hover': {
           // 거의 제자리에서 아주 천천히 떠다녀요
-          a.target.set(
-            this.home.x + Math.sin(time * 0.09 + i) * 0.4,
-            -9.55 + Math.sin(time * 0.13) * 0.08,
-            this.home.z + Math.cos(time * 0.07 + i) * 0.4,
-          );
+          const s = this.spots[a.spot];
+          a.target.set(s.x + Math.sin(time * 0.09 + i) * 0.4, -9.55 + Math.sin(time * 0.13) * 0.08, s.z + Math.cos(time * 0.07 + i) * 0.4);
           accel = 0.6;
           break;
         }
@@ -750,7 +869,20 @@ class Species {
       }
       a.vel.lerp(desired, Math.min(1, dt * accel));
 
-      // 같은 종끼리 부딪히지 않게
+      if (schooling) {
+        // 떼: 옆 친구들과 헤엄 방향을 맞춰요
+        a.vel.lerp(this.schools[a.spot].vel, Math.min(1, dt * 0.8));
+        // 사람이 떼 안으로 들어오면 그 자리만 비켜 갈라졌다가, 지나가면 다시 모여요
+        if (under) {
+          const away = this.tmp.copy(a.pos).sub(eye);
+          const d = away.length();
+          const R = 0.7 + shy * 0.7 + this.len;
+          if (d < R && d > 1e-4) a.vel.addScaledVector(away, (((R - d) / R) * this.maxSpeed * 5 * dt) / d);
+        }
+      }
+
+      // 같은 종끼리 부딪히지 않게 (떼는 조금 더 넉넉히 간격을 둬요)
+      const minD = this.len * (schooling ? 1.15 : 0.9);
       for (let j = 0; j < this.agents.length; j++) {
         if (j === i) continue;
         const b = this.agents[j];
@@ -758,7 +890,6 @@ class Species {
         const dy = a.pos.y - b.pos.y;
         const dz = a.pos.z - b.pos.z;
         const d2 = dx * dx + dy * dy + dz * dz;
-        const minD = this.len * 0.9;
         if (d2 < minD * minD && d2 > 1e-6) {
           const k = ((minD - Math.sqrt(d2)) / minD) * 0.8 * dt;
           a.vel.x += dx * k * 6;
@@ -768,6 +899,13 @@ class Species {
       }
 
       a.pos.addScaledVector(a.vel, dt);
+      // 눈(카메라)에 바짝 붙어 화면을 가리지 않게
+      if (under) {
+        const away = this.tmp.copy(a.pos).sub(eye);
+        const d = away.length();
+        const minEye = 0.35 + this.len * 0.5;
+        if (d < minEye && d > 1e-4) a.pos.copy(eye).addScaledVector(away, minEye / d);
+      }
       this.avoidWorld(a.pos);
 
       // 몸 방향: 헤엄치는 쪽을 봐요
@@ -780,6 +918,8 @@ class Species {
       } else if (sp > 0.02) {
         a.face.lerp(this.tmp.copy(a.vel).divideScalar(sp), Math.min(1, dt * 4));
       }
+      // 촉수는 모래를 뒤지느라 고개를 살짝 숙여요
+      if (this.kind === 'forage') a.face.y = Math.min(a.face.y, -0.15);
       a.face.y = clamp(a.face.y, -0.6, 0.6);
       a.face.normalize();
 
@@ -805,10 +945,11 @@ class Species {
 
   private crawl(a: Agent, dt: number) {
     // 모래 위에서 작은 원을 그리며 기어가요
-    this.crawlAngle += dt * (this.maxSpeed / this.radius);
+    const s = this.spots[a.spot];
+    this.crawlAngle += dt * (this.maxSpeed / s.r);
     const ang = this.crawlAngle;
-    const x = this.home.x + Math.cos(ang) * this.radius;
-    const z = this.home.z + Math.sin(ang) * this.radius;
+    const x = s.x + Math.cos(ang) * s.r;
+    const z = s.z + Math.sin(ang) * s.r;
     a.pos.set(x, BED_Y + bedHeight(x, z) + 0.025, z);
     a.face.set(-Math.sin(ang), 0, Math.cos(ang));
     a.phase += dt * 1.5;
@@ -832,7 +973,7 @@ class Species {
         // 사람 반대쪽(또는 아무 데나)으로 2~3m
         const away = close ? this.tmp.copy(a.pos).sub(eye).setY(0).normalize() : this.tmp.set(rand(-1, 1), 0, rand(-1, 1)).normalize();
         a.target.copy(a.pos).addScaledVector(away, rand(2, 3));
-        this.leash(a.target, 0);
+        this.leash(a.target, a.spot, 0);
         a.target.y = BED_Y + bedHeight(a.target.x, a.target.z) + 0.05;
         a.timer = 0;
       }
