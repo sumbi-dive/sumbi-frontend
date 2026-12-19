@@ -443,6 +443,11 @@ export class DiveFlow {
   }
 
   // ── 수칙과 안내 ─────────────────────────────────────
+  /** 바깥(물고기 만나기 등)에서 수칙을 알려줄 때 */
+  teach(id: string) {
+    this.learn(id);
+  }
+
   private learn(id: string, blocking = false) {
     const rule = ruleById(id);
     if (!rule) return;

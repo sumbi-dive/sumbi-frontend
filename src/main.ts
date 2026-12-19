@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { SoundEngine } from './audio/sound';
 import { DiveFlow } from './dive/flow';
-import { persist, save } from './save';
+import { FISH } from './data';
+import { meetFish, persist, save } from './save';
 import { Controls, isTouch } from './sea/controls';
 import { DiverBody } from './sea/diver';
 import { Buddy } from './sea/buddy';
+import { Fishes } from './sea/fish';
 import { Hands } from './sea/hands';
 import { Hud } from './sea/hud';
 import { BUBBLE_VENT, SEABED_DEPTH, SeaScene } from './sea/scene';
@@ -13,7 +15,7 @@ import { loadTuning } from './sea/tuning';
 import { Overlay } from './ui/overlay';
 import './style.css';
 
-// 4-2단계: 다이빙 한 번의 흐름에 버디 해솔이 함께해요
+// 5단계: 가만히 있으면 물고기가 다가와요. 가까이에서 바라보면 도감에 담겨요
 
 const tuning = loadTuning();
 const touch = isTouch();
@@ -87,6 +89,18 @@ const overlay = new Overlay(
 );
 const flow = new DiveFlow(body, sound, splash, overlay, buddy);
 
+// 물고기
+const fishes = new Fishes(
+  (id) => save.fish.includes(id),
+  (sp) => {
+    if (!meetFish(sp.id)) return;
+    sound.chime();
+    overlay.toast(`새 친구 · 도감 ${save.fish.length} / ${FISH.length}`, sp.name, sp.note);
+    if (sp.rule) flow.teach(sp.rule);
+  },
+);
+world.scene.add(fishes.group);
+
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !running || overlay.paused) return;
   if (e.key === 'Enter') flow.go();
@@ -129,6 +143,7 @@ renderer.setAnimationLoop(() => {
     flow.update(dt);
     body.update(dt, tuning);
     buddy.update(dt, time, body);
+    fishes.update(dt, time, body, camera);
   }
   hands.update(active ? dt : 0, flow.handsState());
   body.applyTo(camera, tuning, time);
@@ -160,9 +175,14 @@ renderer.setAnimationLoop(() => {
     volume: tuning.volume,
     heartVolume: tuning.heartVolume,
   });
-  hud.update(body.depth, body.underwaterTime, body.speed, running ? flow.hint : '');
+  // 바라보는 물고기: 처음이면 고리가 차오르고, 이미 만난 친구면 이름을 보여줘요
+  const focus = fishes.focus;
+  const known = focus && save.fish.includes(focus.species.id);
+  overlay.setFocus(focus && !known ? focus.progress : 0);
+  const fishName = known && focus.progress > 0.4 ? `${focus.species.name} · ${focus.species.scientific}` : '';
+  hud.update(body.depth, body.underwaterTime, body.speed, running ? fishName || flow.hint : '');
   renderer.render(world.scene, camera);
 });
 
 // 개발 중에만: 콘솔에서 위치를 바로 옮겨 확인할 수 있게 (예: __sumbi.body.position.y = -5)
-if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy } });
+if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes } });

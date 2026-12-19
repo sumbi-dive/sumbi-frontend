@@ -38,6 +38,7 @@ export class Overlay {
       'beforeend',
       `
       <div class="tunnel" data-o="tunnel"></div>
+      <div class="focus" data-o="focus"></div>
       <div class="blackout" data-o="blackout"></div>
 
       <div class="breath hidden" data-o="breath">
@@ -139,6 +140,13 @@ export class Overlay {
     this.el.tunnel.style.setProperty('--r', `${(62 - level * 38).toFixed(1)}%`);
     const app = document.getElementById('app')!;
     app.style.filter = level > 0.01 ? `saturate(${(1 - level * 0.8).toFixed(2)}) brightness(${(1 - level * 0.25).toFixed(2)})` : '';
+  }
+
+  /** 물고기를 바라보는 동안 화면 가운데 고리가 차올라요 (0이면 숨김) */
+  setFocus(p: number) {
+    const f = this.el.focus;
+    f.style.setProperty('--p', p.toFixed(3));
+    f.classList.toggle('on', p > 0.08 && p < 1);
   }
 
   /** 횡격막 수축: 시야 가장자리가 순간 어두워져요 */

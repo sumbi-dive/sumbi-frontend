@@ -12,13 +12,15 @@ export const LINE_POS = new THREE.Vector2(0, 0);
 export const WORLD_RADIUS = 40;
 /** 공기방울 줄기가 올라오는 곳: 줄 옆 바위 기둥 꼭대기 */
 export const BUBBLE_VENT = new THREE.Vector3(-4.5, -SEABED_DEPTH + 3.2, -3);
+/** 줄 옆 바위 기둥 (물고기가 피해 다녀요) */
+export const PILLAR = { x: -4.5, z: -3, top: -SEABED_DEPTH + 3.2, rTop: 1.2, rBottom: 2.4 };
 
 const lambert = (color: number, caustics = false, flat = false) =>
   waterize(new THREE.MeshLambertMaterial({ color, flatShading: flat }), caustics);
 
 /**
- * 2단계 바다: 산호나 물고기 없이 빛과 색만으로 바다처럼.
- * 하늘, 수면(위/아래), 깊이별 물빛과 색 흡수, 빛줄기, 커스틱, 부유물
+ * 바다 무대: 하늘, 수면(위/아래), 깊이별 물빛과 색 흡수, 빛줄기, 커스틱, 부유물, 줄과 바위.
+ * 물고기와 말미잘은 fish.ts에 있어요
  */
 export class SeaScene {
   readonly scene = new THREE.Scene();
@@ -62,7 +64,6 @@ export class SeaScene {
 
     this.buildLine();
     this.buildRocks();
-    this.buildSwatches();
 
     s.add(this.shafts.group);
     s.add(this.particles.points);
@@ -112,34 +113,9 @@ export class SeaScene {
       rock.scale.y = 0.5 + rnd() * 0.6;
       this.scene.add(rock);
     }
-    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 2.4, 3.2, 7), rockMat);
-    pillar.position.set(-4.5, -SEABED_DEPTH + 1.6, -3);
+    const pillar = new THREE.Mesh(new THREE.CylinderGeometry(PILLAR.rTop, PILLAR.rBottom, 3.2, 7), rockMat);
+    pillar.position.set(PILLAR.x, -SEABED_DEPTH + 1.6, PILLAR.z);
     this.scene.add(pillar);
-  }
-
-  /**
-   * 색 확인용 상자: 줄 옆 1m, 5m, 9.6m에 빨강·주황·노랑·초록·파랑을 똑같이 달아요.
-   * 깊어질수록 빨강부터 빠지는 걸 눈으로 비교할 수 있어요 (물고기와 산호가 생기면 지워요)
-   */
-  private buildSwatches() {
-    const colors = [0xe53935, 0xfb8c00, 0xfdd835, 0x43a047, 0x1e88e5];
-    const mats = colors.map((c) => lambert(c));
-    const geo = new THREE.BoxGeometry(0.14, 0.14, 0.14);
-    for (const depth of [1, 5, 9.6]) {
-      colors.forEach((_, i) => {
-        const box = new THREE.Mesh(geo, mats[i]);
-        box.position.set(LINE_POS.x + 0.3 + i * 0.18, -depth, LINE_POS.y);
-        this.scene.add(box);
-      });
-    }
-    // 바닥의 빨간 상자들 (멀리서 보면 거의 검게 보여요)
-    const redMat = lambert(0xd84343, false, true);
-    for (const [x, z, s] of [[3, -2, 0.6], [-2.5, 3.5, 0.45], [6, 4, 0.8]] as const) {
-      const box = new THREE.Mesh(new THREE.BoxGeometry(s, s, s), redMat);
-      box.position.set(x, -SEABED_DEPTH + s / 2, z);
-      box.rotation.y = x;
-      this.scene.add(box);
-    }
   }
 
   get isUnder() {

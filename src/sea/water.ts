@@ -52,16 +52,39 @@ float caustic(vec2 p, float t) {
  * - 빛이 수면에서 물체까지, 물체에서 눈까지 지나온 물의 길이만큼 색이 빠져요 (빨강부터)
  * - caustics가 켜져 있으면 위를 향한 면에 빛 그물이 일렁여요
  */
-export function waterize<T extends THREE.Material>(material: T, caustics = false): T {
+/**
+ * 꼭짓점을 직접 움직이고 싶을 때 (물고기 꼬리 흔들기, 말미잘 촉수 흔들기)
+ * vertex 코드는 transformed(물체 기준 위치)를 바꾸면 돼요
+ */
+export interface ShaderExtra {
+  key: string;
+  uniforms?: Record<string, { value: unknown }>;
+  header?: string;
+  vertex?: string;
+}
+
+export function waterize<T extends THREE.Material>(material: T, caustics = false, extra?: ShaderExtra): T {
   material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, waterUniforms);
+    Object.assign(shader.uniforms, waterUniforms, extra?.uniforms ?? {});
+    let vs = shader.vertexShader;
+    if (extra?.vertex) vs = vs.replace('#include <begin_vertex>', `#include <begin_vertex>\n${extra.vertex}`);
     shader.vertexShader =
       'varying vec3 vWPos;\nvarying vec3 vWNormal;\n' +
-      shader.vertexShader.replace(
+      (extra?.header ?? '') +
+      '\n' +
+      vs.replace(
         '#include <project_vertex>',
         `#include <project_vertex>
-        vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-        vWNormal = normalize(mat3(modelMatrix) * objectNormal);`,
+        {
+          vec4 wp = vec4(transformed, 1.0);
+          vec3 wn = objectNormal;
+          #ifdef USE_INSTANCING
+            wp = instanceMatrix * wp;
+            wn = mat3(instanceMatrix) * wn;
+          #endif
+          vWPos = (modelMatrix * wp).xyz;
+          vWNormal = normalize(mat3(modelMatrix) * wn);
+        }`,
       );
     shader.fragmentShader =
       `uniform vec3 uAbsorb;\nuniform float uTime;\nuniform float uCaustic;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n${CAUSTIC_GLSL}\n` +
@@ -84,7 +107,7 @@ export function waterize<T extends THREE.Material>(material: T, caustics = false
         }`,
       );
   };
-  material.customProgramCacheKey = () => (caustics ? 'sumbi-water-caustic' : 'sumbi-water');
+  material.customProgramCacheKey = () => (caustics ? 'sumbi-water-caustic' : 'sumbi-water') + (extra ? `-${extra.key}` : '');
   return material;
 }
 

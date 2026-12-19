@@ -35,17 +35,17 @@ export class Hud {
         <div data-el="fields"></div>
         <section class="checks">
           <p>확인할 것</p>
-          <label><input type="checkbox" /> 혼자 다이빙하는 느낌이 들지 않는다</label>
-          <label><input type="checkbox" /> 마지막 5m에서 해솔이 마중 나오는 게 든든하다</label>
-          <label><input type="checkbox" /> 블랙아웃 구조 장면이 무섭기보다 안심된다</label>
+          <label><input type="checkbox" /> 가만히 있으면 물고기가 다가오는 게 느껴진다</label>
+          <label><input type="checkbox" /> 물고기마다 성격이 달라 보인다</label>
+          <label><input type="checkbox" /> 물고기가 다 보여도 부드럽게 움직인다</label>
         </section>
       </div>
 
       <div class="intro" data-el="intro">
         <div class="card">
-          <p class="kicker">숨비 · 4-2단계 버디</p>
-          <h1>혼자가 아니에요</h1>
-          <p class="lead">버디 <b>해솔</b>이 함께해요. 내가 내려가면 수면에서 지켜보고, 깊이 다녀오면 마지막 구간을 마중 나와요. 숨은 숫자 대신 <b>몸이 보내는 신호</b>로 느껴요.</p>
+          <p class="kicker">숨비 · 5단계 물고기</p>
+          <h1>가만히 있으면 다가와요</h1>
+          <p class="lead">물고기는 쫓아가면 달아나요. 핀킥을 멈추고 <b>가만히</b> 있으면 하나둘 다가와요. 가까이에서 <b>화면 가운데</b>로 바라보면 도감에 담겨요.</p>
           <ul>
             ${
               touch
