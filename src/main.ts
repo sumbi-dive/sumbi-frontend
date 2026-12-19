@@ -189,4 +189,4 @@ renderer.setAnimationLoop(() => {
 });
 
 // 개발 중에만: 콘솔에서 위치를 바로 옮겨 확인할 수 있게 (예: __sumbi.body.position.y = -5)
-if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes } });
+if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands } });

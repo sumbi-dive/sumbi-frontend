@@ -43,9 +43,9 @@ export class Hud {
 
       <div class="intro" data-el="intro">
         <div class="card">
-          <p class="kicker">숨비 · 6-1단계 산호초</p>
-          <h1>산호가 자라는 바다</h1>
-          <p class="lead">줄 옆 <b>산호 기둥</b> 꼭대기엔 가지 산호 숲이 있어요. 파랑자리돔이 놀라면 그 사이로 숨어요. 바닥 플레이트에서 천천히 둘러봐요.</p>
+          <p class="kicker">숨비 · 6-2단계 사람 모델</p>
+          <h1>해솔과 내 손</h1>
+          <p class="lead">버디 <b>해솔</b>이 웻슈트·마스크·긴 핀을 갖췄어요. 손목을 보거나(Q) 이퀄라이징(E)할 때 내 팔도 따라 움직여요.</p>
           <ul>
             ${
               touch

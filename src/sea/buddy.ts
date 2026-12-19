@@ -1,11 +1,13 @@
 import * as THREE from 'three';
 import type { DiverBody } from './diver';
+import { HUMAN_SCALE, Rig, eyeCenter, loadHuman } from './human';
 import { waterize } from './water';
 
 /**
- * 버디 해솔. 지금은 간단한 도형으로 만든 마네킹이에요 (6단계에서 진짜 모델로 바꿔요).
+ * 버디 해솔. 사람 모델(Quaternius, CC0)에 웻슈트 색을 입히고 마스크·스노클·긴 핀을 달았어요.
+ * 동작은 뼈를 코드로 직접 돌려요 (핀킥, 손 젓기, OK 사인, 구조할 때 안기).
  *
- * 모델은 서 있는 자세로 만들었어요: 머리가 +y, 얼굴이 +z.
+ * 몸 기준: 머리가 +y, 얼굴이 +z, 왼쪽이 +x.
  * 움직일 때는 "머리 방향"과 "얼굴 방향"만 정하면 몸 전체가 그쪽으로 돌아가요.
  *
  * mode
@@ -18,12 +20,13 @@ import { waterize } from './water';
  */
 export type BuddyMode = 'surface' | 'meet' | 'escort' | 'rescue' | 'carry' | 'face';
 
-const SUIT = 0x1d3550;
-const STRIPE = 0x2ec4b6;
 const FIN = 0xffc93c;
+const STRIPE = 0x2ec4b6;
 const UP = new THREE.Vector3(0, 1, 0);
 /** 나와 나란히 있을 때 해솔이 있는 쪽 */
 const SIDE = new THREE.Vector3(0.85, 0, 0.55).normalize();
+/** 모델의 엉덩이 높이 (원본 단위) */
+const HIPS_Y = 264.6;
 
 export class Buddy {
   readonly group = new THREE.Group();
@@ -32,10 +35,10 @@ export class Buddy {
   private velocity = new THREE.Vector3();
   private anchor = new THREE.Vector3();
   private hasAnchor = false;
-  private armL = new THREE.Group();
-  private armR = new THREE.Group();
-  private legL = new THREE.Group();
-  private legR = new THREE.Group();
+  private rig: Rig | null = null;
+  /** 어깨에서 손까지 (몸 기준, 부드럽게 바뀌어요) */
+  private handL = new THREE.Vector3(0.12, -0.38, 0.22);
+  private handR = new THREE.Vector3(-0.12, -0.38, 0.22);
   private kickPhase = 0;
   private kick = 0;
   private okT = 0;
@@ -47,42 +50,57 @@ export class Buddy {
   private q = new THREE.Quaternion();
 
   constructor() {
+    this.group.visible = false;
+    loadHuman().then((model) => this.setModel(model));
+  }
+
+  /** 모델이 불러와지면 장비를 달고 몸에 붙여요 */
+  private setModel(model: THREE.Object3D) {
+    model.scale.setScalar(HUMAN_SCALE);
+    model.updateMatrixWorld(true);
+    const rig = new Rig(model);
     const mat = (c: number) => waterize(new THREE.MeshLambertMaterial({ color: c }));
-    const suit = mat(SUIT);
-    const add = (parent: THREE.Object3D, geo: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) => {
-      const mesh = new THREE.Mesh(geo, m);
-      mesh.position.set(x, y, z);
-      parent.add(mesh);
-      return mesh;
+    const place = (obj: THREE.Object3D, at: THREE.Vector3, fwd: THREE.Vector3, bone: string) => {
+      const z = fwd.clone().normalize();
+      const x = new THREE.Vector3(1, 0, 0).addScaledVector(z, -z.x).normalize();
+      const y = new THREE.Vector3().crossVectors(z, x);
+      obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, y, z));
+      obj.position.copy(at);
+      model.add(obj);
+      obj.updateMatrixWorld(true);
+      // 모델 안에서는 크기가 줄어 있어서 붙이기 전에 월드 크기를 맞춰요
+      obj.scale.setScalar(1 / HUMAN_SCALE);
+      rig.bone(bone).attach(obj);
     };
 
-    // 몸통과 줄무늬
-    add(this.group, new THREE.CapsuleGeometry(0.16, 0.42, 6, 12), suit, 0, 0.15, 0);
-    add(this.group, new THREE.BoxGeometry(0.06, 0.5, 0.02), mat(STRIPE), 0, 0.17, 0.155);
-
-    // 머리, 마스크, 스노클
-    add(this.group, new THREE.SphereGeometry(0.11, 16, 12), suit, 0, 0.6, 0);
-    add(this.group, new THREE.BoxGeometry(0.17, 0.075, 0.06), mat(0x111418), 0, 0.62, 0.09);
-    add(this.group, new THREE.BoxGeometry(0.14, 0.05, 0.01), new THREE.MeshBasicMaterial({ color: 0x9fe3f0 }), 0, 0.62, 0.122);
-    add(this.group, new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6), mat(STRIPE), -0.12, 0.72, 0.02);
-
-    // 팔 (어깨를 축으로 돌아가요)
-    for (const [arm, x] of [[this.armL, -0.21], [this.armR, 0.21]] as const) {
-      arm.position.set(x, 0.42, 0);
-      add(arm, new THREE.CylinderGeometry(0.045, 0.04, 0.55, 8), suit, 0, -0.27, 0);
-      add(arm, new THREE.SphereGeometry(0.05, 8, 6), mat(0x16202b), 0, -0.57, 0);
-      this.group.add(arm);
-    }
-    // 다리와 긴 핀 (엉덩이를 축으로 차요)
-    for (const [leg, x] of [[this.legL, -0.09], [this.legR, 0.09]] as const) {
-      leg.position.set(x, -0.18, 0);
-      add(leg, new THREE.CylinderGeometry(0.065, 0.05, 0.8, 8), suit, 0, -0.4, 0);
-      const fin = add(leg, new THREE.BoxGeometry(0.19, 0.62, 0.02), mat(FIN), 0, -1.08, 0.03);
-      fin.rotation.x = 0.12;
-      this.group.add(leg);
+    // 긴 핀: 발끝 방향으로 길게
+    for (const side of ['Left', 'Right']) {
+      const foot = rig.pos(`${side}Foot`);
+      const toe = rig.pos(`${side}ToeBase`).sub(foot);
+      const fin = new THREE.Group();
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.72).translate(0, 0, 0.42), mat(FIN));
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.2).translate(0, 0, 0.08), mat(0x1b2633));
+      fin.add(blade, pocket);
+      place(fin, foot.clone().applyMatrix4(model.matrixWorld.clone().invert()), toe, `${side}Foot`);
     }
 
-    this.group.visible = false;
+    // 마스크와 스노클: 눈 위치를 찾아 그 앞에 달아요
+    const eye = eyeCenter(rig.mesh);
+    const headPos = rig.pos('Head');
+    const fwd = eye.clone().sub(headPos).setY(0).normalize();
+    const mask = new THREE.Group();
+    mask.add(new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.075, 0.05), mat(0x111418)));
+    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.01).translate(0, 0, 0.026), new THREE.MeshBasicMaterial({ color: 0x9fe3f0 }));
+    mask.add(lens);
+    const snorkel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6).translate(0.1, 0.12, -0.04), mat(STRIPE));
+    mask.add(snorkel);
+    const local = model.matrixWorld.clone().invert();
+    place(mask, eye.clone().addScaledVector(fwd, 0.02).applyMatrix4(local), fwd, 'Head');
+
+    // 엉덩이가 몸 기준 원점 근처에 오게
+    model.position.y = -HIPS_Y * HUMAN_SCALE - 0.05;
+    this.group.add(model);
+    this.rig = rig;
   }
 
   /** OK 사인 (오른팔을 머리 위로) */
@@ -216,37 +234,70 @@ export class Buddy {
     const moving = this.velocity.length();
     this.kick += ((moving > 0.25 ? 1 : 0.25) - this.kick) * Math.min(1, dt * 3);
     this.kickPhase += dt * (2 + 4 * this.kick);
-    const k = Math.sin(this.kickPhase) * 0.35 * this.kick;
-    this.legL.rotation.x = k;
-    this.legR.rotation.x = -k;
-
     this.okT = Math.max(0, this.okT - dt);
-    const scull = Math.sin(time * 1.3) * 0.25;
-    let lx = -0.15 + scull * 0.5;
-    let lz = -0.25;
-    let rx = -0.15 - scull * 0.5;
-    let rz = 0.25;
+    this.pose(dt, time);
+  }
+
+  /** 뼈를 돌려 자세를 잡아요 (매 프레임 처음 자세에서 새로) */
+  private pose(dt: number, time: number) {
+    const rig = this.rig;
+    if (!rig) return;
+    rig.reset();
+    this.group.updateMatrixWorld(true);
+    const bq = this.group.getWorldQuaternion(new THREE.Quaternion());
+    const W = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z).applyQuaternion(bq);
+
+    // 몸통을 곧게
+    const curUp = rig.pos('Spine').sub(rig.pos('Hips'));
+    const curLeft = rig.pos('LeftUpLeg').sub(rig.pos('RightUpLeg'));
+    rig.orient('Hips', curUp, curLeft, W(0, 1, 0), W(1, 0, 0));
+    rig.aim('Spine', 'Spine1', W(0, 1, 0.02));
+    rig.aim('Spine1', 'Spine2', W(0, 1, 0.04));
+    rig.aim('Spine2', 'Neck', W(0, 1, 0.06));
+    rig.aim('Neck', 'Head', W(0, 1, 0.1));
+    rig.aim('Head', 'HeadTop_End', W(0, 1, -0.05));
+
+    // 다리: 무릎을 거의 펴고 엉덩이부터 차요 (프리다이빙 핀킥)
+    const k = Math.sin(this.kickPhase) * 0.42 * this.kick;
+    const bend = Math.cos(this.kickPhase) * 0.14 * this.kick;
+    for (const [side, sx, sign] of [['Left', 1, 1], ['Right', -1, -1]] as const) {
+      const kk = k * sign;
+      rig.aim(`${side}UpLeg`, `${side}Leg`, W(sx * 0.07, -1, kk));
+      rig.aim(`${side}Leg`, `${side}Foot`, W(sx * 0.04, -1, kk * 0.8 - Math.abs(bend) - 0.04));
+      // 발끝을 쭉 펴서 핀이 다리와 한 줄이 되게
+      rig.aim(`${side}Foot`, `${side}ToeBase`, W(sx * 0.02, -1, kk * 0.6 - 0.12));
+    }
+
+    // 팔: 손 위치를 정하면 팔꿈치는 알아서 굽어요
+    const sway = Math.sin(time * 1.3) * 0.08;
+    let l = new THREE.Vector3(0.12 + sway, -0.38, 0.22);
+    let r = new THREE.Vector3(-0.12 - sway, -0.38, 0.22);
+    let poleR = new THREE.Vector3(-1, -0.3, -0.6);
     if (this.mode === 'meet' || this.mode === 'escort' || this.mode === 'rescue') {
-      // 유선형: 팔을 몸에 붙여요
-      lx = rx = 0;
-      lz = -0.05;
-      rz = 0.05;
+      // 유선형: 팔을 몸 옆에 붙여요
+      l = new THREE.Vector3(0.05, -0.56, -0.02);
+      r = new THREE.Vector3(-0.05, -0.56, -0.02);
     }
     if (this.mode === 'carry') {
       // 두 팔로 나를 감싸요
-      lx = rx = -1.4;
-      lz = 0.3;
-      rz = -0.3;
+      l = new THREE.Vector3(-0.12, -0.12, 0.45);
+      r = new THREE.Vector3(0.12, -0.12, 0.45);
     }
     if (this.okT > 0) {
-      // 오른팔을 머리 위로 들어 OK
-      rx = 0;
-      rz = 2.7;
+      // 오른손을 머리 위에 얹어 큰 OK (수면에서 쓰는 신호)
+      r = new THREE.Vector3(0.14, 0.4, 0.04);
+      poleR = new THREE.Vector3(-1, 0.6, 0);
     }
     const s = Math.min(1, dt * 5);
-    this.armL.rotation.x += (lx - this.armL.rotation.x) * s;
-    this.armL.rotation.z += (lz - this.armL.rotation.z) * s;
-    this.armR.rotation.x += (rx - this.armR.rotation.x) * s;
-    this.armR.rotation.z += (rz - this.armR.rotation.z) * s;
+    this.handL.lerp(l, s);
+    this.handR.lerp(r, s);
+    const shL = rig.pos('LeftArm');
+    const shR = rig.pos('RightArm');
+    rig.ik('LeftArm', 'LeftForeArm', 'LeftHand', shL.clone().add(W(this.handL.x, this.handL.y, this.handL.z)), shL.clone().add(W(1, -0.3, -0.6)));
+    rig.ik('RightArm', 'RightForeArm', 'RightHand', shR.clone().add(W(this.handR.x, this.handR.y, this.handR.z)), shR.clone().add(W(poleR.x, poleR.y, poleR.z)));
+    // 손목은 팔과 한 줄로
+    for (const side of ['Left', 'Right']) {
+      rig.aim(`${side}Hand`, `${side}HandIndex1`, rig.pos(`${side}Hand`).sub(rig.pos(`${side}ForeArm`)));
+    }
   }
 }
