@@ -528,3 +528,5 @@ body.menu-open .actions, body.menu-open .kick, body.menu-open .hint, body.menu-o
 .modes .mode-card.wide { grid-column: 1 / -1; }
 .mode-card:disabled { opacity: 0.55; cursor: default; }
 .act.pick { background: #ffe9c7; }
+.samchon { margin: 12px 0 6px; padding: 10px 12px; border-radius: 12px; background: #fff4e6; color: #7a4a1c; font-size: 14px; line-height: 1.5; }
+.chip b { margin-left: 2px; }

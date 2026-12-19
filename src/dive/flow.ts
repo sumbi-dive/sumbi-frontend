@@ -40,6 +40,17 @@ export interface FunSummary {
   fish: string[];
 }
 
+/** 물질을 마쳤을 때 */
+export interface HaenyeoSummary {
+  time: number;
+  /** 들어간 횟수 */
+  dives: number;
+  /** 오늘 망사리 (종 id → 개수) */
+  net: Record<string, number>;
+  /** 이번에 처음 만난 물고기 */
+  fish: string[];
+}
+
 /**
  * 화면 아래 "지금 할 일" 자막 한 줄.
  * key는 누를 것 (hold: 숨·핀킥, go: 입수, eq: 이퀄라이징). 화면에서 키 이름이나 버튼 이름으로 바꿔 보여줘요.
@@ -153,6 +164,12 @@ export class DiveFlow {
   private sumbiHeld = false;
   /** 숨비소리를 낼 때 불러요 (테왁 쪽 소리, 화면 효과) */
   onSumbi?: () => void;
+  /** 물질 중 삼촌이 한마디 할 일 */
+  onMulgil?: (e: 'letgo' | 'greed') => void;
+  /** 물질을 마치면 불러요 */
+  onHaenyeoEnd?: (s: HaenyeoSummary) => void;
+  private mulT = 0;
+  private mulDives = 0;
 
   /** 마스크를 쓰고 있는지 (수면 프로토콜에서 벗고, 입수할 때 다시 써요) */
   maskOn = true;
@@ -258,6 +275,9 @@ export class DiveFlow {
     b.yaw = Math.atan2(-(PINNACLE.x - b.position.x), -(PINNACLE.z - b.position.z));
     this.buddy.appear(b);
     for (const k of Object.keys(this.net)) delete this.net[k];
+    this.mulT = 0;
+    this.mulDives = 0;
+    this.fishAtGo = save.fish.length;
     // 해녀는 짧게 숨 고르고 자주 들어가요
     this.enterBreathe(1, 0);
     if (!save.haenyeoSeen) {
@@ -277,6 +297,7 @@ export class DiveFlow {
     // 숨이 모자란데도 따고 있으면: 물숨
     if (this.o2 < CONTRACTION_AT) {
       this.learn('no-greed');
+      this.onMulgil?.('greed');
       this.say({ text: '물숨 조심! 욕심내지 말고 지금 올라가요', key: 'hold', tone: 'warn' }, 3);
     } else this.say({ text: `${name} 하나 망사리에 담았어요` }, 1.6);
   }
@@ -284,11 +305,26 @@ export class DiveFlow {
   /** 물질: 작아서 놓아줬어요 */
   letGo(name: string) {
     this.learn('small-let-go');
+    this.onMulgil?.('letgo');
     this.say({ text: `작은 ${name}는 바다에 돌려줘요` }, 2);
   }
 
   get netTotal() {
     return Object.values(this.net).reduce((t, n) => t + n, 0);
+  }
+
+  /** 물질 마치기 (멈춤 메뉴에서): 오늘 망사리를 저장하고 보여줘요 */
+  endHaenyeo() {
+    if (!this.haenyeo || this.phase === 'intro') return;
+    for (const [id, n] of Object.entries(this.net)) save.catch[id] = (save.catch[id] ?? 0) + n;
+    save.mulgilDays++;
+    persist();
+    const summary: HaenyeoSummary = { time: this.mulT, dives: this.mulDives, net: { ...this.net }, fish: save.fish.slice(this.fishAtGo) };
+    this.clearDive();
+    this.setPhase('intro');
+    this.body.kicking = false;
+    this.haenyeo = false;
+    this.onHaenyeoEnd?.(summary);
   }
 
   /** 펀다이빙 끝내기 (멈춤 메뉴에서) */
@@ -420,6 +456,7 @@ export class DiveFlow {
     else if (this.phase === 'protocol') this.tickProtocol(dt);
     else if (this.phase === 'blackout') this.tickBlackout(dt);
     else if (this.phase === 'sumbi') this.tickSumbi(dt);
+    if (this.haenyeo) this.mulT += dt;
     else if (this.phase === 'fun') {
       this.funT += dt;
       // 손목 시계는 물속에 있는 동안만 시간이 가요
@@ -618,6 +655,7 @@ export class DiveFlow {
     this.onSumbi?.();
     this.learn('sumbi');
     recordDive(this.maxDepth);
+    this.mulDives++;
     const got = this.caught;
     const parts = Object.entries(this.net).map(([id, n]) => `${id === 'urchin' ? '성게' : id === 'sora' ? '소라' : id} ${n}`);
     this.ui.toast('호오이~', got ? `이번에 ${got}개 · 망사리 ${parts.join(' · ')}` : '이번엔 빈손이에요', got ? '테왁을 잡고 숨을 고른 뒤 다시 들어가요.' : '괜찮아요. 숨을 고르고 다시 찾아봐요.');

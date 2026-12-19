@@ -1,5 +1,5 @@
 import { FISH, LEVELS, RULES, SEAS, TIMES, fishById, livesIn, ruleById, type SeaId, type TimeId } from '../data';
-import type { DiveMode, DiveSummary, FunSummary } from '../dive/flow';
+import type { DiveMode, DiveSummary, FunSummary, HaenyeoSummary } from '../dive/flow';
 import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
 import { persist, save } from '../save';
@@ -18,6 +18,7 @@ export interface MenuHandlers {
   start(mode: DiveMode): void;
   /** 펀다이빙 끝내기 */
   endFun(): void;
+  endHaenyeo(): void;
   /** 지금 하고 있는 모드 (아직 시작 전이면 null) */
   current(): DiveMode | null;
 }
@@ -130,6 +131,10 @@ export class Menu {
       openFeedback();
       return;
     }
+    if (action === 'end-haenyeo') {
+      this.on.endHaenyeo();
+      return;
+    }
     if (action === 'end-fun') {
       this.on.endFun();
       return;
@@ -231,6 +236,7 @@ export class Menu {
       return `
         <button class="start" data-go="start" data-id="${cur}">이어서 하기</button>
         ${cur === 'fun' ? '<button class="start soft" data-go="end-fun">펀다이빙 끝내기 · 오늘 만난 친구</button>' : ''}
+        ${cur === 'haenyeo' ? '<button class="start soft" data-go="end-haenyeo">물질 마치기 · 오늘 망사리</button>' : ''}
         <button class="mode-switch" data-go="start" data-id="${other}">${other === 'fun' ? '펀다이빙으로 바꾸기' : '프리다이빙으로 바꾸기'}</button>`;
     }
     const lv = LEVELS[0];
@@ -309,6 +315,44 @@ export class Menu {
     }).join('');
     return `${this.back(t('menu.rules'), `${save.rules.length} / ${RULES.length}`)}<ol class="rule-list">${items}</ol>`;
   }
+}
+
+/** 물질을 마치고 보여주는 "오늘 망사리" */
+export function haenyeoSummaryView(s: HaenyeoSummary) {
+  const items = Object.entries(s.net).filter(([, n]) => n > 0);
+  const total = items.reduce((t, [, n]) => t + n, 0);
+  const chips = items.length
+    ? `<div class="chips">${items
+        .map(([id, n]) => {
+          const sp = fishById(id)!;
+          return `<span class="chip">${fishIcon(sp, true)}${esc(sp.name)} <b>${n}</b></span>`;
+        })
+        .join('')}</div>`
+    : '<p class="none">오늘은 빈 망사리예요. 바위 꼭대기를 가까이에서 바라보면 성게와 소라가 보여요.</p>';
+  const all = Object.entries(save.catch)
+    .map(([id, n]) => `${esc(fishById(id)?.name ?? id)} ${n}`)
+    .join(' · ');
+  const fish = s.fish.length
+    ? `<p class="sec">새 친구</p><div class="chips">${s.fish
+        .map((id) => fishById(id)!)
+        .map((sp) => `<span class="chip">${fishIcon(sp, true)}${esc(sp.name)}</span>`)
+        .join('')}</div>`
+    : '';
+  return {
+    kicker: '물질 · 오늘 망사리',
+    title: total ? `망사리에 ${total}개를 담았어요` : '바다에 잘 다녀왔어요',
+    html: `
+      <div class="stats">
+        <div><b>${mmss(s.time)}</b><span>물질한 시간</span></div>
+        <div><b>${s.dives}</b><span>들어간 횟수</span></div>
+        <div><b>${save.mulgilDays}</b><span>물질한 날</span></div>
+      </div>
+      <p class="sec">오늘 망사리</p>${chips}
+      ${fish}
+      <p class="samchon">🧓 삼촌 · "오늘 고생했어. 바당(바다)이 내어 준 만큼만 가져가는 거라."</p>
+      ${all ? `<p class="none">지금까지 딴 것: ${all}</p>` : ''}
+      <p class="none">제주 해녀들은 나이 든 해녀를 위해 얕고 따기 쉬운 바다를 남겨 둬요. '할망바당'이라고 불러요.</p>`,
+  };
 }
 
 /** 펀다이빙을 끝내고 보여주는 "오늘 만난 친구" */
