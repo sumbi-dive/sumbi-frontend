@@ -59,7 +59,8 @@ export class SeaScene {
     // 모래 바닥
     const bed = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 1, 1), lambert(0xe2d3ad, true));
     bed.rotation.x = -Math.PI / 2;
-    bed.position.y = -SEABED_DEPTH;
+    // 가까운 바닥은 reef.ts의 물결 모래가 덮어요. 이건 멀리 보이는 바닥이에요
+    bed.position.y = -SEABED_DEPTH - 0.2;
     s.add(bed);
 
     this.buildLine();
@@ -99,20 +100,9 @@ export class SeaScene {
     s.add(buoy);
   }
 
+  /** 공기방울이 올라오는 바위 기둥. 나머지 암초와 산호는 reef.ts에 있어요 */
   private buildRocks() {
-    let seed = 7;
-    const rnd = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
-    const rockMat = lambert(0x8f8577, true, true);
-    for (let i = 0; i < 46; i++) {
-      const angle = rnd() * Math.PI * 2;
-      const dist = 2.5 + rnd() * 28;
-      const size = 0.4 + rnd() * 1.8;
-      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(size, 0), rockMat);
-      rock.position.set(Math.cos(angle) * dist, -SEABED_DEPTH + size * 0.4, Math.sin(angle) * dist);
-      rock.rotation.set(rnd() * 3, rnd() * 3, rnd() * 3);
-      rock.scale.y = 0.5 + rnd() * 0.6;
-      this.scene.add(rock);
-    }
+    const rockMat = lambert(0x8a8070, true, true);
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(PILLAR.rTop, PILLAR.rBottom, 3.2, 7), rockMat);
     pillar.position.set(PILLAR.x, -SEABED_DEPTH + 1.6, PILLAR.z);
     this.scene.add(pillar);

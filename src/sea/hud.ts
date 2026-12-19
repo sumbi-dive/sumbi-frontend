@@ -35,17 +35,17 @@ export class Hud {
         <div data-el="fields"></div>
         <section class="checks">
           <p>확인할 것</p>
-          <label><input type="checkbox" /> 가만히 있으면 물고기가 다가오는 게 느껴진다</label>
-          <label><input type="checkbox" /> 물고기마다 성격이 달라 보인다</label>
-          <label><input type="checkbox" /> 물고기가 다 보여도 부드럽게 움직인다</label>
+          <label><input type="checkbox" /> 10m 플레이트에서 둘러보면 산호초 같다</label>
+          <label><input type="checkbox" /> 파랑자리돔이 산호 숲으로 숨는 게 자연스럽다</label>
+          <label><input type="checkbox" /> 산호초가 생겨도 부드럽게 움직인다</label>
         </section>
       </div>
 
       <div class="intro" data-el="intro">
         <div class="card">
-          <p class="kicker">숨비 · 5단계 물고기</p>
-          <h1>가만히 있으면 다가와요</h1>
-          <p class="lead">물고기는 쫓아가면 달아나요. 핀킥을 멈추고 <b>가만히</b> 있으면 하나둘 다가와요. 가까이에서 <b>화면 가운데</b>로 바라보면 도감에 담겨요.</p>
+          <p class="kicker">숨비 · 6-1단계 산호초</p>
+          <h1>산호가 자라는 바다</h1>
+          <p class="lead">줄 옆 <b>산호 기둥</b> 꼭대기엔 가지 산호 숲이 있어요. 파랑자리돔이 놀라면 그 사이로 숨어요. 바닥 플레이트에서 천천히 둘러봐요.</p>
           <ul>
             ${
               touch

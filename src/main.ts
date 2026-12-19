@@ -8,6 +8,7 @@ import { DiverBody } from './sea/diver';
 import { Buddy } from './sea/buddy';
 import { Fishes } from './sea/fish';
 import { Hands } from './sea/hands';
+import { createReef } from './sea/reef';
 import { Hud } from './sea/hud';
 import { BUBBLE_VENT, SEABED_DEPTH, SeaScene } from './sea/scene';
 import { Splash } from './sea/splash';
@@ -15,7 +16,7 @@ import { loadTuning } from './sea/tuning';
 import { Overlay } from './ui/overlay';
 import './style.css';
 
-// 5단계: 가만히 있으면 물고기가 다가와요. 가까이에서 바라보면 도감에 담겨요
+// 6-1단계: 코드로 만든 산호초. 물고기는 암초를 피해 다니고, 파랑자리돔은 놀라면 산호 숲에 숨어요
 
 const tuning = loadTuning();
 const touch = isTouch();
@@ -34,6 +35,9 @@ const splash = new Splash(renderer.domElement);
 const sound = new SoundEngine(BUBBLE_VENT);
 sound.setMuted(save.muted);
 world.setViewport(window.innerHeight, tuning.fov);
+
+// 산호초 (물고기보다 먼저 만들어야 물고기가 피해 다닐 수 있어요)
+world.scene.add(createReef());
 
 // 1인칭 손: 카메라에 붙여요
 const hands = new Hands();

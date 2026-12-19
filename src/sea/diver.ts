@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { pushOut } from './reef';
 import { LINE_POS, SEABED_DEPTH, WORLD_RADIUS } from './scene';
 import type { Tuning } from './tuning';
 
@@ -136,6 +137,8 @@ export class DiverBody {
       p.y = floor;
       if (v.y < 0) v.y = 0;
     }
+    // 암초와 산호 기둥
+    if (p.y < -1) pushOut(p, 0.45);
     const r = Math.hypot(p.x, p.z);
     if (r > WORLD_RADIUS) {
       p.x *= WORLD_RADIUS / r;

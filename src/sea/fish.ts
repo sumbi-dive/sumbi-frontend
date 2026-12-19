@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FISH, type FishSpecies } from '../data';
 import type { DiverBody } from './diver';
+import { CHROMIS_HIDE, CORAL_SPOTS, PINNACLE, bedHeight, pushOut } from './reef';
 import { PILLAR, SEABED_DEPTH } from './scene';
 import { waterize } from './water';
 
@@ -13,7 +14,7 @@ import { waterize } from './water';
  *       같은 종은 한 번에 그려요 (InstancedMesh).
  *
  * 성격:
- * - 파랑자리돔: 떼 지어 다녀요
+ * - 파랑자리돔: 산호 기둥 위를 떼 지어 다니다가, 놀라면 꼭대기 가지 산호 숲으로 숨어요
  * - 흰동가리: 말미잘을 떠나지 않아요
  * - 블루탱: 넓게 오가요
  * - 나비고기: 둘이 짝을 지어 바위 기둥 주변을 돌아요
@@ -45,7 +46,7 @@ const KIND: Record<string, Kind> = {
 
 /** 사는 곳: 가운데, 반지름 */
 const HABITAT: Record<string, [x: number, z: number, r: number]> = {
-  chromis: [2.2, -2.0, 3],
+  chromis: [PINNACLE.x, PINNACLE.z, 2.5],
   bluetang: [0, 0, 8],
   butterflyfish: [PILLAR.x, PILLAR.z, 3.2],
   parrotfish: [3, 3, 6],
@@ -256,6 +257,8 @@ class Species {
   private school = new THREE.Vector3();
   private schoolTarget = new THREE.Vector3();
   private schoolTimer = 0;
+  /** 산호 숲에 숨어 있는 시간 */
+  private hide = 0;
   private crawlAngle = Math.random() * 6;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
@@ -352,13 +355,12 @@ class Species {
       for (const a of this.agents) {
         const d = a.pos.distanceTo(eye);
         if (d < 1.6 + shy * 3 && this.kind !== 'crawl' && this.kind !== 'hover' && this.kind !== 'anemone') {
-          a.flee = 1.4;
+          a.flee = this.kind === 'school' ? 0.8 : 1.4;
           a.fleeDir.copy(a.pos).sub(eye).normalize().add(new THREE.Vector3(rand(-0.4, 0.4), rand(-0.2, 0.3), rand(-0.4, 0.4))).normalize();
           if (this.kind === 'school') {
-            // 떼 전체가 사람 반대쪽으로
-            this.schoolTarget.copy(this.home).addScaledVector(a.fleeDir.clone().setY(0).normalize(), this.radius);
-            this.leash(this.schoolTarget, 0);
-            this.schoolTimer = 6;
+            // 떼 전체가 산호 기둥 꼭대기의 가지 산호 숲으로 숨어요
+            this.hide = rand(5, 7);
+            this.schoolTarget.copy(CHROMIS_HIDE);
           }
         }
       }
@@ -367,7 +369,9 @@ class Species {
     // 떼의 중심이 천천히 돌아다녀요
     if (this.kind === 'school') {
       this.schoolTimer -= dt;
-      if (approach) this.schoolTarget.copy(meetPoint);
+      this.hide = Math.max(0, this.hide - dt);
+      if (this.hide > 0) this.schoolTarget.copy(CHROMIS_HIDE);
+      else if (approach) this.schoolTarget.copy(meetPoint);
       else if (this.schoolTimer <= 0) {
         this.randomPoint(this.schoolTarget);
         this.schoolTarget.y = clamp(this.schoolTarget.y, this.yMin + 0.5, this.yMax - 0.5);
@@ -375,7 +379,8 @@ class Species {
       }
       const to = this.schoolTarget.clone().sub(this.school);
       const d = to.length();
-      if (d > 0.01) this.school.addScaledVector(to, Math.min(1, (this.maxSpeed * 0.7 * dt) / d));
+      const pace = this.hide > 0 ? 2.5 : 0.7;
+      if (d > 0.01) this.school.addScaledVector(to, Math.min(1, (this.maxSpeed * pace * dt) / d));
     }
 
     for (let i = 0; i < this.agents.length; i++) {
@@ -386,8 +391,9 @@ class Species {
 
       switch (this.kind) {
         case 'school':
-          a.target.copy(this.school).add(a.offset);
-          speed *= 1.4;
+          // 숨을 때는 산호 사이로 바짝 모여요
+          a.target.copy(this.school).addScaledVector(a.offset, this.hide > 0 ? 0.35 : 1);
+          speed *= this.hide > 0 ? 2.5 : 1.4;
           break;
         case 'wander':
         case 'pair':
@@ -414,7 +420,12 @@ class Species {
               break;
             }
             this.randomPoint(a.target);
-            if (this.kind === 'grazer') a.target.y = rand(BED_Y + 0.5, BED_Y + 1.0);
+            if (this.kind === 'grazer') {
+              // 가까운 산호를 골라 쪼러 가요
+              const spots = CORAL_SPOTS.filter((c) => Math.hypot(c.x - this.home.x, c.z - this.home.z) < this.radius + 2);
+              if (spots.length) a.target.copy(spots[Math.floor(Math.random() * spots.length)]);
+              else a.target.y = rand(BED_Y + 0.5, BED_Y + 1.0);
+            }
             a.timer = rand(4, 9);
           }
           break;
@@ -519,26 +530,18 @@ class Species {
     // 모래 위에서 작은 원을 그리며 기어가요
     this.crawlAngle += dt * (this.maxSpeed / this.radius);
     const ang = this.crawlAngle;
-    a.pos.set(this.home.x + Math.cos(ang) * this.radius, BED_Y + 0.025, this.home.z + Math.sin(ang) * this.radius);
+    const x = this.home.x + Math.cos(ang) * this.radius;
+    const z = this.home.z + Math.sin(ang) * this.radius;
+    a.pos.set(x, BED_Y + bedHeight(x, z) + 0.025, z);
     a.face.set(-Math.sin(ang), 0, Math.cos(ang));
     a.phase += dt * 1.5;
     this.swim.setXY(0, a.phase, 0.02);
   }
 
-  /** 수면, 바닥, 바위 기둥을 뚫고 지나가지 않게 */
+  /** 수면, 바닥, 암초를 뚫고 지나가지 않게 */
   private avoidWorld(p: THREE.Vector3) {
-    p.y = clamp(p.y, BED_Y + 0.15, -0.4);
-    if (p.y < PILLAR.top + 0.3) {
-      const k = clamp((p.y - BED_Y) / (PILLAR.top - BED_Y), 0, 1);
-      const r = PILLAR.rBottom + (PILLAR.rTop - PILLAR.rBottom) * k + 0.35;
-      const dx = p.x - PILLAR.x;
-      const dz = p.z - PILLAR.z;
-      const d = Math.hypot(dx, dz);
-      if (d < r && d > 1e-4) {
-        p.x = PILLAR.x + (dx / d) * r;
-        p.z = PILLAR.z + (dz / d) * r;
-      }
-    }
+    p.y = clamp(p.y, BED_Y + bedHeight(p.x, p.z) + 0.15, -0.4);
+    pushOut(p, 0.12);
   }
 }
 
@@ -650,7 +653,7 @@ export class Fishes {
         }
       }
     }
-    if (best && best.sp.id === this.lookId) this.lookT += dt;
+    if (best && best.sp.id === this.lookId) this.lookT = Math.min(1.6, this.lookT + dt);
     else if (best) {
       this.lookId = best.sp.id;
       this.lookT = dt;
