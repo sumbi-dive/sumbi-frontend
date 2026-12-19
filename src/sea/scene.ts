@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
-import { SEA } from '../seas';
+import { SEA, TIME } from '../seas';
 import { BubbleColumn, LightShafts, Particles, SUN_DIR, createSky, createSurfaceBottom, createSurfaceTop } from './atmosphere';
 import type { Tuning } from './tuning';
 import { BASE_ABSORB, waterColorAt, waterUniforms, waterize } from './water';
@@ -26,29 +26,42 @@ const lambert = (color: THREE.ColorRepresentation, caustics = false, flat = fals
  */
 export class SeaScene {
   readonly scene = new THREE.Scene();
-  private fog = new THREE.Fog(SEA.water[0], 0.5, 28);
+  private fog = new THREE.Fog(waterColorAt(0), 0.5, 28);
   private sky: THREE.Mesh;
   private surfaceTop: ReturnType<typeof createSurfaceTop>;
   private surfaceBottom: ReturnType<typeof createSurfaceBottom>;
   private shafts = new LightShafts();
   private particles = new Particles(QUALITY.particles);
   private bubbles = new BubbleColumn(BUBBLE_VENT);
+  /** 밤: 내 주변에만 촘촘한 야광 플랑크톤 */
+  private plankton?: Particles;
   private hemi: THREE.HemisphereLight;
   private sun: THREE.DirectionalLight;
   private waterColor = new THREE.Color();
   private under = false;
+  /** 밤에 켜는 다이버 랜턴 */
+  private torch?: THREE.SpotLight;
+  private lastCam = new THREE.Vector3();
+  private lastTime = 0;
+  private glow = 0;
 
   constructor() {
     const s = this.scene;
-    s.background = new THREE.Color(SEA.water[0]);
+    s.background = waterColorAt(0);
     // 안개는 늘 켜두고 거리만 바꿔요. 껐다 켜면 셰이더를 다시 만들어 끊겨요
     s.fog = this.fog;
 
     this.hemi = new THREE.HemisphereLight(SEA.light.sky, SEA.light.ground, 1.5);
     s.add(this.hemi);
-    this.sun = new THREE.DirectionalLight(0xfff4e0, 1.8);
+    this.sun = new THREE.DirectionalLight(TIME.sunColor, 1.8);
     this.sun.position.copy(SUN_DIR).multiplyScalar(30);
     s.add(this.sun);
+
+    if (TIME.torch) {
+      // 머리에 단 랜턴: 보는 쪽을 비춰요
+      this.torch = new THREE.SpotLight(0xfff1dc, 4.5, 13, 0.42, 0.6, 0.8);
+      s.add(this.torch, this.torch.target);
+    }
 
     this.sky = createSky();
     s.add(this.sky);
@@ -71,6 +84,13 @@ export class SeaScene {
     s.add(this.shafts.group);
     s.add(this.particles.points);
     s.add(this.bubbles.points);
+
+    if (TIME.glow) {
+      this.plankton = new Particles(QUALITY.particles);
+      this.plankton.uniforms.uBox.value = 6;
+      this.plankton.uniforms.uSparkOnly.value = 1;
+      s.add(this.plankton.points);
+    }
   }
 
   private buildLine() {
@@ -122,15 +142,13 @@ export class SeaScene {
 
     waterUniforms.uTime.value = time;
     waterUniforms.uAbsorb.value.copy(BASE_ABSORB).multiplyScalar(t.absorb);
-    waterUniforms.uCaustic.value = t.caustics;
-
     waterColorAt(Math.max(0, depth), this.waterColor);
     const bg = this.scene.background as THREE.Color;
     if (under) {
       bg.copy(this.waterColor);
       this.fog.color.copy(this.waterColor);
       this.fog.near = 0.5;
-      this.fog.far = t.visibility;
+      this.fog.far = t.visibility * TIME.visibility;
     } else {
       // 물 밖에서는 안개를 아주 멀리 보내 사실상 꺼요
       this.fog.near = 1e4;
@@ -139,8 +157,28 @@ export class SeaScene {
 
     // 깊어질수록 주변 빛도 줄어요
     const dim = Math.exp(-Math.max(0, depth) * 0.06);
-    this.hemi.intensity = 1.5 * (under ? 0.75 + 0.25 * dim : 1);
-    this.sun.intensity = 1.8 * (under ? dim : 1);
+    this.hemi.intensity = 1.5 * TIME.light * (under ? 0.75 + 0.25 * dim : 1);
+    this.sun.intensity = 1.8 * TIME.light * (under ? dim : 1);
+    waterUniforms.uCaustic.value = t.caustics * TIME.caustics;
+
+    if (this.torch) {
+      // 물 밖에선 꺼 둬요
+      this.torch.visible = under;
+      this.torch.position.copy(camera.position);
+      camera.getWorldDirection(this.torch.target.position).multiplyScalar(4).add(camera.position);
+      this.torch.target.updateMatrixWorld();
+    }
+    if (TIME.glow) {
+      // 빨리 움직일수록 플랑크톤이 더 반짝여요
+      const dt = Math.max(1e-3, time - this.lastTime);
+      const speed = this.lastCam.distanceTo(camera.position) / dt;
+      this.lastCam.copy(camera.position);
+      this.lastTime = time;
+      const want = under ? THREE.MathUtils.clamp((speed - 0.15) / 0.8, 0, 1) : 0;
+      this.glow += (want - this.glow) * (want > this.glow ? 0.12 : 0.012);
+      this.plankton!.uniforms.uGlow.value = this.glow;
+      this.plankton!.update(camera, time);
+    }
 
     this.sky.visible = !under;
     this.sky.position.copy(camera.position);
@@ -149,11 +187,11 @@ export class SeaScene {
     this.surfaceBottom.mesh.visible = under;
     this.surfaceBottom.uniforms.uTime.value = time;
     this.surfaceBottom.uniforms.uFog.value.copy(this.waterColor);
-    this.surfaceBottom.uniforms.uFogFar.value = t.visibility;
+    this.surfaceBottom.uniforms.uFogFar.value = t.visibility * TIME.visibility;
     this.surfaceBottom.uniforms.uDeep.value.copy(waterColorAt(Math.max(0, depth) + 6)).multiplyScalar(0.9);
 
     this.shafts.group.visible = under;
-    this.shafts.uniforms.uStrength.value = t.rays;
+    this.shafts.uniforms.uStrength.value = t.rays * TIME.shafts.strength;
     this.shafts.update(camera, time);
     this.particles.update(camera, time);
     this.bubbles.update(time);
@@ -164,5 +202,6 @@ export class SeaScene {
     const scale = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2));
     this.particles.uniforms.uScale.value = scale;
     this.bubbles.uniforms.uScale.value = scale;
+    if (this.plankton) this.plankton.uniforms.uScale.value = scale;
   }
 }

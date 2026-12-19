@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
-import { SEA } from '../seas';
+import { SEA, TIME } from '../seas';
 
 /**
  * 물이 빛을 먹는 정도 (1m당). 빨강이 가장 빨리, 파랑이 가장 늦게 사라져요.
@@ -13,6 +13,8 @@ export const waterUniforms = {
   uAbsorb: { value: BASE_ABSORB.clone() },
   uTime: { value: 0 },
   uCaustic: { value: 1 },
+  /** 밤 랜턴: 빛이 수면에서가 아니라 내 눈 쪽에서 와요 (0~1) */
+  uTorch: { value: TIME.torch ? 1 : 0 },
 };
 
 /**
@@ -91,7 +93,7 @@ export function waterize<T extends THREE.Material>(material: T, causticsWanted =
         }`,
       );
     shader.fragmentShader =
-      `uniform vec3 uAbsorb;\nuniform float uTime;\nuniform float uCaustic;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n${CAUSTIC_GLSL}\n` +
+      `uniform vec3 uAbsorb;\nuniform float uTime;\nuniform float uCaustic;\nuniform float uTorch;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n${CAUSTIC_GLSL}\n` +
       shader.fragmentShader.replace(
         '#include <opaque_fragment>',
         `#include <opaque_fragment>
@@ -107,7 +109,9 @@ export function waterize<T extends THREE.Material>(material: T, causticsWanted =
           float camAbove = max(0.0, cameraPosition.y);
           float dist = distance(vWPos, cameraPosition);
           float viewPath = dist * (fd / max(fd + camAbove, 1e-3));
-          gl_FragColor.rgb *= exp(-uAbsorb * (fd + viewPath));
+          // 랜턴 빛은 내 눈에서 물체까지 왔다가 돌아와요
+          float lightPath = mix(fd, dist, uTorch);
+          gl_FragColor.rgb *= exp(-uAbsorb * (lightPath + viewPath));
         }`,
       );
   };
@@ -119,7 +123,12 @@ type Stop = [depth: number, color: THREE.Color];
 
 // 물 자체의 색 (안개와 배경). 수면은 밝은 청록, 깊어질수록 짙어요. 색은 바다마다 달라요 (seas.json)
 const STOP_DEPTHS = [0, 4, 9, 16, 30];
-const WATER_STOPS: Stop[] = SEA.water.map((c, i) => [STOP_DEPTHS[i], new THREE.Color(c)]);
+// 시간대에 따라 어둡게, 얕은 곳엔 노을빛·달빛을 조금 섞어요
+const TINT = new THREE.Color(TIME.water.tint);
+const WATER_STOPS: Stop[] = SEA.water.map((c, i) => [
+  STOP_DEPTHS[i],
+  new THREE.Color(c).lerp(TINT, TIME.water.mix * (1 - i / (SEA.water.length - 1))).multiplyScalar(TIME.water.bright),
+]);
 
 export function waterColorAt(depth: number, out = new THREE.Color()): THREE.Color {
   if (depth <= WATER_STOPS[0][0]) return out.copy(WATER_STOPS[0][1]);

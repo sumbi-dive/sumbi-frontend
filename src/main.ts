@@ -23,6 +23,7 @@ import { loadHuman } from './sea/human';
 import { funSummaryView, summaryView } from './ui/menu';
 import { Overlay, typing } from './ui/overlay';
 import './style.css';
+import { TIME } from './seas';
 
 // 8단계: 화질 모드 · 로딩 · 폰 기울여 둘러보기 · 오른쪽 절반 핀킥 · 30fps 아끼기
 
@@ -139,10 +140,15 @@ flow.onFunEnd = (s) => {
 };
 
 // 물고기
+const atNight = TIME.id === 'night';
 const fishes = new Fishes(
-  (id) => save.fish.includes(id),
+  // 밤에는 낮에 만난 친구도 '밤에 만남'으로 다시 담을 수 있어요
+  (id) => save.fish.includes(id) && (!atNight || save.night.includes(id)),
   (sp) => {
-    if (!meetFish(sp.id)) return;
+    if (!meetFish(sp.id, atNight)) {
+      overlay.toast('밤에 다시 만났어요 🌙', sp.name, sp.nightNote ?? '도감에 밤에 만남 표시가 생겼어요.');
+      return;
+    }
     sound.chime();
     overlay.toast(`새 친구 · 도감 ${save.fish.length} / ${FISH.length}`, sp.name, sp.note);
     if (sp.rule) flow.teach(sp.rule);
@@ -238,6 +244,8 @@ renderer.setAnimationLoop((now: number) => {
   if (under !== wasUnder && time - lastCross > 0.6) {
     lastCross = time;
     if (under) splash.enter();
+    // 밤 첫 입수: 강사가 밤 다이빙 수칙을 알려줘요
+    if (under && atNight) flow.teach('night-buddy');
     else splash.exit();
   }
   if (under !== wasUnder) splash.setUnder(under);

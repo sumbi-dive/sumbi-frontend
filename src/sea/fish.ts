@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FISH, livesIn, type FishSpecies } from '../data';
-import { SEA } from '../seas';
+import { SEA, TIME } from '../seas';
 import type { DiverBody } from './diver';
 import { CHROMIS_HIDE, CORAL_SPOTS, PINNACLE, ROCKS, bedHeight, pushOut } from './reef';
 import { PILLAR, SEABED_DEPTH } from './scene';
@@ -42,7 +42,7 @@ const BED_Y = -SEABED_DEPTH;
 /** 말미잘 자리: 바닥 플레이트에서 둘러보면 보이는 곳 */
 export const ANEMONE_POS = new THREE.Vector3(-1.8, BED_Y + 0.32, 1.6);
 
-type Kind = 'school' | 'forage' | 'cruise' | 'wander' | 'pair' | 'grazer' | 'hover' | 'anemone' | 'crawl' | 'ray' | 'moray' | 'octopus' | 'still';
+type Kind = 'school' | 'forage' | 'cruise' | 'wander' | 'pair' | 'grazer' | 'hover' | 'anemone' | 'crawl' | 'ray' | 'moray' | 'octopus' | 'still' | 'walk';
 
 const KIND: Record<string, Kind> = {
   chromis: 'school',
@@ -71,6 +71,11 @@ const KIND: Record<string, Kind> = {
   jwichi: 'wander',
   octopus: 'octopus',
   urchin: 'still',
+  // 밤에만 나오는 친구
+  spanishdancer: 'ray',
+  featherstar: 'still',
+  cuttlefish: 'wander',
+  lobster: 'walk',
 };
 
 /** 사는 곳 하나: 가운데(x,z)와 반지름, 머무는 높이(없으면 종의 수심 범위), 놀라면 숨는 곳, 마릿수 비중 */
@@ -145,6 +150,11 @@ function spotsOf(id: string): Spot[] {
     case 'jwichi': return [spot(P.x, P.z, 3), onRock(4, -0.2, 1.2, 1, 1.5)];
     case 'octopus': return [onTop(0), onTop(3)];
     case 'urchin': return [onTop(0), onTop(1), spot(1.5, -1.2, 1.6)];
+    // 밤 친구: 스페니시댄서는 모래 위, 갯고사리는 암초 꼭대기, 닭새우는 바위 둘레 바닥
+    case 'spanishdancer': return [spot(-0.8, 2.6, 2), spot(3.5, -4.5, 2.2)];
+    case 'featherstar': return [onTop(1), onTop(2), onTop(4), onTop(0)];
+    case 'cuttlefish': return [spot(P.x, P.z, 3), onRock(1, 0, 1.2, 1, 2)];
+    case 'lobster': return [onRock(0, 0, 0, 1, 1.2), onRock(2, 0, 0, 1, 1.2)];
     default: return [spot(0, 0, 6)];
   }
 }
@@ -284,6 +294,11 @@ function bodyColor(sp: FishSpecies, x: number, y: number, z: number, out: THREE.
     case 'moray': {
       // 얼룩덜룩한 표범 무늬
       if (Math.sin(z * 44 + x * 4) * Math.sin(y * 21 + z * 7) > 0.3) out.lerp(col(L.spots), 0.85);
+      break;
+    }
+    case 'spanishdancer': {
+      // 치마 가장자리가 하얗게
+      if (Math.abs(x) > 0.38) out.lerp(col(L.mark), 0.75);
       break;
     }
     case 'jari': {
@@ -439,7 +454,127 @@ function urchinFishGeometry(sp: FishSpecies, L: number) {
   return mergeParts(parts);
 }
 
+/** 갯고사리: 작은 컵에서 깃털 같은 팔 열 개가 위로 펼쳐져요 */
+function featherGeometry(sp: FishSpecies, L: number) {
+  const parts: THREE.BufferGeometry[] = [paint(new THREE.SphereGeometry(0.06 * L, 8, 6).translate(0, 0.05 * L, 0).toNonIndexed(), col(sp.look.belly))];
+  const armA = col(sp.look.body);
+  const armB = col(sp.look.fin);
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2;
+    const dir = new THREE.Vector3(Math.sin(a), 0, Math.cos(a));
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    const at = (t: number) =>
+      new THREE.Vector3(0, 0.06 * L, 0)
+        .addScaledVector(dir, (0.04 + t * 0.42) * L)
+        .add(new THREE.Vector3(0, (Math.sin(t * Math.PI * 0.75) * 0.32 - t * t * 0.08) * L, 0));
+    const n = 6;
+    for (let i = 0; i < n; i++) {
+      const p0 = at(i / n);
+      const p1 = at((i + 1) / n);
+      const c = (i + k) % 2 ? armA : armB;
+      parts.push(limb(p0, p1, 0.016 * L, 0.013 * L, c));
+      // 깃털 가지
+      for (const sx of [-1, 1]) {
+        parts.push(spike(p1, side.clone().multiplyScalar(sx).add(new THREE.Vector3(0, 0.6, 0)).normalize(), 0.09 * L, 0.006 * L, armA));
+      }
+    }
+  }
+  return mergeParts(parts);
+}
+
+/** 갑오징어: 길쭉한 몸, 몸 둘레를 감싼 지느러미 치마, 앞으로 모은 다리 */
+function cuttleGeometry(sp: FishSpecies, L: number) {
+  const Lk = sp.look;
+  const parts: THREE.BufferGeometry[] = [];
+  const mantle = new THREE.SphereGeometry(1, 14, 10).scale(0.17 * L, 0.12 * L, 0.42 * L).translate(0, 0, -0.08 * L).toNonIndexed();
+  const mp = mantle.attributes.position;
+  const mc = new Float32Array(mp.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < mp.count; i++) {
+    const x = mp.getX(i) / L;
+    const y = mp.getY(i) / L;
+    const z = mp.getZ(i) / L;
+    c.set(y < -0.03 ? Lk.belly : Lk.body);
+    // 등에 얼룩말 같은 물결무늬
+    if (y > 0.02 && Lk.stripes && Math.sin(z * 34 + Math.abs(x) * 26) > 0.45) c.set(Lk.stripes);
+    mc[i * 3] = c.r;
+    mc[i * 3 + 1] = c.g;
+    mc[i * 3 + 2] = c.b;
+  }
+  mantle.setAttribute('color', new THREE.BufferAttribute(mc, 3));
+  parts.push(mantle);
+  // 지느러미 치마: 몸보다 조금 넓고 얇은 원반
+  parts.push(paint(new THREE.SphereGeometry(1, 16, 6).scale(0.27 * L, 0.012 * L, 0.42 * L).translate(0, -0.02 * L, -0.08 * L).toNonIndexed(), col(Lk.fin)));
+  // 머리와 눈
+  parts.push(paint(new THREE.SphereGeometry(1, 10, 8).scale(0.13 * L, 0.11 * L, 0.11 * L).translate(0, 0, 0.36 * L).toNonIndexed(), col(Lk.body)));
+  for (const sx of [-1, 1]) {
+    parts.push(paint(new THREE.SphereGeometry(0.04 * L, 8, 6).translate(sx * 0.11 * L, 0.04 * L, 0.37 * L).toNonIndexed(), col(Lk.belly)));
+    parts.push(paint(new THREE.SphereGeometry(0.02 * L, 6, 4).translate(sx * 0.14 * L, 0.045 * L, 0.38 * L).toNonIndexed(), new THREE.Color(0.06, 0.06, 0.06)));
+  }
+  // 다리 여덟: 앞으로 모아 끝이 가늘어요
+  const armC = col(Lk.belly).lerp(col(Lk.body), 0.4);
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2;
+    const base = new THREE.Vector3(Math.cos(a) * 0.05 * L, Math.sin(a) * 0.04 * L, 0.44 * L);
+    const tip = new THREE.Vector3(Math.cos(a) * 0.03 * L, Math.sin(a) * 0.02 * L - 0.03 * L, 0.68 * L);
+    parts.push(limb(base, tip, 0.022 * L, 0.006 * L, armC));
+  }
+  return mergeParts(parts);
+}
+
+/** 닭새우: 등딱지, 마디진 꼬리와 꼬리부채, 굵고 긴 더듬이, 걷는 다리 */
+function lobsterGeometry(sp: FishSpecies, L: number) {
+  const Lk = sp.look;
+  const body = col(Lk.body);
+  const band = col(Lk.mark);
+  const legC = col(Lk.fin);
+  const parts: THREE.BufferGeometry[] = [];
+  const lift = 0.09 * L;
+  // 등딱지 (가시 돋친 둥근 머리가슴)
+  parts.push(paint(new THREE.SphereGeometry(1, 12, 8).scale(0.13 * L, 0.1 * L, 0.24 * L).translate(0, lift, 0.14 * L).toNonIndexed(), body));
+  for (const sx of [-1, 1]) {
+    parts.push(spike(new THREE.Vector3(sx * 0.05 * L, lift + 0.09 * L, 0.3 * L), new THREE.Vector3(sx * 0.3, 0.6, 1).normalize(), 0.07 * L, 0.012 * L, body));
+    // 눈
+    parts.push(paint(new THREE.SphereGeometry(0.022 * L, 6, 4).translate(sx * 0.06 * L, lift + 0.06 * L, 0.36 * L).toNonIndexed(), new THREE.Color(0.08, 0.08, 0.08)));
+  }
+  // 꼬리 마디: 하얀 띠가 있는 마디 다섯
+  for (let i = 0; i < 5; i++) {
+    const z = -0.08 * L - i * 0.075 * L;
+    const r = 1 - i * 0.12;
+    parts.push(paint(new THREE.SphereGeometry(1, 10, 6).scale(0.11 * L * r, 0.07 * L * r, 0.05 * L).translate(0, lift - i * 0.008 * L, z).toNonIndexed(), i % 2 ? body : body.clone().lerp(band, 0.35)));
+  }
+  // 꼬리부채
+  parts.push(paint(new THREE.SphereGeometry(1, 10, 4).scale(0.13 * L, 0.012 * L, 0.07 * L).translate(0, lift - 0.04 * L, -0.48 * L).toNonIndexed(), body.clone().lerp(band, 0.2)));
+  // 더듬이: 몸보다 길고 굵어요, 마디마다 띠
+  for (const sx of [-1, 1]) {
+    let p = new THREE.Vector3(sx * 0.05 * L, lift + 0.03 * L, 0.34 * L);
+    const dir = new THREE.Vector3(sx * 0.35, 0.18, 1).normalize();
+    for (let i = 0; i < 8; i++) {
+      const q = p.clone().addScaledVector(dir, 0.13 * L);
+      dir.x += sx * 0.05;
+      dir.y -= 0.04;
+      dir.normalize();
+      parts.push(limb(p, q, (0.024 - i * 0.0025) * L, (0.022 - i * 0.0025) * L, i % 2 ? body : band));
+      p = q;
+    }
+  }
+  // 다리 다섯 쌍
+  for (let k = 0; k < 5; k++) {
+    for (const sx of [-1, 1]) {
+      const z = 0.26 * L - k * 0.07 * L;
+      const hip = new THREE.Vector3(sx * 0.09 * L, lift - 0.02 * L, z);
+      const knee = new THREE.Vector3(sx * 0.2 * L, lift + 0.03 * L, z + 0.02 * L);
+      const foot = new THREE.Vector3(sx * 0.25 * L, 0, z + 0.04 * L);
+      parts.push(limb(hip, knee, 0.012 * L, 0.01 * L, legC), limb(knee, foot, 0.01 * L, 0.006 * L, legC));
+    }
+  }
+  return mergeParts(parts);
+}
+
 function makeGeometry(sp: FishSpecies, L: number) {
+  if (sp.shape === 'feather') return featherGeometry(sp, L);
+  if (sp.shape === 'cuttle') return cuttleGeometry(sp, L);
+  if (sp.shape === 'lobster') return lobsterGeometry(sp, L);
   if (sp.shape === 'octopus') return octopusGeometry(L);
   if (sp.shape === 'urchin') return urchinFishGeometry(sp, L);
   const form = bodyShape(sp);
@@ -684,6 +819,8 @@ class Species {
   private schools: School[] = [];
   private schoolSize: number[] = [];
   private maxSpeed: number;
+  /** 밤에 잠든 낮 물고기 */
+  readonly asleep: boolean;
   private crawlAngle = Math.random() * 6;
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
@@ -700,6 +837,17 @@ class Species {
     this.maxSpeed = sp.speed * 0.35;
     const schooling = SCHOOLING.includes(this.kind);
 
+    // 밤: 낮 물고기는 바위 가까이 낮게 내려와 거의 움직이지 않고 잠들어요
+    this.asleep = TIME.id === 'night' && sp.night === 'sleep' && this.kind !== 'cruise';
+    if (this.asleep) {
+      for (const s of this.spots) {
+        const [lo, hi] = s.y ?? [this.yMin, this.yMax];
+        s.y = [lo, Math.min(hi, lo + 0.5)];
+        s.r *= 0.5;
+      }
+      this.maxSpeed *= 0.22;
+    }
+
     // 가벼움 화질에서는 마릿수를 줄여요. 짝 짓는 종은 짝수로
     let count = Math.max(1, Math.round(sp.count * QUALITY.fishScale));
     if (this.kind === 'pair' && count > 1) count -= count % 2;
@@ -712,10 +860,10 @@ class Species {
       key: 'fish',
       uniforms: {
         uFishLen: { value: this.len },
-        uFlap: { value: sp.shape === 'ray' ? 1 : 0 },
+        uFlap: { value: sp.shape === 'ray' || sp.shape === 'cuttle' ? 1 : 0 },
         uWave: { value: sp.shape === 'eel' ? 10 : 5 },
         uJaw: { value: this.kind === 'moray' ? 1 : 0 },
-        uArms: { value: sp.shape === 'octopus' ? 1 : 0 },
+        uArms: { value: sp.shape === 'octopus' || sp.shape === 'feather' ? 1 : 0 },
       },
       header: 'attribute vec2 aSwim;\nuniform float uFishLen;\nuniform float uFlap;\nuniform float uWave;\nuniform float uJaw;\nuniform float uArms;',
       // 꼬리 쪽으로 갈수록 크게 좌우로 휘어요 (파도가 머리에서 꼬리로 지나가요)
@@ -801,7 +949,7 @@ class Species {
       for (const a of this.agents) a.pos.copy(this.schools[a.spot].center).add(a.offset);
     }
     if (this.kind === 'ray') for (const a of this.agents) this.settle(a);
-    if (this.kind === 'octopus' || this.kind === 'still') {
+    if (this.kind === 'octopus' || this.kind === 'still' || this.kind === 'walk') {
       for (const a of this.agents) {
         a.pos.y = this.surfaceAt(a.pos.x, a.pos.z) + 0.02;
         a.target.copy(a.pos);
@@ -852,7 +1000,7 @@ class Species {
     const facing = diver.facing(new THREE.Vector3()).setY(0).normalize();
     const shy = this.sp.shyness;
     // 사람에게 다가오는 정도: 겁이 많을수록 늦게
-    const want = clamp((curiosity - (1.5 + shy * 6)) / 4, 0, 1);
+    const want = this.asleep ? 0 : clamp((curiosity - (1.5 + shy * 6)) / 4, 0, 1);
     // 사는 곳마다, 사람이 가까이 있는지
     const approachAt = this.spots.map((s, k) => {
       const [lo, hi] = this.yRange(k);
@@ -868,7 +1016,7 @@ class Species {
       for (const a of this.agents) {
         const d = a.pos.distanceTo(eye);
         if (this.sp.id === 'porcupinefish' && d < 2.2) a.puffHold = 4;
-        if (d < 1.6 + shy * 3 && !['crawl', 'hover', 'anemone', 'cruise', 'ray', 'moray', 'octopus', 'still'].includes(this.kind)) {
+        if (d < 1.6 + shy * 3 && !['crawl', 'hover', 'anemone', 'cruise', 'ray', 'moray', 'octopus', 'still', 'walk'].includes(this.kind)) {
           a.flee = this.kind === 'school' ? 0.8 : 1.4;
           a.fleeDir.copy(a.pos).sub(eye).normalize().add(new THREE.Vector3(rand(-0.4, 0.4), rand(-0.2, 0.3), rand(-0.4, 0.4))).normalize();
           const hideAt = this.spots[a.spot].hide;
@@ -1008,9 +1156,12 @@ class Species {
           this.octo(a, i, dt, eye, under);
           continue;
         case 'still':
-          // 성게: 가시만 아주 살짝 흔들려요
+          // 성게: 가시만 아주 살짝, 갯고사리: 팔이 물결에 너울거려요
           a.phase += dt * 0.6;
-          this.swim.setXY(i, a.phase, 0);
+          this.swim.setXY(i, a.phase, this.sp.shape === 'feather' ? 0.06 : 0);
+          continue;
+        case 'walk':
+          this.walk(a, i, dt, eye, under);
           continue;
       }
       if (this.sp.id === 'porcupinefish') {
@@ -1195,6 +1346,45 @@ class Species {
     this.swim.setXY(0, a.phase, 0.02);
   }
 
+  /**
+   * 닭새우: 바닥을 천천히 걸어 다니다 쉬어요.
+   * 사람이 바짝 오면 꼬리를 접어 뒤로 휙 튀어 달아나요
+   */
+  private walk(a: Agent, i: number, dt: number, eye: THREE.Vector3, under: boolean) {
+    const close = under && a.pos.distanceTo(eye) < 1.1 + this.sp.shyness;
+    if (close && a.flee <= 0) {
+      // 머리 반대쪽(뒤)으로 1.2m
+      a.target.copy(a.pos).addScaledVector(this.tmp.copy(a.face).setY(0).normalize(), -1.2);
+      this.leash(a.target, a.spot, 1);
+      a.flee = 0.6;
+    }
+    const to = this.tmp.copy(a.target).sub(a.pos).setY(0);
+    const d = to.length();
+    if (a.flee > 0) {
+      a.flee -= dt;
+      if (d > 0.02) a.pos.addScaledVector(to, Math.min(1, (this.maxSpeed * 14 * dt) / d));
+      a.pos.y = this.surfaceAt(a.pos.x, a.pos.z) + 0.12;
+      this.swim.setXY(i, a.phase, 0);
+      return;
+    }
+    if (d < 0.05) {
+      a.pause -= dt;
+      if (a.pause <= 0) {
+        this.randomPoint(a.spot, a.target);
+        a.pause = rand(3, 8);
+      }
+    } else {
+      const step = Math.min(d, this.maxSpeed * dt);
+      a.pos.addScaledVector(to, step / d);
+      // 머리(더듬이) 쪽으로 걸어요
+      a.face.lerp(this.tmp2.copy(to).divideScalar(d), Math.min(1, dt * 1.5)).setY(0).normalize();
+    }
+    pushOut(a.pos, 0.2);
+    a.pos.y += (this.surfaceAt(a.pos.x, a.pos.z) + 0.02 - a.pos.y) * Math.min(1, dt * 6);
+    a.phase += dt * 0.8;
+    this.swim.setXY(i, a.phase, 0);
+  }
+
   /** 가오리: 모래 위에 내려앉아요 */
   private settle(a: Agent) {
     a.pos.y = BED_Y + bedHeight(a.pos.x, a.pos.z) + 0.05;
@@ -1351,6 +1541,10 @@ export class Fishes {
     // 고른 바다에 사는 물고기만 나와요
     for (const sp of FISH) {
       if (!livesIn(sp, SEA.id)) continue;
+      // 밤에만 나오는 친구, 밤엔 숨는 친구
+      const night = TIME.id === 'night';
+      if (sp.night === 'only' && !night) continue;
+      if (sp.night === 'hide' && night) continue;
       const s = new Species(sp);
       this.species.push(s);
       this.group.add(s.mesh);
@@ -1378,7 +1572,7 @@ export class Fishes {
     let bestDot = 0;
     if (under) {
       for (const s of this.species) {
-        const crawler = !!s.sp.crawler || s.kind === 'octopus' || s.kind === 'still';
+        const crawler = !!s.sp.crawler || s.kind === 'octopus' || s.kind === 'still' || s.kind === 'walk';
         // 꼬치고기 떼는 멀리서도 알아볼 수 있어요
         const maxD = crawler ? 1.7 : s.kind === 'cruise' ? 8 : 2.0 + s.sp.size * 1.4;
         const minDot = Math.cos(THREE.MathUtils.degToRad(crawler ? 16 : 13));

@@ -1,9 +1,9 @@
-import { FISH, LEVELS, RULES, SEAS, fishById, livesIn, ruleById, type SeaId } from '../data';
+import { FISH, LEVELS, RULES, SEAS, TIMES, fishById, livesIn, ruleById, type SeaId, type TimeId } from '../data';
 import type { DiveMode, DiveSummary, FunSummary } from '../dive/flow';
 import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
 import { persist, save } from '../save';
-import { SEA } from '../seas';
+import { SEA, TIME } from '../seas';
 import { openFeedback } from './feedback';
 import { fishIcon } from './fishIcon';
 
@@ -112,6 +112,14 @@ export class Menu {
       }
       return;
     }
+    if (action === 'time') {
+      if (id && id !== save.time) {
+        save.time = id as TimeId;
+        persist();
+        location.reload();
+      }
+      return;
+    }
     if (action === 'dex-sea') {
       this.dexSea = (id as SeaId) ?? SEA.id;
       this.picked = null;
@@ -203,8 +211,15 @@ export class Menu {
           <i aria-hidden="true">${s.icon}</i><b>${esc(s.name)}</b><span>${esc(s.tagline)}</span>
         </button>`,
     ).join('');
+    const times = TIMES.map(
+      (t) =>
+        `<button class="time-card ${t.id === TIME.id ? 'on' : ''}" data-go="time" data-id="${t.id}" aria-pressed="${t.id === TIME.id}" title="${esc(t.tagline)}">
+          <i aria-hidden="true">${t.icon}</i><b>${esc(t.name)}</b>
+        </button>`,
+    ).join('');
     return `<p class="pick-label">어느 바다로 갈까요?</p><div class="seas">${cards}</div>
-      ${this.paused ? '<p class="fun-note">다른 바다를 고르면 처음부터 다시 시작해요.</p>' : ''}`;
+      <p class="pick-label">언제 들어갈까요? <span class="pick-hint">${esc(TIME.tagline)}</span></p><div class="times">${times}</div>
+      ${this.paused ? '<p class="fun-note">다른 바다나 시간을 고르면 처음부터 다시 시작해요.</p>' : ''}`;
   }
 
   /** 시작 버튼: 처음엔 두 모드 중에 고르고, 멈췄을 때는 이어서 하기와 모드 바꾸기 */
@@ -251,8 +266,9 @@ export class Menu {
     const cells = FISH.filter((f) => livesIn(f, this.dexSea)).map((sp) => {
       const known = save.fish.includes(sp.id);
       const on = this.picked === sp.id ? ' on' : '';
+      const moon = save.night.includes(sp.id) ? '<em class="moon" title="밤에 만남">🌙</em>' : sp.night === 'only' && !known ? '<em class="moon hint" title="밤에만 나와요">🌙</em>' : '';
       return `<button class="fish-cell${known ? '' : ' unknown'}${on}" data-go="fish" data-id="${sp.id}">
-        ${fishIcon(sp, known)}<span>${known ? esc(sp.name) : '?'}</span>
+        ${moon}${fishIcon(sp, known)}<span>${known ? esc(sp.name) : '?'}</span>
       </button>`;
     }).join('');
     const sp = this.picked ? fishById(this.picked) : null;
@@ -263,10 +279,11 @@ export class Menu {
         <p class="ttl">${esc(sp.name)} <i>${esc(sp.scientific)}</i></p>
         <p class="meta">수심 ${sp.depth[0]}–${sp.depth[1]}m · 처음 만난 날 ${save.met[sp.id] ?? '-'}</p>
         <p>${esc(sp.note)}</p>
+        ${save.night.includes(sp.id) && sp.nightNote ? `<p class="night-note">🌙 ${esc(sp.nightNote)}</p>` : save.night.includes(sp.id) ? '<p class="night-note">🌙 밤에도 만났어요.</p>' : ''}
         ${rule ? `<p class="rule-link">함께 배운 수칙 · ${esc(rule.title)}</p>` : ''}
       </div>`;
     } else if (sp) {
-      detail = `<div class="dex-detail"><p class="ttl">아직 못 만난 친구</p><p>수심 ${sp.depth[0]}–${sp.depth[1]}m 어딘가에 살아요.</p></div>`;
+      detail = `<div class="dex-detail"><p class="ttl">아직 못 만난 친구</p><p>수심 ${sp.depth[0]}–${sp.depth[1]}m 어딘가에 살아요.${sp.night === 'only' ? ' 밤에만 나와요.' : sp.night === 'hide' ? ' 낮에 만나요.' : ''}</p></div>`;
     }
     return `${this.back(t('menu.dex'), `${save.fish.length} / ${FISH.length}`)}
       <div class="dex-tabs">${tabs}</div>

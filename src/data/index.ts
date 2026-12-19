@@ -2,6 +2,7 @@ import fishData from './fish.json';
 import rulesData from './rules.json';
 import levelsData from './levels.json';
 import seasData from './seas.json';
+import timesData from './times.json';
 
 export interface FishLook {
   body: string;
@@ -35,7 +36,11 @@ export interface FishSpecies {
   spiny?: boolean;
   crawler?: boolean;
   /** 몸 윤곽. 없으면 보통 물고기 */
-  shape?: 'disc' | 'round' | 'box' | 'slim' | 'ray' | 'eel' | 'octopus' | 'urchin';
+  shape?: 'disc' | 'round' | 'box' | 'slim' | 'ray' | 'eel' | 'octopus' | 'urchin' | 'feather' | 'cuttle' | 'lobster';
+  /** 밤에는: sleep 바위 가까이에서 잠들어요 · hide 숨어서 안 보여요 · only 밤에만 나와요 */
+  night?: 'sleep' | 'hide' | 'only';
+  /** 밤에 다시 만났을 때 보여 주는 말 */
+  nightNote?: string;
   /** 이마에 혹 (혹돔) */
   hump?: boolean;
   /** 꼬리 모양. 없으면 갈라진 꼬리 */
@@ -96,6 +101,38 @@ export interface Sea {
 }
 
 export const SEAS = seasData as Sea[];
+
+export type TimeId = 'day' | 'sunset' | 'night';
+
+/** 하루 중 언제 들어가는지: 해(달) 방향과 빛, 물빛, 하늘이 달라져요 */
+export interface TimeOfDay {
+  id: TimeId;
+  name: string;
+  icon: string;
+  tagline: string;
+  /** 해(밤엔 달)가 있는 방향 */
+  sun: [number, number, number];
+  sunColor: string;
+  /** 해·하늘 빛 세기 배율 */
+  light: number;
+  /** 물빛 밝기 배율과, 얕은 곳에 섞을 색 */
+  water: { bright: number; tint: string; mix: number };
+  sky: { horizon: string; zenith: string; disc: string };
+  /** 물속에서 올려다본 하늘(스넬의 창) 밝기 */
+  surfaceSky: number;
+  surfaceTint?: string;
+  shafts: { color: string; strength: number; tilt: number };
+  caustics: number;
+  /** 보이는 거리 배율 */
+  visibility: number;
+  particles: string;
+  /** 다이버 랜턴 */
+  torch?: boolean;
+  /** 움직이면 반짝이는 야광 플랑크톤 */
+  glow?: boolean;
+  stars?: boolean;
+}
+export const TIMES = timesData as TimeOfDay[];
 export const FISH = fishData as FishSpecies[];
 export const RULES = rulesData as Rule[];
 export const LEVELS = levelsData as Level[];
