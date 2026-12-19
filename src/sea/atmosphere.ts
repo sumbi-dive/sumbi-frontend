@@ -1,8 +1,11 @@
 import * as THREE from 'three';
-import { SEA } from '../seas';
+import { SEA, TIME } from '../seas';
 
-/** 해가 있는 방향 (위쪽, 살짝 비스듬히) */
-export const SUN_DIR = new THREE.Vector3(0.35, 1, 0.25).normalize();
+/** 해(밤엔 달)가 있는 방향. 시간대마다 달라요 */
+export const SUN_DIR = new THREE.Vector3(...TIME.sun).normalize();
+const SKY_H = new THREE.Color(TIME.sky.horizon);
+const SKY_Z = new THREE.Color(TIME.sky.zenith);
+const DISC = new THREE.Color(TIME.sky.disc);
 
 // 셰이더 끝에 붙이는 공통 줄: 톤 매핑과 색 공간을 다른 재질과 맞춰요
 const OUTPUT = /* glsl */ `
@@ -39,20 +42,34 @@ export function createSky(): THREE.Mesh {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      uHorizon: { value: new THREE.Color(0xe4f3f8) },
-      uZenith: { value: new THREE.Color(0x4fa8dc) },
+      uHorizon: { value: SKY_H },
+      uZenith: { value: SKY_Z },
       uSun: { value: SUN_DIR },
+      uDisc: { value: DISC },
+      uStars: { value: TIME.stars ? 1 : 0 },
+      uNight: { value: TIME.torch ? 1 : 0 },
     },
     vertexShader: WORLD_VERT,
     fragmentShader: /* glsl */ `
-      uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSun;
+      uniform vec3 uHorizon; uniform vec3 uZenith; uniform vec3 uSun; uniform vec3 uDisc; uniform float uStars; uniform float uNight;
       varying vec3 vW;
       void main() {
         vec3 d = normalize(vW - cameraPosition);
         float h = clamp(d.y, 0.0, 1.0);
         vec3 col = mix(uHorizon, uZenith, pow(h, 0.55));
         float s = max(dot(d, uSun), 0.0);
-        col += vec3(1.0, 0.95, 0.85) * (pow(s, 900.0) * 3.0 + pow(s, 12.0) * 0.25);
+        // 해는 넓게 번지고, 달은 또렷한 원에 은은한 달무리
+        float disc = mix(pow(s, 900.0) * 3.0, smoothstep(0.9994, 0.9997, s) * 1.6, uNight);
+        float halo = mix(pow(s, 12.0) * 0.25, pow(s, 60.0) * 0.12, uNight);
+        col += uDisc * (disc + halo);
+        // 별: 하늘을 칸으로 나눠 몇 칸에만 점을 찍어요
+        if (uStars > 0.5) {
+          vec3 q = d * 260.0;
+          vec3 cell = floor(q);
+          float r = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+          float star = step(0.985, r) * smoothstep(0.5, 0.1, length(fract(q) - 0.5)) * smoothstep(0.02, 0.25, d.y);
+          col += vec3(0.85, 0.9, 1.0) * star * (0.5 + 0.5 * fract(r * 97.0));
+        }
         gl_FragColor = vec4(col, 1.0);
         ${OUTPUT}
       }
@@ -68,8 +85,10 @@ export function createSurfaceTop(size: number) {
   const uniforms = {
     uTime: { value: 0 },
     uWater: { value: new THREE.Color(SEA.surface.water) },
-    uSkyHorizon: { value: new THREE.Color(0xd6eef6) },
-    uSkyZenith: { value: new THREE.Color(0x4fa8dc) },
+    uWaterDim: { value: TIME.water.bright },
+    uSkyHorizon: { value: SKY_H },
+    uSkyZenith: { value: SKY_Z },
+    uDisc: { value: DISC },
     uSun: { value: SUN_DIR },
   };
   const mat = new THREE.ShaderMaterial({
@@ -78,7 +97,7 @@ export function createSurfaceTop(size: number) {
     uniforms,
     vertexShader: WORLD_VERT,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uWater; uniform vec3 uSkyHorizon; uniform vec3 uSkyZenith; uniform vec3 uSun;
+      uniform float uTime; uniform vec3 uWater; uniform float uWaterDim; uniform vec3 uSkyHorizon; uniform vec3 uSkyZenith; uniform vec3 uSun; uniform vec3 uDisc;
       varying vec3 vW;
       ${RIPPLE_GLSL}
       void main() {
@@ -89,8 +108,9 @@ export function createSurfaceTop(size: number) {
         float fres = 0.02 + 0.98 * pow(1.0 - cosT, 5.0);
         vec3 r = reflect(v, n);
         vec3 sky = mix(uSkyHorizon, uSkyZenith, pow(clamp(r.y, 0.0, 1.0), 0.55));
-        float spec = pow(max(dot(r, uSun), 0.0), 300.0) * 4.0;
-        vec3 col = mix(uWater, sky, fres) + spec;
+        // 해가 낮으면 수면에 길게 반짝이는 길이 생겨요
+        float spec = pow(max(dot(r, uSun), 0.0), mix(60.0, 300.0, uSun.y)) * 4.0;
+        vec3 col = mix(uWater * uWaterDim, sky, fres) + uDisc * spec;
         // 멀어질수록 하늘빛에 녹아들어요
         float dist = distance(vW, cameraPosition);
         col = mix(col, uSkyHorizon, smoothstep(30.0, 140.0, dist));
@@ -113,7 +133,8 @@ export function createSurfaceTop(size: number) {
 export function createSurfaceBottom(size: number) {
   const uniforms = {
     uTime: { value: 0 },
-    uSky: { value: new THREE.Color(SEA.surface.sky) },
+    uSky: { value: new THREE.Color(SEA.surface.sky).lerp(new THREE.Color(TIME.surfaceTint ?? SEA.surface.sky), 0.45).multiplyScalar(TIME.surfaceSky) },
+    uDisc: { value: DISC },
     uDeep: { value: new THREE.Color(0x1d7a9c) },
     uFog: { value: new THREE.Color(SEA.water[0]) },
     uFogFar: { value: 28 },
@@ -124,7 +145,7 @@ export function createSurfaceBottom(size: number) {
     uniforms,
     vertexShader: WORLD_VERT,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uSky; uniform vec3 uDeep; uniform vec3 uFog; uniform float uFogFar; uniform vec3 uSun;
+      uniform float uTime; uniform vec3 uSky; uniform vec3 uDeep; uniform vec3 uFog; uniform float uFogFar; uniform vec3 uSun; uniform vec3 uDisc;
       varying vec3 vW;
       ${RIPPLE_GLSL}
       void main() {
@@ -137,7 +158,7 @@ export function createSurfaceBottom(size: number) {
         vec3 sky = uSky * shimmer;
         // 해가 있는 쪽은 눈부시게
         vec3 sunUnder = normalize(vec3(uSun.x * 0.75, 1.0, uSun.z * 0.75));
-        sky += vec3(1.0, 0.97, 0.9) * pow(max(dot(v, sunUnder), 0.0), 60.0 + wobble * 40.0) * 2.5;
+        sky += uDisc * pow(max(dot(v, sunUnder), 0.0), 60.0 + wobble * 40.0) * 2.5 * (0.3 + 0.7 * uSun.y);
         vec3 col = mix(uDeep * (0.8 + 0.2 * shimmer), sky, win);
         float dist = distance(vW, cameraPosition);
         col = mix(col, uFog, clamp(dist / uFogFar, 0.0, 1.0) * (1.0 - win * 0.7));
@@ -159,7 +180,7 @@ export class LightShafts {
   readonly uniforms = {
     uTime: { value: 0 },
     uStrength: { value: 1 },
-    uColor: { value: new THREE.Color(0xd8f6ff) },
+    uColor: { value: new THREE.Color(TIME.shafts.color) },
   };
 
   constructor(count = 16, radius = 22) {
@@ -202,7 +223,7 @@ export class LightShafts {
       const r = 1.5 + rnd() * radius;
       mesh.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
       // 해 쪽으로 살짝 기울어요
-      mesh.rotation.z = 0.18;
+      mesh.rotation.z = TIME.shafts.tilt;
       mesh.renderOrder = 3;
       this.group.add(mesh);
       this.shafts.push({ mesh, phase: rnd() * 10 });
@@ -228,7 +249,14 @@ export class Particles {
     uCam: { value: new THREE.Vector3() },
     uBox: { value: 14 },
     uScale: { value: 400 },
-    uColor: { value: new THREE.Color(0xe8f8ff) },
+    uColor: { value: new THREE.Color(TIME.particles) },
+    /** 밤: 랜턴에 비친 부유물이 밝아요 */
+    uTorch: { value: TIME.torch ? 1 : 0 },
+    /** 밤: 움직이면 주변 플랑크톤이 파랗게 반짝여요 (0~1) */
+    uGlow: { value: 0 },
+    uGlowColor: { value: new THREE.Color(0x3fd0ff) },
+    /** 플랑크톤 전용 무리: 평소엔 안 보이고 반짝일 때만 보여요 */
+    uSparkOnly: { value: 0 },
   };
 
   constructor(count = 1400) {
@@ -248,9 +276,11 @@ export class Particles {
       depthWrite: false,
       uniforms: this.uniforms,
       vertexShader: /* glsl */ `
-        uniform float uTime; uniform vec3 uCam; uniform float uBox; uniform float uScale;
+        uniform float uTime; uniform vec3 uCam; uniform float uBox; uniform float uScale; uniform float uTorch; uniform float uGlow; uniform float uSparkOnly;
         attribute float aSize;
         varying float vAlpha;
+        varying float vLit;
+        varying float vSpark;
         void main() {
           vec3 p = position * uBox;
           p.y += uTime * 0.04;
@@ -263,17 +293,28 @@ export class Particles {
           vec4 mv = viewMatrix * vec4(wp, 1.0);
           float dist = -mv.z;
           vAlpha = underwater * edge * smoothstep(0.15, 0.6, dist);
-          gl_PointSize = aSize * uScale / max(dist, 0.1);
+          // 랜턴 원뿔 안 (화면 가운데 쪽, 가까울수록)
+          float c = dot(normalize(mv.xyz), vec3(0.0, 0.0, -1.0));
+          vLit = uTorch * smoothstep(0.86, 0.97, c) * (1.0 - smoothstep(1.5, 9.0, dist));
+          // 플랑크톤: 가까운 것 일부만, 제각각 깜빡이며
+          float pick = max(uSparkOnly, step(0.3, fract(position.x * 91.7 + position.y * 37.3)));
+          float tw = 0.5 + 0.5 * sin(uTime * (6.0 + position.z * 9.0) + position.x * 40.0);
+          vSpark = uGlow * pick * tw * (1.0 - smoothstep(uBox * 0.15, uBox * 0.45, length(rel)));
+          gl_PointSize = aSize * uScale / max(dist, 0.1) * (1.0 + vSpark * 1.5);
           gl_Position = projectionMatrix * mv;
         }
       `,
       fragmentShader: /* glsl */ `
-        uniform vec3 uColor;
+        uniform vec3 uColor; uniform vec3 uGlowColor; uniform float uTorch; uniform float uSparkOnly;
         varying float vAlpha;
+        varying float vLit;
+        varying float vSpark;
         void main() {
           float d = length(gl_PointCoord - 0.5);
-          float a = smoothstep(0.5, 0.05, d) * vAlpha * 0.55;
-          gl_FragColor = vec4(uColor, a);
+          float base = mix(0.55, 0.12 + vLit * 0.9, uTorch) * (1.0 - uSparkOnly);
+          float a = smoothstep(0.5, 0.05, d) * vAlpha * (base + vSpark * 1.4);
+          vec3 col = mix(uColor * (1.0 + vLit * 0.6), uGlowColor, clamp(vSpark * 2.0, 0.0, 1.0));
+          gl_FragColor = vec4(col, min(a, 1.0));
           ${OUTPUT}
         }
       `,

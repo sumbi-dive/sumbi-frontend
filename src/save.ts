@@ -25,6 +25,8 @@ export interface SaveData {
   funTime: number;
   /** 고른 바다 */
   sea: 'tropical' | 'jeju';
+  /** 고른 시간대 */
+  time: 'day' | 'sunset' | 'night';
   muted: boolean;
   minutes: number;
 }
@@ -44,6 +46,7 @@ const empty: SaveData = {
   funSeen: false,
   funTime: 0,
   sea: 'tropical',
+  time: 'day',
   muted: false,
   minutes: 5,
 };
