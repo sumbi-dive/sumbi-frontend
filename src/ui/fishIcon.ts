@@ -3,53 +3,158 @@ import type { FishSpecies } from '../data';
 /**
  * 도감에 쓰는 작은 물고기 그림 (SVG). 3D 물고기와 같은 색 데이터로 그려요.
  * 아직 못 만난 물고기는 회색 실루엣이에요.
+ * 몸 윤곽(shape)과 꼬리(tailShape)를 3D와 같은 이름으로 골라요.
  */
 export function fishIcon(sp: FishSpecies, known: boolean): string {
   const L = sp.look;
   const gray = '#c3ccd1';
   const c = (v: string | undefined, fallback: string) => (known ? (v ?? fallback) : gray);
   const id = `f-${sp.id}-${known ? 1 : 0}`;
+  const svg = (inner: string) => `<svg viewBox="0 0 100 60" aria-hidden="true">${inner}</svg>`;
+  const clip = (path: string, inner: string) =>
+    known ? `<clipPath id="${id}"><path d="${path}"/></clipPath><g clip-path="url(#${id})">${inner}</g>` : '';
+  const dots = (xs: number[], ys: number[], r: number, color: string) =>
+    xs.flatMap((x, i) => ys.map((y, j) => `<circle cx="${x + (j % 2) * 3}" cy="${y + (i % 2) * 2}" r="${r}" fill="${color}"/>`)).join('');
 
   if (sp.crawler) {
     // 갯민숭달팽이: 길쭉한 몸, 등에 주황 장식
     const frills = known
       ? [28, 40, 52, 64, 76].map((x) => `<circle cx="${x}" cy="31" r="4" fill="${L.fin}"/>`).join('')
       : '';
-    return `<svg viewBox="0 0 100 60" aria-hidden="true">
+    return svg(`
       <path d="M12 44 C16 30 40 28 60 30 C78 31 90 36 92 44 Z" fill="${c(L.body, gray)}"/>
       <path d="M12 44 C30 40 70 40 92 44 Z" fill="${c(L.belly, gray)}"/>
       ${frills}
-      <path d="M84 33 l6 -9 M88 35 l8 -7" stroke="${c(L.fin, gray)}" stroke-width="3" stroke-linecap="round"/>
-    </svg>`;
+      <path d="M84 33 l6 -9 M88 35 l8 -7" stroke="${c(L.fin, gray)}" stroke-width="3" stroke-linecap="round"/>`);
   }
 
-  const tall = sp.tall ? 1.35 : 1;
+  if (sp.shape === 'ray') {
+    // 가오리: 위에서 본 둥근 원반과 긴 꼬리
+    const disc = 'M14 30 C14 12 30 8 44 8 C58 8 74 14 74 30 C74 46 58 52 44 52 C30 52 14 48 14 30 Z';
+    return svg(`
+      <path d="M72 30 Q86 32 98 40" stroke="${c(L.tail, gray)}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <path d="${disc}" fill="${c(L.body, gray)}"/>
+      ${clip(disc, dots([24, 34, 44, 54, 64], [16, 26, 36, 46], 2.4, L.spots ?? '#3a9cff'))}
+      ${known ? '<circle cx="24" cy="24" r="2.2" fill="#16202a"/><circle cx="24" cy="36" r="2.2" fill="#16202a"/>' : ''}`);
+  }
+
+  if (sp.shape === 'eel') {
+    // 곰치: 물결치는 긴 몸
+    const path = 'M88 28 C74 40 62 18 48 30 C34 42 22 18 8 32';
+    return svg(`
+      <path d="${path}" stroke="${c(L.body, gray)}" stroke-width="12" fill="none" stroke-linecap="round"/>
+      ${known ? `<path d="${path}" stroke="${L.spots}" stroke-width="10" fill="none" stroke-linecap="round" stroke-dasharray="2 5" opacity="0.6"/>` : ''}
+      <path d="M86 23 L97 25 L92 29 L97 33 L86 34 Z" fill="${c(L.body, gray)}"/>
+      ${known ? '<circle cx="88" cy="26" r="1.8" fill="#16202a"/>' : ''}`);
+  }
+
+  // 몸 크기와 모양
+  const shape = sp.shape;
+  const tall = shape === 'disc' ? 1.75 : shape === 'round' ? 1.4 : shape === 'box' ? 1.3 : shape === 'slim' ? 0.55 : sp.tall ? 1.35 : 1;
   const ry = 15 * tall;
-  const body = `M18 30 C26 ${30 - ry * 1.3} 64 ${30 - ry * 1.3} 78 30 C64 ${30 + ry * 1.3} 26 ${30 + ry * 1.3} 18 30 Z`;
+  const roundish = shape === 'round' || shape === 'box';
+  const x0 = shape === 'slim' ? 8 : roundish ? 24 : 18;
+  const x1 = shape === 'slim' ? 82 : roundish ? 74 : 78;
+  const top = 30 - ry * (roundish ? 0.8 : 1);
+  const bottom = 30 + ry * (roundish ? 0.8 : 1);
+  const body =
+    shape === 'box'
+      ? `M${x0 + 4} ${top} L${x1 - 6} ${top} Q${x1} ${top} ${x1} 30 Q${x1} ${bottom} ${x1 - 6} ${bottom} L${x0 + 4} ${bottom} Q${x0 - 2} 30 ${x0 + 4} ${top} Z`
+      : shape === 'round'
+        ? `M${x0} 30 C${x0} ${30 - ry} ${x1} ${30 - ry} ${x1} 30 C${x1} ${30 + ry} ${x0} ${30 + ry} ${x0} 30 Z`
+        : `M${x0} 30 C${x0 + 8} ${30 - ry * 1.3} ${x1 - 14} ${30 - ry * 1.3} ${x1} 30 C${x1 - 14} ${30 + ry * 1.3} ${x0 + 8} ${30 + ry * 1.3} ${x0} 30 Z`;
   const parts: string[] = [];
-  // 꼬리와 지느러미
-  parts.push(`<path d="M76 30 L94 ${30 - ry * 0.9} L90 30 L94 ${30 + ry * 0.9} Z" fill="${c(L.tail ?? L.fin, gray)}"/>`);
-  parts.push(`<path d="M34 ${30 - ry * 0.85} Q50 ${30 - ry * 1.6} 66 ${30 - ry * 0.7} Z" fill="${c(L.fin, gray)}"/>`);
-  parts.push(`<path d="${body}" fill="${c(L.body, gray)}"/>`);
-  if (known) {
-    // 배 쪽 밝은 색
-    parts.push(`<clipPath id="${id}"><path d="${body}"/></clipPath>`);
-    parts.push(`<g clip-path="url(#${id})">`);
-    parts.push(`<rect x="0" y="${30 + ry * 0.25}" width="100" height="40" fill="${L.belly}"/>`);
-    if (L.stripes) {
-      for (const x of [32, 52, 70]) {
-        if (L.edge) parts.push(`<rect x="${x - 4}" y="0" width="8" height="60" fill="${L.edge}"/>`);
-        parts.push(`<rect x="${x - 2.5}" y="0" width="5" height="60" fill="${L.stripes}"/>`);
-      }
+  const tailC = c(L.tail ?? L.fin, gray);
+  const finC = c(L.fin, gray);
+  const tx = x1 - 2;
+  const th = Math.min(ry, 18);
+  // 꼬리
+  switch (sp.tailShape ?? 'fork') {
+    case 'round':
+      parts.push(`<path d="M${tx} 30 L${tx + 12} ${30 - th * 0.7} Q${tx + 20} 30 ${tx + 12} ${30 + th * 0.7} Z" fill="${tailC}"/>`);
+      break;
+    case 'fan':
+      parts.push(`<path d="M${tx} 30 L${tx + 18} ${30 - th} Q${tx + 14} 30 ${tx + 18} ${30 + th} Z" fill="${tailC}"/>`);
+      break;
+    case 'lunate':
+      parts.push(`<path d="M${tx} 30 L${tx + 18} ${30 - th * 1.1} Q${tx + 8} 30 ${tx + 18} ${30 + th * 1.1} Z" fill="${tailC}"/>`);
+      break;
+    default:
+      parts.push(`<path d="M${tx} 30 L${tx + 16} ${30 - th * 0.9} L${tx + 12} 30 L${tx + 16} ${30 + th * 0.9} Z" fill="${tailC}"/>`);
+  }
+  // 등지느러미
+  if (sp.id === 'moorishidol') {
+    parts.push(`<path d="M34 ${30 - ry * 0.9} Q44 ${30 - ry * 1.5} 94 3 Q60 ${30 - ry * 1.1} 58 ${30 - ry * 0.7} Z" fill="${c(L.stripes, gray)}"/>`);
+    parts.push(`<path d="M40 ${30 + ry * 0.8} Q52 ${30 + ry * 1.3} 66 ${30 + ry * 0.6} Z" fill="${c(L.band, gray)}"/>`);
+  } else if (shape === 'disc') {
+    parts.push(`<path d="M34 ${30 - ry * 0.8} Q62 ${30 - ry * 1.15} 76 ${30 - ry * 0.3} Z" fill="${finC}"/>`);
+    parts.push(`<path d="M40 ${30 + ry * 0.8} Q64 ${30 + ry * 1.1} 76 ${30 + ry * 0.3} Z" fill="${finC}"/>`);
+  } else if (shape === 'slim') {
+    parts.push(`<path d="M38 ${30 - ry * 0.8} L44 ${30 - ry * 2} L48 ${30 - ry * 0.8} Z M60 ${30 - ry * 0.7} L64 ${30 - ry * 1.7} L68 ${30 - ry * 0.7} Z" fill="${finC}"/>`);
+  } else if (!roundish) {
+    parts.push(`<path d="M34 ${30 - ry * 0.85} Q50 ${30 - ry * 1.6} 66 ${30 - ry * 0.7} Z" fill="${finC}"/>`);
+  }
+  if (sp.id === 'porcupinefish') {
+    // 몸 둘레 가시
+    for (let k = 0; k < 16; k++) {
+      const a = (k / 16) * Math.PI * 2;
+      const cx = 49 + Math.cos(a) * 24;
+      const cy = 30 + Math.sin(a) * ry * 0.72;
+      parts.push(`<path d="M${cx.toFixed(1)} ${cy.toFixed(1)} l${(Math.cos(a) * 6).toFixed(1)} ${(Math.sin(a) * 6).toFixed(1)}" stroke="${c(L.stripes, gray)}" stroke-width="2" stroke-linecap="round"/>`);
     }
-    if (L.band) parts.push(`<rect x="25" y="0" width="6" height="60" fill="${L.band}"/>`);
-    if (L.mark) parts.push(`<ellipse cx="50" cy="${30 - ry * 0.2}" rx="14" ry="${ry * 0.35}" fill="${L.mark}"/>`);
-    parts.push('</g>');
+  }
+  parts.push(`<path d="${body}" fill="${c(L.body, gray)}"/>`);
+
+  if (known) {
+    const g: string[] = [];
+    // 배 쪽 밝은 색
+    g.push(`<rect x="0" y="${30 + ry * 0.25}" width="100" height="40" fill="${L.belly}"/>`);
+    switch (sp.id) {
+      case 'clownfish':
+        for (const x of [32, 52, 70]) {
+          g.push(`<rect x="${x - 4}" y="0" width="8" height="60" fill="${L.edge}"/>`);
+          g.push(`<rect x="${x - 2.5}" y="0" width="5" height="60" fill="${L.stripes}"/>`);
+        }
+        break;
+      case 'moorishidol':
+        g.push(`<rect x="28" y="0" width="14" height="60" fill="${L.band}"/><rect x="58" y="0" width="12" height="60" fill="${L.band}"/>`);
+        g.push(`<rect x="70" y="0" width="12" height="60" fill="${L.stripes}"/><rect x="14" y="18" width="10" height="8" fill="${L.mark}"/>`);
+        break;
+      case 'angelfish':
+        for (let k = -6; k < 12; k++) g.push(`<path d="M${30 + k * 5} 60 L${48 + k * 5} 0" stroke="${L.stripes}" stroke-width="2.2"/>`);
+        g.push(`<rect x="0" y="0" width="24" height="60" fill="${L.edge}"/><rect x="24" y="0" width="7" height="60" fill="${L.band}"/>`);
+        break;
+      case 'goatfish':
+        g.push(`<rect x="0" y="27.5" width="100" height="4" fill="${L.stripes}"/><circle cx="50" cy="29.5" r="2.4" fill="${L.mark}"/>`);
+        break;
+      case 'barracuda':
+        g.push(`<rect x="0" y="0" width="100" height="24" fill="${L.fin}" opacity="0.5"/>`);
+        for (let x = 22; x < 80; x += 7) g.push(`<path d="M${x} 22 L${x - 4} 31" stroke="${L.band}" stroke-width="2.5"/>`);
+        break;
+      case 'anthias':
+        g.push(`<path d="M22 28 L36 38" stroke="${L.mark}" stroke-width="3"/>`);
+        break;
+      case 'boxfish':
+        g.push(dots([32, 42, 52, 62, 70], [18, 26, 34, 42], 2, L.spots ?? '#1b1b1b'));
+        break;
+      case 'porcupinefish':
+        g.push(dots([32, 42, 52, 62, 70], [16, 24, 32, 40], 2.4, L.spots ?? '#5a4630'));
+        break;
+      default:
+        if (L.stripes) for (const x of [32, 52, 70]) g.push(`<rect x="${x - 2.5}" y="0" width="5" height="60" fill="${L.stripes}"/>`);
+        if (L.band) g.push(`<rect x="25" y="0" width="6" height="60" fill="${L.band}"/>`);
+        if (L.mark) g.push(`<ellipse cx="50" cy="${30 - ry * 0.2}" rx="14" ry="${ry * 0.35}" fill="${L.mark}"/>`);
+    }
+    parts.push(clip(body, g.join('')));
     // 눈
-    parts.push(`<circle cx="27" cy="27" r="2.6" fill="#16202a"/>`);
+    const ex = shape === 'slim' ? 16 : roundish ? 32 : 27;
+    parts.push(`<circle cx="${ex}" cy="27" r="${roundish ? 3.4 : 2.6}" fill="#16202a"/>`);
   }
   if (sp.spiny && known) {
     for (const x of [36, 44, 52, 60]) parts.push(`<path d="M${x} ${30 - ry} l-3 -10" stroke="${L.fin}" stroke-width="2" stroke-linecap="round"/>`);
   }
-  return `<svg viewBox="0 0 100 60" aria-hidden="true">${parts.join('')}</svg>`;
+  if (sp.id === 'goatfish') {
+    parts.push(`<path d="M10 33 q-2 6 -6 8 M12 34 q0 6 -3 9" stroke="${finC}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`);
+  }
+  return svg(parts.join(''));
 }

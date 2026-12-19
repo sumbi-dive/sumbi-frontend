@@ -71,6 +71,9 @@ export function pushOut(p: THREE.Vector3, margin: number) {
   return p;
 }
 
+/** 암초 덩이 바위들 (곰치가 틈을 찾아 살아요) */
+export const ROCKS: THREE.Mesh[] = [];
+
 /** 산호가 자란 자리 (비늘돔이 쪼아 먹으러 가요) */
 export const CORAL_SPOTS: THREE.Vector3[] = [];
 
@@ -424,6 +427,7 @@ export function createReef() {
     const phase = rand(0, 10);
     const geo = rockGeometry(b.rx, b.ry, b.rz, phase);
     const rock = new THREE.Mesh(geo, rockMat);
+    ROCKS.push(rock);
     const cy = BED_Y + bedHeight(b.x, b.z) - b.ry * 0.25;
     rock.position.set(b.x, cy, b.z);
     rock.rotation.y = rand(0, Math.PI);

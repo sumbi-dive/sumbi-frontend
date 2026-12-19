@@ -11,6 +11,7 @@ export interface FishLook {
   edge?: string;
   mark?: string;
   band?: string;
+  spots?: string;
 }
 
 export interface FishSpecies {
@@ -32,6 +33,10 @@ export interface FishSpecies {
   tall?: boolean;
   spiny?: boolean;
   crawler?: boolean;
+  /** 몸 윤곽. 없으면 보통 물고기 */
+  shape?: 'disc' | 'round' | 'box' | 'slim' | 'ray' | 'eel';
+  /** 꼬리 모양. 없으면 갈라진 꼬리 */
+  tailShape?: 'fork' | 'round' | 'lunate' | 'fan' | 'whip' | 'none';
   /** 처음 만났을 때 배우는 수칙 */
   rule?: string;
   look: FishLook;
