@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { LightShafts, Particles, SUN_DIR, createSky, createSurfaceBottom, createSurfaceTop } from './atmosphere';
+import { BubbleColumn, LightShafts, Particles, SUN_DIR, createSky, createSurfaceBottom, createSurfaceTop } from './atmosphere';
 import type { Tuning } from './tuning';
 import { BASE_ABSORB, waterColorAt, waterUniforms, waterize } from './water';
 
@@ -10,6 +10,8 @@ export const SEABED_DEPTH = 10.6;
 export const LINE_POS = new THREE.Vector2(0, 0);
 /** 이만큼 넘어서는 못 가요 (m) */
 export const WORLD_RADIUS = 40;
+/** 공기방울 줄기가 올라오는 곳: 줄 옆 바위 기둥 꼭대기 */
+export const BUBBLE_VENT = new THREE.Vector3(-4.5, -SEABED_DEPTH + 3.2, -3);
 
 const lambert = (color: number, caustics = false, flat = false) =>
   waterize(new THREE.MeshLambertMaterial({ color, flatShading: flat }), caustics);
@@ -26,6 +28,7 @@ export class SeaScene {
   private surfaceBottom: ReturnType<typeof createSurfaceBottom>;
   private shafts = new LightShafts();
   private particles = new Particles();
+  private bubbles = new BubbleColumn(BUBBLE_VENT);
   private hemi: THREE.HemisphereLight;
   private sun: THREE.DirectionalLight;
   private waterColor = new THREE.Color();
@@ -63,6 +66,7 @@ export class SeaScene {
 
     s.add(this.shafts.group);
     s.add(this.particles.points);
+    s.add(this.bubbles.points);
   }
 
   private buildLine() {
@@ -184,10 +188,13 @@ export class SeaScene {
     this.shafts.uniforms.uStrength.value = t.rays;
     this.shafts.update(camera, time);
     this.particles.update(camera, time);
+    this.bubbles.update(time);
   }
 
   setViewport(heightPx: number, fovDeg: number) {
     // 부유물 크기가 화면 크기와 시야각에 맞게 보이도록
-    this.particles.uniforms.uScale.value = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2));
+    const scale = heightPx / (2 * Math.tan(THREE.MathUtils.degToRad(fovDeg) / 2));
+    this.particles.uniforms.uScale.value = scale;
+    this.bubbles.uniforms.uScale.value = scale;
   }
 }

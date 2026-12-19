@@ -1,0 +1,463 @@
+import * as THREE from 'three';
+
+/**
+ * 숨비의 소리. 파일 없이 Web Audio로 만들어요.
+ *
+ * 연결 구조
+ *   수면 층: 바람 · 파도 · 물거품 · 수면 핀킥        → surface ─┐
+ *   물속 층: 낮은 웅웅거림 · 핀킥(먹먹하게) · 공기방울 → under   ─┼→ master → 압축기 → 스피커
+ *   산호초 탁탁 (물속, 바닥 가까울수록)               → reef    ─┤
+ *   심장 (물속, 깊을수록 느리게)                       → heart   ─┤
+ *   후크 호흡 (수면에 나올 때)                          ─────────┘
+ * 수면을 지나는 순간 수면 층과 물속 층을 한 번에 바꿔 끼워요.
+ */
+
+export interface SoundFrame {
+  camera: THREE.Camera;
+  depth: number;
+  under: boolean;
+  /** 바닥에서 눈까지 높이 (m) */
+  aboveBed: number;
+  /** 움직이는 빠르기 (m/s) */
+  speed: number;
+  /** 발차기 횟수 (바뀌면 물 가르는 소리) */
+  strokes: number;
+  /** 물속에 있었던 시간 (초) */
+  underTime: number;
+  time: number;
+  volume: number;
+  heartVolume: number;
+}
+
+const LOOKAHEAD = 0.15;
+const rand = (a: number, b: number) => a + Math.random() * (b - a);
+
+export class SoundEngine {
+  private ctx?: AudioContext;
+  private muted = false;
+
+  // 층
+  private master!: GainNode;
+  private surface!: GainNode;
+  private under!: GainNode;
+  private reef!: GainNode;
+  private heart!: GainNode;
+  // 물속 핀킥을 먹먹하게 만드는 필터
+  private underMuffle!: BiquadFilterNode;
+  // 배경음
+  private windGain!: GainNode;
+  private waveGain!: GainNode;
+  private foamGain!: GainNode;
+  private rumbleFilter!: BiquadFilterNode;
+  private rumbleGain!: GainNode;
+  // 방향 있는 공기방울 줄기
+  private ventPanner!: PannerNode;
+  private ventGain!: GainNode;
+
+  private white!: AudioBuffer;
+  private brown!: AudioBuffer;
+  private click!: AudioBuffer;
+
+  private nextClick = 0;
+  private nextBeat = 0;
+  private nextBubble = 0;
+  private lastStrokes = 0;
+  private wasUnder = false;
+  private bpm = 72;
+  private reefLevel = 0;
+  private lastUpdate = 0;
+
+  /** 확인용 숫자 (개발 중 콘솔에서 봐요) */
+  readonly stats = { clicks: 0, beats: 0, bubbles: 0, swishes: 0, bpm: 72, muffleHz: 0, rumbleHz: 0, reef: 0 };
+
+  constructor(private ventPosition: THREE.Vector3) {}
+
+  get running() {
+    return this.ctx?.state === 'running';
+  }
+
+  /** 브라우저 정책상 사용자가 처음 누를 때 시작해야 해요 */
+  start() {
+    if (this.ctx) {
+      void this.ctx.resume();
+      return;
+    }
+    const ctx = new AudioContext();
+    this.ctx = ctx;
+    this.white = this.noise('white', 3);
+    this.brown = this.noise('brown', 4);
+    this.click = this.makeClick();
+
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -16;
+    comp.ratio.value = 4;
+    comp.connect(ctx.destination);
+    this.master = this.gain(this.muted ? 0 : 0.8, comp);
+
+    this.surface = this.gain(1, this.master);
+    this.under = this.gain(0, this.master);
+    this.reef = this.gain(0, this.master);
+    this.heart = this.gain(0, this.master);
+
+    this.underMuffle = ctx.createBiquadFilter();
+    this.underMuffle.type = 'lowpass';
+    this.underMuffle.frequency.value = 900;
+    this.underMuffle.connect(this.under);
+
+    // 수면: 바람 (분홍 잡음을 넓게 거른 소리)
+    const windFilter = ctx.createBiquadFilter();
+    windFilter.type = 'bandpass';
+    windFilter.frequency.value = 520;
+    windFilter.Q.value = 0.6;
+    this.windGain = this.gain(0.12, this.surface);
+    this.loop(this.noise('pink', 4), windFilter).connect(this.windGain);
+
+    // 수면: 파도 (낮게 밀려왔다 빠지는 소리)
+    const waveFilter = ctx.createBiquadFilter();
+    waveFilter.type = 'lowpass';
+    waveFilter.frequency.value = 700;
+    this.waveGain = this.gain(0.3, this.surface);
+    this.loop(this.brown, waveFilter).connect(this.waveGain);
+
+    // 수면: 부서지는 물거품 (파도 꼭대기에서만)
+    const foamFilter = ctx.createBiquadFilter();
+    foamFilter.type = 'bandpass';
+    foamFilter.frequency.value = 2600;
+    foamFilter.Q.value = 0.7;
+    this.foamGain = this.gain(0, this.surface);
+    this.loop(this.white, foamFilter).connect(this.foamGain);
+
+    // 물속: 낮고 깊은 웅웅거림
+    this.rumbleFilter = ctx.createBiquadFilter();
+    this.rumbleFilter.type = 'lowpass';
+    this.rumbleFilter.frequency.value = 340;
+    this.rumbleFilter.Q.value = 0.9;
+    this.rumbleGain = this.gain(0.9, this.under);
+    this.loop(this.brown, this.rumbleFilter).connect(this.rumbleGain);
+
+    // 산호초 탁탁: 높은 소리만 남겨요
+    const reefHp = ctx.createBiquadFilter();
+    reefHp.type = 'highpass';
+    reefHp.frequency.value = 1800;
+    reefHp.connect(this.reef);
+    this.reefInput = reefHp;
+
+    // 방향 있는 공기방울 줄기: 머리에 맞춘 입체 음향(HRTF)
+    this.ventPanner = new PannerNode(ctx, {
+      panningModel: 'HRTF',
+      distanceModel: 'inverse',
+      refDistance: 1.5,
+      maxDistance: 60,
+      rolloffFactor: 1.1,
+      positionX: this.ventPosition.x,
+      positionY: this.ventPosition.y,
+      positionZ: this.ventPosition.z,
+    });
+    this.ventGain = this.gain(0.9, this.ventPanner);
+    this.ventPanner.connect(this.under);
+
+    const now = ctx.currentTime;
+    this.nextClick = this.nextBeat = this.nextBubble = now + 0.1;
+  }
+
+  private reefInput!: AudioNode;
+
+  setMuted(m: boolean) {
+    this.muted = m;
+  }
+
+  // ── 매 프레임 ───────────────────────────────────────
+  update(f: SoundFrame) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const now = ctx.currentTime;
+
+    this.master.gain.setTargetAtTime(this.muted ? 0 : f.volume, now, 0.1);
+    this.updateListener(f.camera);
+
+    // 수면을 지나는 순간: 소리를 한 번에 바꿔 끼워요
+    if (f.under !== this.wasUnder) {
+      this.wasUnder = f.under;
+      if (f.under) this.enterWater(now);
+      else this.leaveWater(now, f.underTime);
+    }
+
+    const d = Math.max(0, f.depth);
+    if (!f.under) {
+      // 파도: 천천히 부풀었다 빠져요
+      const swell = 0.5 + 0.5 * Math.sin(f.time * 0.55) * Math.sin(f.time * 0.21 + 1.3);
+      this.waveGain.gain.setTargetAtTime(0.18 + 0.4 * swell, now, 0.25);
+      this.foamGain.gain.setTargetAtTime(0.02 + 0.16 * Math.max(0, swell - 0.6) / 0.4, now, 0.15);
+      this.windGain.gain.setTargetAtTime(0.1 + 0.06 * Math.sin(f.time * 0.13) * Math.sin(f.time * 0.37), now, 0.5);
+    }
+
+    // 물속: 깊을수록 낮고 먹먹하게
+    const rumbleHz = Math.max(110, 340 - d * 20);
+    const muffleHz = 250 + 1300 * Math.exp(-d * 0.14);
+    this.rumbleFilter.frequency.setTargetAtTime(rumbleHz, now, 0.3);
+    this.rumbleGain.gain.setTargetAtTime(0.75 + Math.min(d, 12) * 0.03 + 0.08 * Math.sin(f.time * 0.17), now, 0.4);
+    this.underMuffle.frequency.setTargetAtTime(muffleHz, now, 0.3);
+    this.stats.rumbleHz = Math.round(rumbleHz);
+    this.stats.muffleHz = Math.round(muffleHz);
+
+    // 산호초 탁탁: 바닥에 가까울수록 커져요
+    this.reefLevel = f.under ? Math.exp(-Math.max(0, f.aboveBed - 0.5) / 3.2) : 0;
+    this.reef.gain.setTargetAtTime(this.reefLevel, now, 0.3);
+    this.stats.reef = Number(this.reefLevel.toFixed(2));
+    if (f.under) this.scheduleClicks(now);
+    else this.nextClick = now + 0.1;
+
+    // 심장: 물에 들어가고 2초에 걸쳐 들려오고, 깊을수록 느려져요 (잠수 반사)
+    const targetBpm = 72 - Math.min(d, 10) * 2;
+    // 화면이 느리게 그려져도 같은 빠르기로 바뀌도록 실제 흐른 시간으로 계산해요
+    const dt = Math.min(0.5, Math.max(0, now - this.lastUpdate));
+    this.lastUpdate = now;
+    this.bpm += (targetBpm - this.bpm) * Math.min(1, dt * 0.35);
+    this.stats.bpm = Math.round(this.bpm);
+    const heartOn = f.under ? Math.min(1, f.underTime / 2) * f.heartVolume : 0;
+    this.heart.gain.setTargetAtTime(heartOn * 0.9, now, f.under ? 0.4 : 0.08);
+    if (f.under) this.scheduleBeats(now);
+    else this.nextBeat = now + 0.5;
+
+    // 공기방울 줄기
+    if (f.under) this.scheduleBubbles(now);
+    else this.nextBubble = now + 0.1;
+
+    // 발차기할 때마다 물 가르는 소리
+    if (f.strokes !== this.lastStrokes) {
+      this.lastStrokes = f.strokes;
+      this.swish(now, f.under, f.speed);
+    }
+  }
+
+  private updateListener(camera: THREE.Camera) {
+    const l = this.ctx!.listener;
+    const p = camera.position;
+    const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion);
+    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+    if (l.positionX) {
+      const t = this.ctx!.currentTime;
+      l.positionX.setTargetAtTime(p.x, t, 0.02);
+      l.positionY.setTargetAtTime(p.y, t, 0.02);
+      l.positionZ.setTargetAtTime(p.z, t, 0.02);
+      l.forwardX.setTargetAtTime(fwd.x, t, 0.02);
+      l.forwardY.setTargetAtTime(fwd.y, t, 0.02);
+      l.forwardZ.setTargetAtTime(fwd.z, t, 0.02);
+      l.upX.setTargetAtTime(up.x, t, 0.02);
+      l.upY.setTargetAtTime(up.y, t, 0.02);
+      l.upZ.setTargetAtTime(up.z, t, 0.02);
+    } else {
+      // 오래된 브라우저 (사파리 일부)
+      l.setPosition(p.x, p.y, p.z);
+      l.setOrientation(fwd.x, fwd.y, fwd.z, up.x, up.y, up.z);
+    }
+  }
+
+  // ── 수면을 지날 때 ──────────────────────────────────
+  private enterWater(now: number) {
+    // 바깥 소리는 뚝 끊기고, 물속 소리가 밀려와요
+    this.surface.gain.cancelScheduledValues(now);
+    this.surface.gain.setTargetAtTime(0, now, 0.03);
+    this.under.gain.cancelScheduledValues(now);
+    this.under.gain.setTargetAtTime(1, now + 0.05, 0.25);
+    // 얼굴 주변에서 쏟아지는 공기방울
+    this.burst(now, this.brown, 500, 0.6, 0.7, this.under);
+    for (let i = 0; i < 22; i++) this.blip(now + rand(0, 0.55), this.under, rand(0.08, 0.22));
+  }
+
+  private leaveWater(now: number, underTime: number) {
+    this.under.gain.cancelScheduledValues(now);
+    this.under.gain.setTargetAtTime(0, now, 0.04);
+    this.surface.gain.cancelScheduledValues(now);
+    this.surface.gain.setTargetAtTime(1, now, 0.06);
+    // 물이 흘러내리는 소리
+    this.burst(now, this.white, 2200, 0.4, 0.35, this.surface);
+    // 잠깐 이상 물속에 있었다면 후크 호흡 (짧고 깊게 들이쉬기)
+    if (underTime > 2) this.hookBreath(now + 0.18);
+  }
+
+  // ── 소리 조각들 ───────────────────────────────────
+  private scheduleClicks(now: number) {
+    // 바닥 가까이일수록 더 자주
+    const perSec = 14 + 46 * this.reefLevel;
+    while (this.nextClick < now + LOOKAHEAD) {
+      const t = Math.max(this.nextClick, now);
+      const src = this.ctx!.createBufferSource();
+      src.buffer = this.click;
+      src.playbackRate.value = rand(0.6, 1.7);
+      const g = this.gain(rand(0.04, 0.35));
+      const pan = this.ctx!.createStereoPanner();
+      pan.pan.value = rand(-1, 1);
+      src.connect(g).connect(pan).connect(this.reefInput);
+      src.start(t);
+      src.onended = () => pan.disconnect();
+      this.stats.clicks++;
+      this.nextClick += -Math.log(1 - Math.random()) / perSec;
+    }
+  }
+
+  private scheduleBeats(now: number) {
+    while (this.nextBeat < now + LOOKAHEAD) {
+      const t = Math.max(this.nextBeat, now);
+      // 두근: 강하게 한 번, 약하게 한 번
+      this.thump(t, 0.9);
+      this.thump(t + 0.17, 0.55);
+      this.stats.beats++;
+      this.nextBeat = t + 60 / this.bpm;
+    }
+  }
+
+  private scheduleBubbles(now: number) {
+    while (this.nextBubble < now + LOOKAHEAD) {
+      const t = Math.max(this.nextBubble, now);
+      this.blip(t, this.ventGain, rand(0.15, 0.5));
+      this.stats.bubbles++;
+      // 공기방울은 뭉쳐서 나왔다가 잠깐 쉬어요
+      this.nextBubble += Math.random() < 0.15 ? rand(0.25, 0.6) : rand(0.03, 0.12);
+    }
+  }
+
+  private thump(t: number, vol: number) {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(58, t);
+    osc.frequency.exponentialRampToValueAtTime(34, t + 0.15);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+    osc.connect(g).connect(this.heart);
+    osc.start(t);
+    osc.stop(t + 0.22);
+  }
+
+  /** 공기방울 하나: 짧게 위로 미끄러지는 '뽀' 소리 */
+  private blip(t: number, out: AudioNode, vol: number) {
+    const ctx = this.ctx!;
+    const f0 = rand(320, 900);
+    const len = rand(0.03, 0.07);
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(f0, t);
+    osc.frequency.exponentialRampToValueAtTime(f0 * rand(1.8, 2.8), t + len);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.03);
+    osc.connect(g).connect(out);
+    osc.start(t);
+    osc.stop(t + len + 0.05);
+  }
+
+  /** 핀킥 한 번: 물을 가르는 '쉬익' */
+  private swish(now: number, under: boolean, speed: number) {
+    const vol = (0.18 + 0.3 * Math.min(speed, 1.5)) * (under ? 1 : 0.6);
+    this.burst(now, this.white, under ? 650 : 1700, 0.45, vol, under ? this.underMuffle : this.surface, 0.9);
+    this.stats.swishes++;
+  }
+
+  /** 잡음을 짧게 거른 소리 (쏴아, 쉬익) */
+  private burst(t: number, buf: AudioBuffer, hz: number, len: number, vol: number, out: AudioNode, q = 0.8) {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.frequency.value = hz;
+    f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + len * 0.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    src.connect(f).connect(g).connect(out);
+    src.start(t, rand(0, 1.5));
+    src.stop(t + len + 0.05);
+  }
+
+  /** 후크 호흡: 짧고 깊게 들이쉬고, 목에 살짝 힘을 주며 멈춰요 */
+  private hookBreath(t: number) {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    src.buffer = this.white;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass';
+    f.Q.value = 1.4;
+    f.frequency.setValueAtTime(900, t);
+    f.frequency.linearRampToValueAtTime(1600, t + 0.45);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.5, t + 0.3);
+    g.gain.setValueAtTime(0.5, t + 0.45);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+    src.connect(f).connect(g).connect(this.master);
+    src.start(t, rand(0, 1));
+    src.stop(t + 0.6);
+    // 목에 힘을 주는 짧은 '흡'
+    const osc = ctx.createOscillator();
+    const og = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.value = 130;
+    og.gain.setValueAtTime(0.0001, t + 0.5);
+    og.gain.exponentialRampToValueAtTime(0.12, t + 0.53);
+    og.gain.exponentialRampToValueAtTime(0.0001, t + 0.7);
+    osc.connect(og).connect(this.master);
+    osc.start(t + 0.5);
+    osc.stop(t + 0.72);
+  }
+
+  // ── 재료 ───────────────────────────────────────────
+  private gain(value: number, out?: AudioNode) {
+    const g = this.ctx!.createGain();
+    g.gain.value = value;
+    if (out) g.connect(out);
+    return g;
+  }
+
+  private loop(buf: AudioBuffer, through: AudioNode) {
+    const src = this.ctx!.createBufferSource();
+    src.buffer = buf;
+    src.loop = true;
+    src.connect(through);
+    src.start(this.ctx!.currentTime, Math.random() * buf.duration);
+    return through;
+  }
+
+  private noise(kind: 'white' | 'pink' | 'brown', seconds: number) {
+    const ctx = this.ctx!;
+    const len = Math.floor(ctx.sampleRate * seconds);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    let b0 = 0, b1 = 0, b2 = 0, last = 0;
+    for (let i = 0; i < len; i++) {
+      const w = Math.random() * 2 - 1;
+      if (kind === 'white') d[i] = w * 0.5;
+      else if (kind === 'pink') {
+        b0 = 0.99765 * b0 + w * 0.099046;
+        b1 = 0.963 * b1 + w * 0.2965164;
+        b2 = 0.57 * b2 + w * 1.0526913;
+        d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.12;
+      } else {
+        last = (last + 0.02 * w) / 1.02;
+        d[i] = last * 3.5;
+      }
+    }
+    // 이어 붙이는 곳에서 '틱' 소리가 나지 않게 앞뒤를 살짝 줄여요
+    const fade = Math.floor(ctx.sampleRate * 0.02);
+    for (let i = 0; i < fade; i++) {
+      d[i] *= i / fade;
+      d[len - 1 - i] *= i / fade;
+    }
+    return buf;
+  }
+
+  /** 딱총새우가 내는 '탁' 한 번: 아주 짧은 잡음 */
+  private makeClick() {
+    const ctx = this.ctx!;
+    const len = Math.floor(ctx.sampleRate * 0.008);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.15));
+    return buf;
+  }
+}

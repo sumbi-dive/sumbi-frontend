@@ -287,3 +287,74 @@ export class Particles {
     this.uniforms.uCam.value.copy(camera.position);
   }
 }
+
+/** 바닥 한 곳에서 끊임없이 올라오는 공기방울 줄기. 소리도 이 자리에서 나요 */
+export class BubbleColumn {
+  readonly points: THREE.Points;
+  readonly uniforms = {
+    uTime: { value: 0 },
+    uScale: { value: 400 },
+    uHeight: { value: 8 },
+  };
+
+  constructor(origin: THREE.Vector3, count = 160) {
+    const seed = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      seed[i * 3] = Math.random(); // 출발 시각
+      seed[i * 3 + 1] = Math.random(); // 흔들림
+      seed[i * 3 + 2] = 0.02 + Math.pow(Math.random(), 2) * 0.06; // 크기
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    geo.setAttribute('aSeed', new THREE.BufferAttribute(seed, 3));
+    this.uniforms.uHeight.value = -origin.y;
+    const mat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      uniforms: this.uniforms,
+      vertexShader: /* glsl */ `
+        uniform float uTime; uniform float uScale; uniform float uHeight;
+        attribute vec3 aSeed;
+        varying float vAlpha;
+        void main() {
+          // 위로 갈수록 빨라지고, 좌우로 흔들려요
+          float speed = 0.6 + aSeed.z * 8.0;
+          float life = uHeight / speed;
+          float t = mod(uTime + aSeed.x * life, life);
+          float y = t * speed;
+          vec3 p = vec3(
+            sin(t * 3.0 + aSeed.y * 20.0) * (0.04 + y * 0.025),
+            y,
+            cos(t * 2.6 + aSeed.y * 13.0) * (0.04 + y * 0.025)
+          );
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          float dist = -mv.z;
+          vAlpha = smoothstep(0.0, 0.3, t) * (1.0 - smoothstep(uHeight - 0.4, uHeight, y));
+          gl_PointSize = aSeed.z * (1.0 + y * 0.06) * uScale / max(dist, 0.1);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying float vAlpha;
+        void main() {
+          vec2 c = gl_PointCoord - 0.5;
+          float d = length(c);
+          // 테두리가 밝고 가운데가 비치는 공기방울
+          float ring = smoothstep(0.5, 0.38, d) * (0.35 + 0.65 * smoothstep(0.25, 0.45, d));
+          float glint = smoothstep(0.12, 0.0, length(c - vec2(-0.14, -0.14)));
+          float a = (ring + glint) * vAlpha * 0.8;
+          gl_FragColor = vec4(vec3(0.92, 0.98, 1.0), a);
+          ${OUTPUT}
+        }
+      `,
+    });
+    this.points = new THREE.Points(geo, mat);
+    this.points.position.copy(origin);
+    this.points.frustumCulled = false;
+    this.points.renderOrder = 5;
+  }
+
+  update(time: number) {
+    this.uniforms.uTime.value = time;
+  }
+}

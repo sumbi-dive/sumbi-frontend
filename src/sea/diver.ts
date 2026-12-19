@@ -23,6 +23,9 @@ export class DiverBody {
   underwaterTime = 0;
   private kickPhase = 0;
   private kickAmount = 0;
+  private lastStroke = 0;
+  /** 발차기 횟수. 바뀔 때마다 물 가르는 소리를 내요 */
+  strokes = 0;
   private forward = new THREE.Vector3();
 
   constructor() {
@@ -100,6 +103,9 @@ export class DiverBody {
     // 발차기 리듬 (시야 흔들림에 써요)
     this.kickAmount += ((this.kicking ? 1 : 0) - this.kickAmount) * Math.min(1, dt * 4);
     this.kickPhase += dt * (1.5 + 2.5 * this.kickAmount);
+    const stroke = Math.sin(this.kickPhase * 2);
+    if (this.kicking && this.lastStroke < 0 && stroke >= 0) this.strokes++;
+    this.lastStroke = stroke;
   }
 
   /** 카메라에 위치와 방향을 옮겨요. 핀킥할 때 아주 살짝 오르내려요 */

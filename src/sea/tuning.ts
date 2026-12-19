@@ -1,5 +1,5 @@
 /**
- * 직접 해보며 맞출 숫자들 (1단계: 움직임, 2단계: 물빛).
+ * 직접 해보며 맞출 숫자들 (1단계: 움직임, 2단계: 물빛, 3단계: 소리).
  * 화면의 "숫자 맞추기" 패널(T 키)에서 바꿀 수 있고, 이 브라우저에 저장돼요.
  */
 export interface Tuning {
@@ -25,6 +25,10 @@ export interface Tuning {
   caustics: number;
   /** 빛줄기 세기 */
   rays: number;
+  /** 전체 소리 크기 */
+  volume: number;
+  /** 심장 소리 크기 */
+  heartVolume: number;
 }
 
 export const DEFAULT_TUNING: Tuning = {
@@ -39,6 +43,8 @@ export const DEFAULT_TUNING: Tuning = {
   absorb: 1,
   caustics: 1,
   rays: 1,
+  volume: 0.8,
+  heartVolume: 1,
 };
 
 export interface TuningField {
@@ -61,6 +67,8 @@ export const TUNING_FIELDS: TuningField[] = [
   { key: 'absorb', label: '깊이별 색 빠짐', min: 0, max: 2.5, step: 0.05 },
   { key: 'caustics', label: '바닥 빛 그물', min: 0, max: 2.5, step: 0.05 },
   { key: 'rays', label: '빛줄기', min: 0, max: 3, step: 0.05 },
+  { key: 'volume', label: '전체 소리', min: 0, max: 1.5, step: 0.05 },
+  { key: 'heartVolume', label: '심장 소리', min: 0, max: 2, step: 0.05 },
 ];
 
 const KEY = 'sumbi.tuning.v1';

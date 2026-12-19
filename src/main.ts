@@ -1,13 +1,15 @@
 import * as THREE from 'three';
+import { SoundEngine } from './audio/sound';
+import { persist, save } from './save';
 import { Controls, isTouch } from './sea/controls';
 import { DiverBody } from './sea/diver';
 import { Hud } from './sea/hud';
-import { LINE_POS, PLATE_DEPTH, SeaScene } from './sea/scene';
+import { BUBBLE_VENT, LINE_POS, PLATE_DEPTH, SEABED_DEPTH, SeaScene } from './sea/scene';
 import { Splash } from './sea/splash';
 import { loadTuning } from './sea/tuning';
 import './style.css';
 
-// 2단계 물 분위기: 1인칭으로 줄을 따라 내려가며 빛과 색으로 바다를 느껴요
+// 3단계 소리: 1인칭으로 줄을 따라 내려가며 빛과 색, 소리로 바다를 느껴요
 
 const tuning = loadTuning();
 const touch = isTouch();
@@ -23,18 +25,36 @@ const camera = new THREE.PerspectiveCamera(tuning.fov, window.innerWidth / windo
 const world = new SeaScene();
 const body = new DiverBody();
 const splash = new Splash(renderer.domElement);
+const sound = new SoundEngine(BUBBLE_VENT);
+sound.setMuted(save.muted);
 world.setViewport(window.innerHeight, tuning.fov);
 
 let running = false;
 
-const hud = new Hud(document.getElementById('hud')!, tuning, touch, () => {
-  if (touch) {
-    running = true;
-    hud.showIntro(false);
-  } else {
-    controls.requestLock();
-  }
-});
+const hud = new Hud(
+  document.getElementById('hud')!,
+  tuning,
+  touch,
+  () => {
+    sound.start();
+    if (touch) {
+      running = true;
+      hud.showIntro(false);
+    } else {
+      controls.requestLock();
+    }
+  },
+  () => {
+    save.muted = !save.muted;
+    persist();
+    sound.setMuted(save.muted);
+    hud.setMuted(save.muted);
+  },
+);
+hud.setMuted(save.muted);
+// 브라우저는 사용자가 처음 누를 때만 소리를 켜줘요
+window.addEventListener('pointerdown', () => sound.start());
+window.addEventListener('keydown', () => sound.start());
 
 const controls = new Controls(renderer.domElement, hud.kickButton, {
   look: (dx, dy) => running && body.look(dx, dy, tuning),
@@ -90,9 +110,22 @@ renderer.setAnimationLoop(() => {
   }
   if (under !== wasUnder) splash.setUnder(under);
   wasUnder = under;
+
+  sound.update({
+    camera,
+    depth: -camera.position.y,
+    under,
+    aboveBed: camera.position.y + SEABED_DEPTH,
+    speed: body.speed,
+    strokes: body.strokes,
+    underTime: body.underwaterTime,
+    time,
+    volume: tuning.volume,
+    heartVolume: tuning.heartVolume,
+  });
   hud.update(body.depth, body.underwaterTime, body.speed, running ? hintFor() : '');
   renderer.render(world.scene, camera);
 });
 
 // 개발 중에만: 콘솔에서 위치를 바로 옮겨 확인할 수 있게 (예: __sumbi.body.position.y = -5)
-if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning } });
+if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound } });
