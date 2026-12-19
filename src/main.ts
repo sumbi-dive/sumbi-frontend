@@ -13,6 +13,7 @@ import { Hud } from './sea/hud';
 import { BUBBLE_VENT, SEABED_DEPTH, SeaScene } from './sea/scene';
 import { Splash } from './sea/splash';
 import { loadTuning } from './sea/tuning';
+import { MaskFrame } from './ui/mask';
 import { summaryView } from './ui/menu';
 import { Overlay } from './ui/overlay';
 import './style.css';
@@ -33,6 +34,7 @@ const camera = new THREE.PerspectiveCamera(tuning.fov, window.innerWidth / windo
 const world = new SeaScene();
 const body = new DiverBody();
 const splash = new Splash(renderer.domElement);
+const mask = new MaskFrame(document.getElementById('mask')!);
 const sound = new SoundEngine(BUBBLE_VENT);
 sound.setMuted(save.muted);
 world.setViewport(window.innerHeight, tuning.fov);
@@ -174,6 +176,10 @@ renderer.setAnimationLoop(() => {
   }
   if (under !== wasUnder) splash.setUnder(under);
   wasUnder = under;
+  // 마스크와 유리 물방울
+  mask.set(flow.maskOn);
+  splash.setWet(!under && flow.maskOn);
+  splash.update(dt);
 
   sound.update({
     camera,
@@ -192,7 +198,7 @@ renderer.setAnimationLoop(() => {
   const known = focus && save.fish.includes(focus.species.id);
   overlay.setFocus(focus && !known ? focus.progress : 0);
   const fishName = known && focus.progress > 0.4 ? `${focus.species.name} · ${focus.species.scientific}` : '';
-  hud.update(body.depth, body.underwaterTime, body.speed, running ? fishName || flow.hint : '');
+  hud.update(body.depth, body.underwaterTime, body.speed, running ? (fishName ? { text: fishName, tone: 'name' } : flow.caption) : null);
   renderer.render(world.scene, camera);
 });
 

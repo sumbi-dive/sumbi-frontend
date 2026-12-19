@@ -22,6 +22,18 @@ import { Overlay, PROTOCOL_STEPS } from '../ui/overlay';
  */
 export type Phase = 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout';
 
+/**
+ * 화면 아래 "지금 할 일" 자막 한 줄.
+ * key는 누를 것 (hold: 숨·핀킥, go: 입수, eq: 이퀄라이징). 화면에서 키 이름이나 버튼 이름으로 바꿔 보여줘요.
+ * warn은 몸이 보내는 위험 신호라 안내 자막을 꺼도 보여요.
+ */
+export interface Caption {
+  text: string;
+  key?: 'hold' | 'go' | 'eq';
+  /** name은 바라보는 물고기 이름 */
+  tone?: 'do' | 'say' | 'warn' | 'name';
+}
+
 /** 다이빙 한 번이 끝났을 때 보여주는 "오늘 본 바다" */
 export interface DiveSummary {
   /** 몇 번째 다이빙인지 */
@@ -102,7 +114,10 @@ export class DiveFlow {
   /** 다이빙이 끝나면 불러요 */
   onDiveEnd?: (s: DiveSummary) => void;
 
-  hint = '';
+  /** 마스크를 쓰고 있는지 (수면 프로토콜에서 벗고, 입수할 때 다시 써요) */
+  maskOn = true;
+  /** 잠깐 띄우는 말 (해솔 마중, 위험 구간 등). lock초 동안 기본 안내 대신 보여요 */
+  private said: Caption | null = null;
   private hintLock = 0;
 
   constructor(
@@ -131,6 +146,7 @@ export class DiveFlow {
     if (this.phase !== 'breathe' || !this.ready || this.paused) return;
     this.quality = this.totalTime > 0 ? this.syncTime / this.totalTime : 0.5;
     this.setPhase('dive');
+    this.maskOn = true;
     // 덕다이브: 고개를 숙이며 물속으로
     const b = this.body;
     b.mode = 'swim';
@@ -149,7 +165,7 @@ export class DiveFlow {
     this.fishAtGo = save.fish.length;
     this.rulesAtGo = save.rules.length;
     this.learn('one-up-one-down');
-    this.say('아래를 보고 누르고 있으면 핀킥 · 조금 내려갈 때마다 E로 이퀄라이징', 4);
+    this.hintLock = 0;
   }
 
   equalize() {
@@ -157,13 +173,13 @@ export class DiveFlow {
     const ear = this.ear;
     this.equalizeT = 0.7;
     if (this.pain && ear > 0.8) {
-      this.say('아직 아파요. 손을 놓으면 몸이 조금 떠올라요. 그다음 다시 이퀄라이징', 2.5);
+      this.say({ text: '아직 아파요. 손을 놓아 조금 떠오른 뒤 다시', key: 'eq', tone: 'warn' }, 2.5);
       return;
     }
     this.sound.pop();
     if (ear >= 0.5) this.learn('equalize-early');
     this.eqBase = this.body.depth;
-    if (this.pain) this.say('귀가 편해졌어요', 1.5);
+    if (this.pain) this.say({ text: '귀가 편해졌어요' }, 1.5);
     this.pain = false;
   }
 
@@ -178,6 +194,7 @@ export class DiveFlow {
     if (id === 'breathe') this.sound.breathe();
     if (id === 'mask') {
       this.maskT = 0.8;
+      this.maskOn = false;
       this.splash.setUnder(false);
     }
     if (id === 'ok') this.okT = 1.4;
@@ -275,7 +292,6 @@ export class DiveFlow {
     this.lastInhale = null;
     this.pain = false;
     this.hintLock = 0;
-    this.say('원이 커질 때 누르고(들이쉬기), 작아질 때 떼요(내쉬기)');
   }
 
   private tickBreathe(dt: number) {
@@ -310,12 +326,12 @@ export class DiveFlow {
     let sub: string;
     if (this.restLeft > 0) sub = `쉬는 중 · ${Math.ceil(this.restLeft)}초`;
     else if (this.cycles < this.needCycles) sub = `호흡 ${this.cycles} / ${this.needCycles}`;
-    else sub = '준비됐어요 · 입수하면 고개를 숙여 들어가요';
+    else sub = '준비됐어요';
     // 준비되면 해솔이 OK 사인을 보내요
     if (this.ready && !this.buddyOkGiven) {
       this.buddyOkGiven = true;
       this.buddy.ok();
-      this.say('해솔이 OK 사인을 보냈어요. 입수해도 돼요', 3);
+      this.say({ text: '해솔이 OK 사인을 보냈어요. 입수해도 돼요', key: 'go' }, 3);
     }
     this.ui.updateBreath(scale, inhale, sub, this.ready);
   }
@@ -332,10 +348,7 @@ export class DiveFlow {
     const ear = this.ear;
     if (ear >= 1 && !this.pain) {
       this.pain = true;
-      this.say('귀가 아파요. 더 내려가지 말고 손을 놓아 조금 떠오른 뒤 E', 3);
       this.learn('pain-stop');
-    } else if (ear >= 0.6 && !this.pain) {
-      this.say('귀가 먹먹해요 · E로 이퀄라이징');
     }
     b.blockDown = this.pain;
 
@@ -351,35 +364,28 @@ export class DiveFlow {
         b.jolt(1);
         this.sound.contraction();
         this.ui.pulse();
-        this.say('배가 꿀렁여요. 이제 위를 보고 올라갈 때예요', 2.5);
         this.learn('contractions');
       }
     }
 
     if (this.diveTime > 7 && this.diveTime - dt <= 7) this.learn('dive-reflex');
 
-    // 바닥 플레이트
-    const nearLine = Math.hypot(b.position.x - LINE_POS.x, b.position.z - LINE_POS.y) < 1.2;
-    if (depth >= PLATE_DEPTH - 0.3 && nearLine) this.say('바닥 플레이트예요. 위를 보고 핀킥해서 올라가요');
 
     // 깊이 다녀오면 해솔이 마지막 구간을 마중 나와요.
     // 돌아서 올라오기 시작하면 바로 출발해서, 5m 근처에서 만나요
     if (!this.met && this.maxDepth > 5.5 && b.velocity.y > 0.05) {
       this.met = true;
       this.buddy.mode = 'meet';
-      this.say('해솔이 마중 나와요', 2.5);
+      this.say({ text: '해솔이 마중 나와요' }, 2.5);
     }
 
     // 마지막 5m
     if (!this.lastMetersShown && this.maxDepth > 5.5 && depth < 5 && b.velocity.y > 0) {
       this.lastMetersShown = true;
-      this.say('여기서부터가 가장 위험한 구간이에요. 천천히, 끝까지', 3);
+      this.say({ text: '여기서부터가 가장 위험한 구간이에요. 천천히, 끝까지' }, 3);
       this.learn('last-meters');
     }
 
-    if (this.hintLock <= 0 && ear < 0.6 && depth < PLATE_DEPTH - 0.3 && this.o2 >= CONTRACTION_AT) {
-      this.hint = b.velocity.y > 0.1 ? '위를 보고 누르고 있으면 올라가요' : '';
-    }
 
     if (this.o2 <= 0) {
       this.startBlackout();
@@ -402,7 +408,7 @@ export class DiveFlow {
     const order = [...PROTOCOL_STEPS].sort(() => Math.random() - 0.5);
     this.ui.showProtocol(order);
     this.ui.updateProtocol([], this.protocolLeft);
-    this.hint = '';
+    this.hintLock = 0;
   }
 
   private tickProtocol(dt: number) {
@@ -418,7 +424,7 @@ export class DiveFlow {
     this.body.kicking = false;
     this.ui.setBlackout(1, 1500);
     this.sound.setBlackout(1);
-    this.hint = '';
+    this.hintLock = 0;
   }
 
   /**
@@ -457,6 +463,7 @@ export class DiveFlow {
         this.ui.setBlackout(0.5, 2500);
         this.sound.setBlackout(0.35);
         this.sound.blow();
+        this.maskOn = false;
         this.ui.toast('해솔', '숨 쉬어! 숨 쉬어!', '마스크를 벗기고 얼굴에 바람을 불어요.');
       }
     } else if (this.rescue === 'wake' && this.blackoutT > 3.2) {
@@ -504,10 +511,42 @@ export class DiveFlow {
     else if (isNew) this.ui.toast('강사 한마디', rule.title, rule.body, 'rule');
   }
 
-  /** 아래쪽 안내 한 줄. lock초 동안은 다른 안내로 바뀌지 않아요 */
-  private say(text: string, lock = 0) {
-    if (this.hintLock > 0 && lock === 0) return;
-    this.hint = text;
+  /** 잠깐 띄우는 말. lock초 동안은 다른 말로 바뀌지 않아요 */
+  private say(c: Caption, lock: number) {
+    if (this.hintLock > 0 && this.said?.tone === 'warn' && c.tone !== 'warn') return;
+    this.said = { tone: 'say', ...c };
     this.hintLock = lock;
   }
+
+  /** 지금 할 일 한 줄 (매 프레임 상태를 보고 정해요) */
+  get caption(): Caption | null {
+    const base = this.baseCaption();
+    // 위험 신호는 다른 말에 가리지 않아요
+    if (this.hintLock > 0 && this.said && (base?.tone !== 'warn' || this.said.tone === 'warn')) return this.said;
+    return base;
+  }
+
+  private baseCaption(): Caption | null {
+    const b = this.body;
+    if (this.phase === 'breathe') {
+      if (this.restLeft > 0) return { text: '쉬는 중이에요. 원에 맞춰 편하게 숨 쉬어요', key: 'hold' };
+      if (!this.ready) return { text: '원이 커질 때 누르고, 작아지면 떼요', key: 'hold' };
+      return { text: '준비됐어요. 입수하면 고개를 숙여 들어가요', key: 'go' };
+    }
+    if (this.phase !== 'dive') return null;
+    const depth = b.depth;
+    const up = b.velocity.y > 0.1;
+    if (this.pain) return { text: '귀가 아파요. 손을 놓아 조금 떠오른 뒤 이퀄라이징', key: 'eq', tone: 'warn' };
+    if (this.ear >= 0.6) return { text: '귀가 먹먹해요. 이퀄라이징', key: 'eq', tone: 'warn' };
+    if (this.o2 < CONTRACTION_AT && !up) return { text: '배가 꿀렁여요. 위를 보고 올라갈 때예요', key: 'hold', tone: 'warn' };
+    if (up) return { text: '위를 보고 누르고 있으면 올라가요', key: 'hold' };
+    if (depth >= PLATE_DEPTH - 0.6) {
+      // 줄에서 벗어나 바닥에 닿아도 같은 안내를 줘요
+      const nearLine = Math.hypot(b.position.x - LINE_POS.x, b.position.z - LINE_POS.y) < 1.2;
+      return { text: nearLine ? '바닥 플레이트예요. 위를 보고 올라가요' : '바닥이에요. 둘러본 뒤 위를 보고 올라가요', key: 'hold' };
+    }
+    if (depth < 1.5) return { text: '아래를 보고 누르고 있으면 내려가요', key: 'hold' };
+    return { text: '조금 내려갈 때마다 이퀄라이징', key: 'eq' };
+  }
+
 }

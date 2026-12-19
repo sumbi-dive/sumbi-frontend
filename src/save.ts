@@ -9,6 +9,8 @@ export interface SaveData {
   dives: number;
   maxDepth: number;
   safetySeen: boolean;
+  /** 화면 아래 "지금 할 일" 자막 (Lv.1) */
+  guide: boolean;
   muted: boolean;
   minutes: number;
 }
@@ -20,6 +22,7 @@ const empty: SaveData = {
   dives: 0,
   maxDepth: 0,
   safetySeen: false,
+  guide: true,
   muted: false,
   minutes: 5,
 };

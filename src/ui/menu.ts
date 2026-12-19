@@ -34,6 +34,13 @@ export class Menu {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-go]');
       if (btn) this.go(btn.dataset.go!, btn.dataset.id);
     });
+    this.el.addEventListener('change', (e) => {
+      const input = e.target as HTMLInputElement;
+      if (input.dataset.set === 'guide') {
+        save.guide = input.checked;
+        persist();
+      }
+    });
     this.render();
   }
 
@@ -103,6 +110,7 @@ export class Menu {
         <button data-go="dex">${t('menu.dex')} <em>${save.fish.length}/${FISH.length}</em></button>
         <button data-go="rules">${t('menu.rules')} <em>${save.rules.length}/${RULES.length}</em></button>
       </div>
+      <label class="switch"><input type="checkbox" data-set="guide" ${save.guide ? 'checked' : ''} /><span></span>안내 자막<em>화면 아래 "지금 할 일" 한 줄 · 위험 신호는 꺼도 보여요</em></label>
       <details class="how" ${save.dives ? '' : 'open'}>
         <summary>조작과 다이빙 순서</summary>
         <ul>
@@ -190,6 +198,7 @@ export function summaryView(s: DiveSummary) {
         <div><b>${save.fish.length}<small>/${FISH.length}</small></b><span>도감</span></div>
       </div>
       <p class="sec">새 친구</p>${fish}
-      <p class="sec">새로 배운 수칙</p>${rules}`,
+      <p class="sec">새로 배운 수칙</p>${rules}
+      ${s.number === 3 && save.guide ? '<p class="tip">이제 조금 익숙해졌다면, 첫 화면(Esc)에서 안내 자막을 끌 수 있어요.</p>' : ''}`,
   };
 }

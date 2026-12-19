@@ -1,3 +1,5 @@
+import type { Caption } from '../dive/flow';
+import { save } from '../save';
 import { Menu } from '../ui/menu';
 import { DEFAULT_TUNING, TUNING_FIELDS, saveTuning, type Tuning } from './tuning';
 
@@ -13,18 +15,21 @@ export class Hud {
   private timeEl: HTMLElement;
   private speedEl: HTMLElement;
   private hintEl: HTMLElement;
+  private hintKey: HTMLElement;
+  private hintText: HTMLElement;
+  private lastHint = '';
   private menu: Menu;
   private panel: HTMLElement;
 
   private soundToggle: HTMLElement;
 
-  constructor(root: HTMLElement, private tuning: Tuning, touch: boolean, onStart: () => void, onSoundToggle: () => void) {
+  constructor(root: HTMLElement, private tuning: Tuning, private touch: boolean, onStart: () => void, onSoundToggle: () => void) {
     root.innerHTML = `
       <div class="readout">
         <div class="depth"><b data-el="depth">0.0</b><span>m</span></div>
         <div class="meta"><span data-el="time">0:00</span><span data-el="speed">0.0 m/s</span></div>
       </div>
-      <p class="hint" data-el="hint"></p>
+      <p class="hint" data-el="hint"><kbd class="key" data-el="hintKey"></kbd><span data-el="hintText"></span></p>
       <div class="top-buttons">
         <button class="sound-toggle" data-el="soundToggle" aria-label="소리 켜기/끄기">소리 켜짐</button>
         <button class="tune-toggle" data-el="tuneToggle">숫자 맞추기${touch ? '' : ' <kbd>T</kbd>'}</button>
@@ -36,9 +41,9 @@ export class Hud {
         <div data-el="fields"></div>
         <section class="checks">
           <p>확인할 것</p>
-          <label><input type="checkbox" /> 처음 들어올 때 안전 안내가 한 번만 나온다</label>
-          <label><input type="checkbox" /> 도감과 수칙 노트에 만난 것·배운 것이 쌓인다</label>
-          <label><input type="checkbox" /> 다이빙을 마치면 오늘 본 바다 요약이 나온다</label>
+          <label><input type="checkbox" /> 마스크 테두리가 시야를 너무 가리지 않는다</label>
+          <label><input type="checkbox" /> 아래 자막만 보고 다이빙 한 번을 해낼 수 있다</label>
+          <label><input type="checkbox" /> 처음 해보는 사람에게 설명 없이 시켜봤다</label>
         </section>
       </div>
 
@@ -48,6 +53,8 @@ export class Hud {
     this.timeEl = el('time');
     this.speedEl = el('speed');
     this.hintEl = el('hint');
+    this.hintKey = el('hintKey');
+    this.hintText = el('hintText');
     this.panel = el('panel');
     this.kickButton = el('kick');
 
@@ -103,11 +110,28 @@ export class Hud {
     this.menu.show(visible, paused);
   }
 
-  update(depth: number, underwaterTime: number, speed: number, hint: string) {
+  update(depth: number, underwaterTime: number, speed: number, caption: Caption | null) {
     this.depthEl.textContent = depth.toFixed(1);
     this.timeEl.textContent = mmss(underwaterTime);
     this.speedEl.textContent = `${speed.toFixed(1)} m/s`;
-    const text = performance.now() < this.noticeUntil ? this.notice : hint;
-    if (this.hintEl.textContent !== text) this.hintEl.textContent = text;
+    let c = caption;
+    // 안내 자막을 끄면 위험 신호와 물고기 이름만 보여요
+    if (c && !save.guide && (c.tone === 'do' || c.tone === undefined || c.tone === 'say')) c = null;
+    if (performance.now() < this.noticeUntil) c = { text: this.notice };
+    const key = c?.key ? this.keyName(c.key) : '';
+    const sig = `${c?.text ?? ''}|${key}|${c?.tone ?? ''}`;
+    if (sig === this.lastHint) return;
+    this.lastHint = sig;
+    this.hintText.textContent = c?.text ?? '';
+    this.hintKey.textContent = key;
+    this.hintKey.classList.toggle('hidden', !key);
+    this.hintEl.dataset.tone = c?.tone ?? 'do';
+    this.hintEl.classList.toggle('empty', !c);
   }
+
+  private keyName(k: NonNullable<Caption['key']>) {
+    if (this.touch) return { hold: '누르기', go: '입수', eq: '이퀄라이징' }[k];
+    return { hold: 'Space', go: 'Enter', eq: 'E' }[k];
+  }
+
 }

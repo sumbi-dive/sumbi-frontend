@@ -373,3 +373,48 @@ body[data-phase='protocol'] .hint { bottom: calc(max(70px, env(safe-area-inset-b
 .chip svg { width: 36px; height: 22px; }
 .new-rules { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.7; }
 .summary .start { margin-top: 16px; }
+
+/* ── 7-2 마스크와 유리 ─────────────────────────── */
+#mask { position: fixed; inset: 0; pointer-events: none; transition: opacity 0.5s ease, transform 0.6s ease; }
+#mask svg { width: 100%; height: 100%; display: block; }
+#mask .rim { fill: #0a1115; }
+#mask .edge { fill: none; stroke: rgba(160, 200, 215, 0.22); stroke-width: 2; }
+#mask.off { opacity: 0; transform: scale(1.12); }
+
+/* 유리에 맺힌 물방울 */
+.glass { position: absolute; inset: 0; transition: opacity 0.45s ease; }
+.glass.dry { opacity: 0; }
+#splash .gdrop {
+  border-radius: 50% 50% 50% 50% / 58% 58% 42% 42%;
+  background:
+    radial-gradient(circle at 36% 30%, rgba(255, 255, 255, 0.95) 0 14%, transparent 22%),
+    radial-gradient(circle at 55% 65%, rgba(220, 245, 255, 0.28), rgba(10, 50, 70, 0.22) 75%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: 0 1.5px 2px rgba(0, 25, 40, 0.3), inset 0 -2px 3px rgba(0, 30, 45, 0.25);
+  opacity: 0;
+  animation: drop-in 0.6s ease forwards;
+  transition: top 3.4s cubic-bezier(0.5, 0, 0.9, 0.6), opacity 3.4s ease-in, height 3.4s ease;
+}
+#splash .gdrop.run { opacity: 0 !important; }
+@keyframes drop-in { to { opacity: 0.85; } }
+
+/* 지금 할 일 자막 */
+.hint { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 18px; background: rgba(4, 22, 32, 0.45); backdrop-filter: blur(6px); width: max-content; max-width: min(92vw, 560px); transition: opacity 0.3s; }
+.hint.empty { opacity: 0; }
+.hint .key { flex: none; margin: 0; padding: 2px 7px; border: 0; border-radius: 6px; background: rgba(255, 255, 255, 0.9); color: var(--ink); font-size: 12px; font-weight: 700; opacity: 1; }
+.hint[data-tone='warn'] { background: rgba(120, 52, 10, 0.62); box-shadow: 0 0 0 1.5px rgba(255, 190, 110, 0.7); }
+.hint[data-tone='say'] { background: rgba(6, 60, 70, 0.55); }
+.hint[data-tone='name'] { background: rgba(255, 255, 255, 0.18); }
+
+/* 첫 화면 설정 스위치 */
+.switch { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.switch input { position: absolute; opacity: 0; pointer-events: none; }
+.switch span { position: relative; width: 38px; height: 22px; border-radius: 999px; background: #c9d1d5; transition: background 0.2s; }
+.switch span::after { content: ''; position: absolute; left: 3px; top: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform 0.2s; }
+.switch input:checked + span { background: #2ec4b6; }
+.switch input:checked + span::after { transform: translateX(16px); }
+.switch em { flex-basis: 100%; font-style: normal; font-weight: 400; font-size: 12px; color: var(--ink-soft); }
+.summary .tip { margin: 14px 0 0; padding: 10px 12px; border-radius: 12px; background: #e6f4f6; font-size: 13px; color: #0f6f68; }
+@media (max-width: 600px) {
+  .hint { text-align: left; }
+}
