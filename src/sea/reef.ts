@@ -271,6 +271,78 @@ function seagrassBlade() {
   return shade(g, (_x, y) => 0.55 + y);
 }
 
+/** 연산호(수지맨드라미): 연한 줄기 끝에 작은 폴립 송이가 뭉쳐 있어요 */
+function softCoral(seed: number) {
+  const r = rng(seed);
+  const parts: THREE.BufferGeometry[] = [];
+  const q = new THREE.Quaternion();
+  const seg = (a: THREE.Vector3, b: THREE.Vector3, r0: number, r1: number) => {
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    const g = new THREE.CylinderGeometry(r1, r0, len, 5, 1, true);
+    q.setFromUnitVectors(UP, dir.normalize());
+    g.applyQuaternion(q).translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+    parts.push(shade(clean(g), () => 1.25));
+  };
+  const base = new THREE.Vector3(0, 0, 0);
+  const trunk = new THREE.Vector3(0, 0.16, 0);
+  seg(base, trunk, 0.04, 0.03);
+  const arms = 4 + Math.floor(r() * 2);
+  for (let i = 0; i < arms; i++) {
+    const a = (i / arms) * Math.PI * 2 + r() * 0.6;
+    const tip = trunk.clone().add(new THREE.Vector3(Math.cos(a) * 0.1, 0.07 + r() * 0.1, Math.sin(a) * 0.1));
+    seg(trunk, tip, 0.024, 0.016);
+    // 폴립 송이
+    for (let k = 0; k < 6; k++) {
+      const p = tip.clone().add(new THREE.Vector3((r() - 0.5) * 0.07, r() * 0.07, (r() - 0.5) * 0.07));
+      parts.push(shade(clean(new THREE.IcosahedronGeometry(0.022 + r() * 0.016, 0).translate(p.x, p.y, p.z)), () => 0.85 + r() * 0.2));
+    }
+  }
+  return mergeGeometries(parts)!;
+}
+
+/** 감태: 짧은 줄기 끝에서 넓적한 잎이 여러 장 늘어져요 */
+function kelp(seed: number) {
+  const r = rng(seed);
+  const parts: THREE.BufferGeometry[] = [];
+  const stem = new THREE.CylinderGeometry(0.01, 0.016, 0.26, 5, 1, true).translate(0, 0.13, 0);
+  parts.push(shade(clean(stem), () => 0.7));
+  for (let i = 0; i < 7; i++) {
+    const g = new THREE.PlaneGeometry(0.075, 0.42, 1, 5);
+    const pos = g.attributes.position;
+    for (let k = 0; k < pos.count; k++) {
+      const t = (pos.getY(k) + 0.21) / 0.42;
+      // 끝으로 갈수록 좁아지고 바깥으로 휘어져요
+      pos.setX(k, pos.getX(k) * (1 - t * 0.55));
+      pos.setY(k, t * 0.36);
+      pos.setZ(k, t * t * 0.22);
+    }
+    g.rotateY((i / 7) * Math.PI * 2 + r() * 0.4).translate(0, 0.24, 0);
+    parts.push(shade(clean(g), (_x, y) => 0.75 + (y - 0.24) * 0.9));
+  }
+  const m = mergeGeometries(parts)!;
+  m.computeVertexNormals();
+  return m;
+}
+
+/** 성게: 납작한 공에 긴 가시가 사방으로 */
+function urchinGeometry() {
+  const parts: THREE.BufferGeometry[] = [shade(clean(new THREE.IcosahedronGeometry(0.06, 1).scale(1, 0.65, 1)), () => 0.9)];
+  const n = 26;
+  const q = new THREE.Quaternion();
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i + 0.5) / n;
+    const rr = Math.sqrt(1 - y * y);
+    const a = i * 2.39996;
+    const d = new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr);
+    const g = new THREE.ConeGeometry(0.006, 0.1, 3).translate(0, 0.05, 0);
+    q.setFromUnitVectors(UP, d);
+    g.applyQuaternion(q).translate(d.x * 0.055, d.y * 0.035, d.z * 0.055);
+    parts.push(shade(clean(g), () => 1.1));
+  }
+  return mergeGeometries(parts)!;
+}
+
 // ── 바위 ─────────────────────────────────────────────
 function lumpy(phase: number) {
   return (x: number, y: number, z: number) =>
@@ -287,11 +359,18 @@ function rockGeometry(rx: number, ry: number, rz: number, phase: number) {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    const k = 1 + n(x, y, z);
+    const k = 1 + n(x, y, z) - pit(x, y, z);
     pos.setXYZ(i, x * rx * k, y * ry * k, z * rz * k);
   }
   g.computeVertexNormals();
   return g;
+}
+
+/** 현무암: 용암이 식을 때 가스가 빠져나간 구멍이 숭숭 (제주 바다만) */
+function pit(x: number, y: number, z: number) {
+  if (!SEA.basalt) return 0;
+  const v = Math.sin(x * 9.1 + 1.3) * Math.sin(y * 8.3 + 0.7) * Math.sin(z * 9.7 + 2.1);
+  return v > 0.35 ? (v - 0.35) * 0.32 : 0;
 }
 
 function pinnacleGeometry() {
@@ -303,7 +382,7 @@ function pinnacleGeometry() {
     const x = pos.getX(i);
     const y = pos.getY(i);
     const z = pos.getZ(i);
-    const k = 1 + n(x, y * 0.8, z) * 1.3;
+    const k = 1 + n(x, y * 0.8, z) * 1.3 - pit(x * 0.7, y * 0.5, z * 0.7) * 0.6;
     pos.setXYZ(i, x * k, y + (y > h / 2 - 0.01 ? n(x, 0, z) * 0.5 : 0), z * k);
   }
   g.translate(PINNACLE.x, BED_Y + h / 2 - 0.3, PINNACLE.z);
@@ -313,8 +392,10 @@ function pinnacleGeometry() {
 
 // ── 산호 종류와 색 ────────────────────────────────────
 // 바다마다 다른 색과 섞는 비율 (seas.json)
-const PALETTE: Record<CoralKind, string[]> = SEA.coral;
+const PALETTE = SEA.coral;
 const MIX_ORDER: CoralKind[] = ['branch', 'finger', 'brain', 'table', 'fan'];
+/** 바다마다 같은 자리에 다른 생물이 자라요 (제주: 가지 산호 → 감태, 테이블 산호 → 연산호, 뇌 산호 → 성게) */
+const REMAP = SEA.remap ?? {};
 
 interface Placement {
   kind: CoralKind;
@@ -334,6 +415,8 @@ export function createReef() {
   let keepAll = true;
   const place = (kind: CoralKind, pos: THREE.Vector3, normal: THREE.Vector3, scale: number, variant = 0) => {
     if (!keepAll && thin() > QUALITY.coralDensity) return;
+    kind = REMAP[kind] ?? kind;
+    if (kind === 'urchin') scale *= 0.8;
     placements.push({ kind, variant, pos, normal, scale });
     if (kind !== 'fan') CORAL_SPOTS.push(pos.clone().addScaledVector(normal, 0.25));
   };
@@ -341,7 +424,7 @@ export function createReef() {
     const x = R();
     let acc = 0;
     for (const k of MIX_ORDER) {
-      acc += SEA.coralMix[k];
+      acc += SEA.coralMix[k] ?? 0;
       if (x < acc) return k;
     }
     return 'fan';
@@ -468,6 +551,10 @@ export function createReef() {
     'brain-0': brainCoral(),
     'fan-0': seaFan(),
   };
+  // 제주 바다에만 있는 생물
+  if (Object.values(REMAP).includes('soft')) Object.assign(geos, { 'soft-0': softCoral(3), 'soft-1': softCoral(17) });
+  if (Object.values(REMAP).includes('kelp')) geos['kelp-0'] = kelp(5);
+  if (Object.values(REMAP).includes('urchin')) geos['urchin-0'] = urchinGeometry();
   const coralMat = waterize(new THREE.MeshLambertMaterial({ vertexColors: true }), true);
   const fanMat = waterize(
     new THREE.MeshLambertMaterial({ map: seaFanTexture(), alphaTest: 0.5, side: THREE.DoubleSide }),
@@ -475,10 +562,12 @@ export function createReef() {
     swayExtra('fan', 0.06),
   );
   const fingerMat = waterize(new THREE.MeshLambertMaterial({ vertexColors: true }), true, swayExtra('finger', 0.12));
+  const softMat = waterize(new THREE.MeshLambertMaterial({ vertexColors: true }), false, swayExtra('soft', 0.35));
+  const kelpMat = waterize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), false, swayExtra('kelp', 0.55));
 
   const groups = new Map<string, Placement[]>();
   for (const p of placements) {
-    const variant = p.kind === 'table' || p.kind === 'brain' || p.kind === 'fan' ? 0 : p.variant;
+    const variant = p.kind === 'soft' ? p.variant % 2 : ['table', 'brain', 'fan', 'kelp', 'urchin'].includes(p.kind) ? 0 : p.variant;
     const key = `${p.kind}-${variant}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(p);
@@ -489,11 +578,12 @@ export function createReef() {
   const color = new THREE.Color();
   for (const [key, list] of groups) {
     const kind = key.split('-')[0] as CoralKind;
-    const mat = kind === 'fan' ? fanMat : kind === 'finger' ? fingerMat : coralMat;
+    const mat = kind === 'fan' ? fanMat : kind === 'finger' ? fingerMat : kind === 'soft' ? softMat : kind === 'kelp' ? kelpMat : coralMat;
     const mesh = new THREE.InstancedMesh(geos[key], mat, list.length);
     list.forEach((p, i) => {
       // 바위 면을 따라 조금 기울고, 대체로 위(빛)를 향해 자라요
-      const up = p.normal.clone().lerp(UP, kind === 'table' ? 0.85 : kind === 'fan' ? 1 : 0.55).normalize();
+      const toUp = { table: 0.85, fan: 1, kelp: 0.9, soft: 0.35, urchin: 0.2 } as Partial<Record<CoralKind, number>>;
+      const up = p.normal.clone().lerp(UP, toUp[kind] ?? 0.55).normalize();
       q.setFromUnitVectors(UP, up);
       // 부채 산호는 물살을 마주 보게 (모두 비슷한 방향)
       const spin = kind === 'fan' ? rand(-0.4, 0.4) : rand(0, Math.PI * 2);
@@ -501,7 +591,10 @@ export function createReef() {
       s.setScalar(p.scale);
       m.compose(p.pos, q, s);
       mesh.setMatrixAt(i, m);
-      mesh.setColorAt(i, color.set(pick(PALETTE[kind])).offsetHSL(rand(-0.02, 0.02), 0, rand(-0.05, 0.05)));
+      color.set(pick(PALETTE[kind] ?? ['#999999'])).offsetHSL(rand(-0.02, 0.02), 0, rand(-0.05, 0.05));
+      // 연산호: 깊은 곳에선 물이 빨강을 먼저 먹어 보라색이 돼요. 눈에 보이는 분홍·주황이 남게 빨강을 더 넣어요
+      if (kind === 'soft') color.setRGB(color.r * 3.6, color.g * 1.9, color.b * 0.55);
+      mesh.setColorAt(i, color);
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
@@ -524,7 +617,7 @@ export function createReef() {
       const x = px + Math.cos(a) * d;
       const z = pz + Math.sin(a) * d;
       q.setFromAxisAngle(UP, rand(0, Math.PI));
-      s.set(1, rand(0.6, 1.4), 1);
+      s.set(1, rand(SEA.grassHeight[0], SEA.grassHeight[1]), 1);
       blades.push(new THREE.Matrix4().compose(new THREE.Vector3(x, BED_Y + bedHeight(x, z) - 0.02, z), q, s));
     }
   }

@@ -38,6 +38,27 @@ export function fishIcon(sp: FishSpecies, known: boolean): string {
       ${known ? '<circle cx="24" cy="24" r="2.2" fill="#16202a"/><circle cx="24" cy="36" r="2.2" fill="#16202a"/>' : ''}`);
   }
 
+  if (sp.shape === 'octopus') {
+    // 문어: 둥근 외투막과 바닥에 펼친 다리
+    const arms = [-40, -22, -6, 8, 24, 40]
+      .map((dx, k) => `<path d="M50 40 q${dx * 0.5} 8 ${dx} ${10 + (k % 2) * 4} q${dx * 0.2} 4 ${dx * 0.1 + 4} -2" stroke="${c(L.body, gray)}" stroke-width="5" fill="none" stroke-linecap="round"/>`)
+      .join('');
+    return svg(`
+      ${arms}
+      <ellipse cx="50" cy="24" rx="17" ry="18" fill="${c(L.body, gray)}"/>
+      <ellipse cx="50" cy="40" rx="14" ry="6" fill="${c(L.body, gray)}"/>
+      ${known ? `<circle cx="43" cy="36" r="3.4" fill="${L.belly}"/><circle cx="57" cy="36" r="3.4" fill="${L.belly}"/><rect x="41.5" y="35" width="3" height="1.6" fill="#16202a"/><rect x="55.5" y="35" width="3" height="1.6" fill="#16202a"/>` : ''}`);
+  }
+
+  if (sp.shape === 'urchin') {
+    // 성게: 납작한 몸에 사방으로 뻗은 가시
+    const spines = Array.from({ length: 22 }, (_, k) => {
+      const a = Math.PI + (k / 21) * Math.PI;
+      return `<path d="M50 42 l${(Math.cos(a) * 34).toFixed(1)} ${(Math.sin(a) * 26).toFixed(1)}" stroke="${c(L.fin, gray)}" stroke-width="2" stroke-linecap="round"/>`;
+    }).join('');
+    return svg(`${spines}<ellipse cx="50" cy="44" rx="18" ry="11" fill="${c(L.body, gray)}"/>`);
+  }
+
   if (sp.shape === 'eel') {
     // 곰치: 물결치는 긴 몸
     const path = 'M88 28 C74 40 62 18 48 30 C34 42 22 18 8 32';
@@ -64,6 +85,7 @@ export function fishIcon(sp: FishSpecies, known: boolean): string {
         ? `M${x0} 30 C${x0} ${30 - ry} ${x1} ${30 - ry} ${x1} 30 C${x1} ${30 + ry} ${x0} ${30 + ry} ${x0} 30 Z`
         : `M${x0} 30 C${x0 + 8} ${30 - ry * 1.3} ${x1 - 14} ${30 - ry * 1.3} ${x1} 30 C${x1 - 14} ${30 + ry * 1.3} ${x0 + 8} ${30 + ry * 1.3} ${x0} 30 Z`;
   const parts: string[] = [];
+  if (sp.hump) parts.push(`<ellipse cx="${x0 + 10}" cy="${30 - ry * 0.75}" rx="9" ry="8" fill="${c(L.body, gray)}"/>`);
   const tailC = c(L.tail ?? L.fin, gray);
   const finC = c(L.fin, gray);
   const tx = x1 - 2;
@@ -134,6 +156,24 @@ export function fishIcon(sp: FishSpecies, known: boolean): string {
       case 'anthias':
         g.push(`<path d="M22 28 L36 38" stroke="${L.mark}" stroke-width="3"/>`);
         break;
+      case 'jari':
+        g.push(`<circle cx="62" cy="${30 - ry * 0.7}" r="3.2" fill="${L.mark}"/>`);
+        break;
+      case 'dolddom':
+        for (const x of [24, 34, 44, 54, 64, 74]) g.push(`<rect x="${x - 3}" y="0" width="6" height="60" fill="${L.band}"/>`);
+        break;
+      case 'beomdom':
+        for (let k = -4; k < 6; k++) g.push(`<path d="M0 ${18 + k * 7} L100 ${10 + k * 7}" stroke="${L.stripes}" stroke-width="2.4"/>`);
+        break;
+      case 'paranddom':
+        g.push(`<rect x="40" y="${30 + ry * 0.2}" width="60" height="40" fill="${L.belly}"/>`);
+        break;
+      case 'yongchi':
+        g.push(`<circle cx="34" cy="31" r="3" fill="${L.mark}"/><path d="M8 26 q6 -2 12 0 M8 31 q6 -2 12 0" stroke="${L.stripes}" stroke-width="1.6" fill="none"/>`);
+        break;
+      case 'jwichi':
+        g.push(dots([30, 42, 54, 66], [14, 26, 38, 48], 3, L.spots ?? '#7a6a4c'));
+        break;
       case 'boxfish':
         g.push(dots([32, 42, 52, 62, 70], [18, 26, 34, 42], 2, L.spots ?? '#1b1b1b'));
         break;
@@ -152,6 +192,9 @@ export function fishIcon(sp: FishSpecies, known: boolean): string {
   }
   if (sp.spiny && known) {
     for (const x of [36, 44, 52, 60]) parts.push(`<path d="M${x} ${30 - ry} l-3 -10" stroke="${L.fin}" stroke-width="2" stroke-linecap="round"/>`);
+  }
+  if (sp.id === 'jwichi') {
+    parts.unshift(`<path d="M30 ${30 - ry * 0.85} l-2 -14" stroke="${finC}" stroke-width="2.4" stroke-linecap="round"/>`);
   }
   if (sp.id === 'goatfish') {
     parts.push(`<path d="M10 33 q-2 6 -6 8 M12 34 q0 6 -3 9" stroke="${finC}" stroke-width="1.6" fill="none" stroke-linecap="round"/>`);

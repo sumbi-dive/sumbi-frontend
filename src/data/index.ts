@@ -35,7 +35,9 @@ export interface FishSpecies {
   spiny?: boolean;
   crawler?: boolean;
   /** 몸 윤곽. 없으면 보통 물고기 */
-  shape?: 'disc' | 'round' | 'box' | 'slim' | 'ray' | 'eel';
+  shape?: 'disc' | 'round' | 'box' | 'slim' | 'ray' | 'eel' | 'octopus' | 'urchin';
+  /** 이마에 혹 (혹돔) */
+  hump?: boolean;
   /** 꼬리 모양. 없으면 갈라진 꼬리 */
   tailShape?: 'fork' | 'round' | 'lunate' | 'fan' | 'whip' | 'none';
   /** 사는 바다. 없으면 열대 산호초 */
@@ -63,7 +65,7 @@ export interface Level {
 }
 
 export type SeaId = 'tropical' | 'jeju';
-export type CoralKind = 'branch' | 'table' | 'brain' | 'finger' | 'fan';
+export type CoralKind = 'branch' | 'table' | 'brain' | 'finger' | 'fan' | 'soft' | 'kelp' | 'urchin';
 
 /** 고를 수 있는 바다 하나: 물빛, 바닥과 바위 색, 산호 섞는 비율과 색 */
 export interface Sea {
@@ -83,8 +85,14 @@ export interface Sea {
   rock: string;
   pillar: string;
   grass: string;
-  coralMix: Record<CoralKind, number>;
-  coral: Record<CoralKind, string[]>;
+  coralMix: Partial<Record<CoralKind, number>>;
+  coral: Partial<Record<CoralKind, string[]>>;
+  /** 산호 자리를 이 바다의 생물로 바꿔요 (예: 가지 산호 자리에 감태) */
+  remap?: Partial<Record<CoralKind, CoralKind>>;
+  /** 해초 길이 배율 범위 */
+  grassHeight: [number, number];
+  /** 구멍 숭숭한 현무암 바위 */
+  basalt?: boolean;
 }
 
 export const SEAS = seasData as Sea[];

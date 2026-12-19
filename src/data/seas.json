@@ -20,7 +20,8 @@
       "brain": ["#c9b27c", "#9fbf7f", "#d79a6e"],
       "finger": ["#f2b8c6", "#c7e6a5", "#f0d58c", "#e8c4f2"],
       "fan": ["#d94f7c", "#e07a3c", "#c35bd1", "#e8a23a"]
-    }
+    },
+    "grassHeight": [0.6, 1.4]
   },
   {
     "id": "jeju",
@@ -29,20 +30,23 @@
     "tagline": "검은 현무암과 연산호, 자리돔 떼",
     "levelSea": "제주 연안",
     "water": ["#3aa6a6", "#23878f", "#15687a", "#0b4a5e", "#05293a"],
-    "absorb": [0.24, 0.05, 0.034],
+    "absorb": [0.2, 0.05, 0.034],
     "surface": { "water": "#2a9aa2", "sky": "#8fd3e0" },
     "light": { "sky": "#d8f4f0", "ground": "#35626a" },
     "sand": "#a59f92",
-    "rock": "#4a4746",
-    "pillar": "#454241",
+    "rock": "#5a5552",
+    "pillar": "#55504d",
     "grass": "#7d6a36",
-    "coralMix": { "branch": 0.1, "finger": 0.25, "brain": 0.05, "table": 0.0, "fan": 0.6 },
+    "coralMix": { "branch": 0.3, "finger": 0.1, "brain": 0.1, "table": 0.35, "fan": 0.15 },
     "coral": {
-      "branch": ["#e98aa8", "#f2a07a"],
-      "table": ["#8f8a7a"],
-      "brain": ["#8f8a6a", "#7d8a6a"],
-      "finger": ["#f07a9a", "#f4a35c", "#e9e1c8", "#c45a8a"],
-      "fan": ["#e0457a", "#f06a3c", "#f2b33a", "#d64fa0"]
-    }
+      "finger": ["#f07a9a", "#f4a35c", "#e9e1c8"],
+      "fan": ["#e0457a", "#f06a3c", "#d64fa0"],
+      "soft": ["#f05a8c", "#f4793c", "#f2a33a", "#e94fb0", "#ff8fa8", "#d93f5a"],
+      "kelp": ["#7a6630", "#8a7438", "#6a5a2a", "#5f5a2c"],
+      "urchin": ["#2a1f33", "#3b2a48", "#1f1a22"]
+    },
+    "grassHeight": [1.4, 3.2],
+    "basalt": true,
+    "remap": { "branch": "kelp", "table": "soft", "brain": "urchin" }
   }
 ]
