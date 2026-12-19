@@ -446,5 +446,19 @@
     "crawler": true,
     "look": { "body": "#a8382a", "belly": "#e6b48a", "fin": "#d98a4a", "mark": "#f4e6d0" },
     "note": "낮엔 바위 틈에 숨어 긴 더듬이만 내밀고 있다가 밤에 나와 바닥을 걸어 다녀요. 놀라면 꼬리를 접어 뒤로 휙 튀어 달아나요."
+  },
+  {
+    "id": "sora",
+    "name": "소라",
+    "scientific": "Turbo sazae",
+    "seas": ["jeju"],
+    "depth": [8, 10.6],
+    "count": 12,
+    "size": 0.8,
+    "speed": 0,
+    "shyness": 0,
+    "shape": "shell",
+    "look": { "body": "#9a7f5c", "belly": "#f0dcb4", "fin": "#b89a6e" },
+    "note": "제주 해녀가 따는 대표 해산물이에요. 껍데기에 뿔이 돋아 있는데, 파도가 센 곳에 사는 소라일수록 뿔이 길어요."
   }
 ]

@@ -227,7 +227,7 @@ export class Menu {
     // 처음 그릴 때는 아직 다이빙 흐름이 없어서, 멈췄을 때만 물어봐요
     const cur = this.paused ? this.on.current() : null;
     if (cur) {
-      const other: DiveMode = cur === 'fun' ? 'free' : 'fun';
+      const other: DiveMode = cur === 'free' ? 'fun' : 'free';
       return `
         <button class="start" data-go="start" data-id="${cur}">이어서 하기</button>
         ${cur === 'fun' ? '<button class="start soft" data-go="end-fun">펀다이빙 끝내기 · 오늘 만난 친구</button>' : ''}
@@ -240,8 +240,17 @@ export class Menu {
       <div class="modes">
         ${card('free', `프리다이빙 Lv.${lv.level}`, `숨 고르고 줄 따라 ${lv.maxDepth}m 바닥까지`)}
         ${card('fun', '펀다이빙', '규칙 없이 자유롭게 헤엄치며 구경')}
+        ${SEA.id === 'jeju' ? this.haenyeoCard() : ''}
       </div>
       <p class="fun-note">펀다이빙은 게임 속 상상 바다예요. 실제 바다에선 이퀄라이징·버디·숨 관리가 꼭 필요해요.</p>`;
+  }
+
+  /** 제주 바다에서만: 해녀처럼 물질하기. 밤엔 물질하지 않아요 */
+  private haenyeoCard() {
+    if (TIME.id === 'night') {
+      return `<button class="mode-card wide" disabled><b>🤿 물질</b><span>해녀는 밤엔 물질하지 않아요 · 낮이나 노을에 만나요</span></button>`;
+    }
+    return `<button class="mode-card wide ${save.lastMode === 'haenyeo' ? 'last' : ''}" data-go="start" data-id="haenyeo"><b>🤿 물질</b><span>해녀처럼 성게·소라를 따고, 올라와 숨비소리</span></button>`;
   }
 
   private safety() {

@@ -23,6 +23,7 @@ import { loadHuman } from './sea/human';
 import { funSummaryView, summaryView } from './ui/menu';
 import { Overlay, typing } from './ui/overlay';
 import './style.css';
+import { Tewak } from './sea/haenyeo';
 import { TIME } from './seas';
 
 // 8단계: 화질 모드 · 로딩 · 폰 기울여 둘러보기 · 오른쪽 절반 핀킥 · 30fps 아끼기
@@ -89,6 +90,8 @@ function startDive(mode: DiveMode) {
   sound.start();
   if (flow.phase === 'intro' || flow.mode !== mode) {
     flow.begin(mode);
+    if (mode === 'haenyeo') tewak.show(body);
+    else tewak.hide();
     save.lastMode = mode;
     persist();
   }
@@ -113,6 +116,7 @@ const overlay = new Overlay(
     onEqualize: () => flow.equalize(),
     onWrist: (on) => (flow.wrist = on),
     onProtocol: (id) => flow.protocolStep(id),
+    onPick: () => pick(),
     onPause: (p) => (flow.paused = p),
   },
   touch,
@@ -156,9 +160,29 @@ const fishes = new Fishes(
 );
 world.scene.add(fishes.group);
 
+// 물질: 테왁과 망사리, 손 닿는 성게·소라 따기
+const tewak = new Tewak();
+world.scene.add(tewak.group);
+function pick() {
+  if (flow.mode !== 'haenyeo' || flow.phase !== 'dive' || flow.paused) return;
+  const t = fishes.harvestTarget(camera);
+  if (!t) return;
+  if (t.small) {
+    fishes.release(t);
+    flow.letGo(t.species.name);
+    return;
+  }
+  fishes.take(t);
+  tewak.add(t.species.id);
+  flow.addCatch(t.species.id, t.species.name);
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !running || overlay.paused || typing(e)) return;
-  if (e.key === 'Enter') flow.go();
+  if (e.key === 'Enter') {
+    if (flow.phase === 'dive' && flow.mode === 'haenyeo') pick();
+    else flow.go();
+  }
   else if (e.code === 'KeyE') flow.equalize();
   else if (e.code === 'KeyQ' && (flow.phase === 'dive' || flow.phase === 'fun')) overlay.setWrist(true);
   else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) overlay.pressProtocolSlot(Number(e.code.slice(5)) - 1);
@@ -239,6 +263,14 @@ renderer.setAnimationLoop((now: number) => {
   }
   world.update(camera, time, tuning);
 
+  // 물질: 손 닿는 것 알려주기, 테왁 움직이기
+  if (flow.mode === 'haenyeo') {
+    const t = flow.phase === 'dive' ? fishes.harvestTarget(camera) : null;
+    flow.pickable = t ? { name: t.species.name, small: t.small } : null;
+    overlay.setPick(!!t && running);
+    tewak.update(dt, time, body, flow.phase === 'breathe' || flow.phase === 'sumbi');
+  }
+
   // 눈이 수면을 지나는 순간
   const under = world.isUnder;
   if (under !== wasUnder && time - lastCross > 0.6) {
@@ -272,7 +304,9 @@ renderer.setAnimationLoop((now: number) => {
   const known = focus && save.fish.includes(focus.species.id);
   overlay.setFocus(focus && !known ? focus.progress : 0);
   const fishName = known && focus.progress > 0.4 ? `${focus.species.name} · ${focus.species.scientific}` : '';
-  hud.update(body.depth, body.underwaterTime, body.speed, running ? (fishName ? { text: fishName, tone: 'name' } : flow.caption) : null);
+  // 물질 중 손 닿는 게 있으면 이름보다 '따기' 안내가 먼저예요
+  const cap = flow.pickable ? flow.caption : fishName ? { text: fishName, tone: 'name' as const } : flow.caption;
+  hud.update(body.depth, body.underwaterTime, body.speed, running ? cap : null);
   renderer.render(world.scene, camera);
   firstFrame();
 });

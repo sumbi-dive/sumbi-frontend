@@ -24,9 +24,14 @@ import { Overlay, PROTOCOL_STEPS } from '../ui/overlay';
  *
  * 펀다이빙(fun)은 규칙 없이 놀기: 물속에서 바로 시작하고, 이퀄라이징·숨·수면 프로토콜이 없어요.
  * 해솔은 옆에서 같이 헤엄치고, 멈춤 메뉴에서 끝내면 "오늘 만난 친구"를 보여줘요.
+ *
+ * 물질(haenyeo)은 제주 바다에서 해녀처럼: 테왁을 잡고 짧게 숨 고르고, 내려가 성게·소라를 따요.
+ * 작은 건 놓아주고, 올라오면 수면 프로토콜 대신 숨비소리('호오이')로 숨을 되찾아요.
+ *
+ *  breathe ──입수──▶ dive (따기) ──수면──▶ sumbi ──숨비소리──▶ breathe (잠깐 쉬기)
  */
-export type Phase = 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun';
-export type DiveMode = 'free' | 'fun';
+export type Phase = 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi';
+export type DiveMode = 'free' | 'fun' | 'haenyeo';
 
 /** 펀다이빙을 끝냈을 때 */
 export interface FunSummary {
@@ -42,7 +47,7 @@ export interface FunSummary {
  */
 export interface Caption {
   text: string;
-  key?: 'hold' | 'go' | 'eq';
+  key?: 'hold' | 'go' | 'eq' | 'pick';
   /** name은 바라보는 물고기 이름 */
   tone?: 'do' | 'say' | 'warn' | 'name';
 }
@@ -136,6 +141,19 @@ export class DiveFlow {
   onFunEnd?: (s: FunSummary) => void;
   private funT = 0;
 
+  // 물질
+  private haenyeo = false;
+  /** 망사리에 담은 것 (종 id → 개수) */
+  readonly net: Record<string, number> = {};
+  /** 이번에 들어가서 딴 개수 */
+  private caught = 0;
+  /** 손 닿는 곳에 있는 것 (바깥에서 매 프레임 알려줘요) */
+  pickable: { name: string; small: boolean } | null = null;
+  private sumbiT = 0;
+  private sumbiHeld = false;
+  /** 숨비소리를 낼 때 불러요 (테왁 쪽 소리, 화면 효과) */
+  onSumbi?: () => void;
+
   /** 마스크를 쓰고 있는지 (수면 프로토콜에서 벗고, 입수할 때 다시 써요) */
   maskOn = true;
   /** 잠깐 띄우는 말 (해솔 마중, 위험 구간 등). lock초 동안 기본 안내 대신 보여요 */
@@ -153,13 +171,18 @@ export class DiveFlow {
   // ── 바깥에서 부르는 것들 ─────────────────────────────
   /** 지금 모드 (펀다이빙 중이면 fun) */
   get mode(): DiveMode {
-    return this.phase === 'fun' ? 'fun' : 'free';
+    return this.phase === 'fun' ? 'fun' : this.haenyeo ? 'haenyeo' : 'free';
   }
 
   begin(mode: DiveMode = 'free') {
     this.clearDive();
+    this.haenyeo = mode === 'haenyeo';
     if (mode === 'fun') {
       this.beginFun();
+      return;
+    }
+    if (mode === 'haenyeo') {
+      this.beginHaenyeo();
       return;
     }
     this.body.neutral = false;
@@ -171,6 +194,11 @@ export class DiveFlow {
   }
 
   hold(on: boolean) {
+    if (this.phase === 'sumbi' && !this.paused) {
+      // 숨비소리: 누르고 있다가 떼면 '호오이'
+      if (on) this.sumbiHeld = true;
+      else if (this.sumbiHeld) this.sumbi();
+    }
     if (on && !this.holding && this.phase === 'breathe') this.presses.push(this.clock);
     this.holding = on;
     this.body.kicking = on && (this.phase === 'dive' || this.phase === 'fun');
@@ -220,6 +248,49 @@ export class DiveFlow {
     }
   }
 
+  private beginHaenyeo() {
+    const b = this.body;
+    b.neutral = false;
+    // 바위 덩이가 모인 쪽 수면에서 시작해요
+    b.mode = 'float';
+    b.position.set(3, FLOAT_EYE, 4);
+    b.velocity.set(0, 0, 0);
+    b.yaw = Math.atan2(-(PINNACLE.x - b.position.x), -(PINNACLE.z - b.position.z));
+    this.buddy.appear(b);
+    for (const k of Object.keys(this.net)) delete this.net[k];
+    // 해녀는 짧게 숨 고르고 자주 들어가요
+    this.enterBreathe(1, 0);
+    if (!save.haenyeoSeen) {
+      save.haenyeoSeen = true;
+      persist();
+      this.ui.toast('물질', '해녀처럼 성게와 소라를 따 봐요', '실제 바다에선 어촌계 해녀만 해산물을 딸 수 있어요. 해녀는 장갑과 갈고리(골갱이)로 따요.');
+    } else {
+      this.ui.toast('해솔', '오늘도 물질하러 가요', '테왁 옆에서 지켜볼게요.');
+    }
+  }
+
+  /** 물질: 손 닿는 것을 망사리에 담았어요 */
+  addCatch(id: string, name: string) {
+    this.net[id] = (this.net[id] ?? 0) + 1;
+    this.caught++;
+    this.sound.pop();
+    // 숨이 모자란데도 따고 있으면: 물숨
+    if (this.o2 < CONTRACTION_AT) {
+      this.learn('no-greed');
+      this.say({ text: '물숨 조심! 욕심내지 말고 지금 올라가요', key: 'hold', tone: 'warn' }, 3);
+    } else this.say({ text: `${name} 하나 망사리에 담았어요` }, 1.6);
+  }
+
+  /** 물질: 작아서 놓아줬어요 */
+  letGo(name: string) {
+    this.learn('small-let-go');
+    this.say({ text: `작은 ${name}는 바다에 돌려줘요` }, 2);
+  }
+
+  get netTotal() {
+    return Object.values(this.net).reduce((t, n) => t + n, 0);
+  }
+
   /** 펀다이빙 끝내기 (멈춤 메뉴에서) */
   endFun() {
     if (this.phase !== 'fun') return;
@@ -255,6 +326,7 @@ export class DiveFlow {
     this.met = false;
     this.fishAtGo = save.fish.length;
     this.rulesAtGo = save.rules.length;
+    this.caught = 0;
     this.learn('one-up-one-down');
     this.hintLock = 0;
   }
@@ -347,6 +419,7 @@ export class DiveFlow {
     else if (this.phase === 'dive') this.tickDive(dt);
     else if (this.phase === 'protocol') this.tickProtocol(dt);
     else if (this.phase === 'blackout') this.tickBlackout(dt);
+    else if (this.phase === 'sumbi') this.tickSumbi(dt);
     else if (this.phase === 'fun') {
       this.funT += dt;
       // 손목 시계는 물속에 있는 동안만 시간이 가요
@@ -504,6 +577,15 @@ export class DiveFlow {
     b.blockDown = false;
     b.kicking = false;
     b.pitchTarget = -0.1;
+    if (this.haenyeo) {
+      // 물질: 수면 프로토콜 대신 숨비소리
+      this.setPhase('sumbi');
+      this.sumbiT = 0;
+      this.sumbiHeld = this.holding;
+      this.buddy.comeInFront(b);
+      this.hintLock = 0;
+      return;
+    }
     this.setPhase('protocol');
     reach(4);
     this.buddy.comeInFront(b);
@@ -519,6 +601,28 @@ export class DiveFlow {
     this.o2 = Math.min(1, this.o2 + dt / 12);
     this.protocolLeft -= dt;
     this.ui.updateProtocol(this.protocolDone, this.protocolLeft);
+  }
+
+  private tickSumbi(dt: number) {
+    this.sumbiT += dt;
+    this.o2 = Math.min(1, this.o2 + dt / 12);
+    // 한참 그대로 있으면 저절로 숨을 내쉬어요
+    if (this.sumbiT > 7) this.sumbi();
+  }
+
+  /** '호오이' 하고 참았던 숨을 내쉬고, 테왁을 잡고 잠깐 쉬어요 */
+  private sumbi() {
+    if (this.phase !== 'sumbi') return;
+    this.sumbiHeld = false;
+    this.sound.sumbi();
+    this.onSumbi?.();
+    this.learn('sumbi');
+    recordDive(this.maxDepth);
+    const got = this.caught;
+    const parts = Object.entries(this.net).map(([id, n]) => `${id === 'urchin' ? '성게' : id === 'sora' ? '소라' : id} ${n}`);
+    this.ui.toast('호오이~', got ? `이번에 ${got}개 · 망사리 ${parts.join(' · ')}` : '이번엔 빈손이에요', got ? '테왁을 잡고 숨을 고른 뒤 다시 들어가요.' : '괜찮아요. 숨을 고르고 다시 찾아봐요.');
+    // 물속에 있던 만큼 쉬어요 (10~40초)
+    this.enterBreathe(1, clamp(this.diveTime * 1.2, 10, 40));
   }
 
   private startBlackout() {
@@ -638,6 +742,12 @@ export class DiveFlow {
       if (b.depth < 0.3 && !b.kicking) return { text: '아래를 보고 누르면 다시 들어가요', key: 'hold' };
       return null;
     }
+    if (this.phase === 'sumbi') return { text: '숨비소리: 누르고 있다가 떼면 호오이~ 하고 숨을 내쉬어요', key: 'hold' };
+    if (this.phase === 'breathe' && this.haenyeo) {
+      if (this.restLeft > 0) return { text: '테왁을 잡고 쉬는 중이에요. 원에 맞춰 숨 쉬어요', key: 'hold' };
+      if (!this.ready) return { text: '원이 커질 때 누르고, 작아지면 떼요', key: 'hold' };
+      return { text: '준비됐어요. 들어가서 바위 위 성게·소라를 찾아요', key: 'go' };
+    }
     if (this.phase === 'breathe') {
       if (this.restLeft > 0) return { text: '쉬는 중이에요. 원에 맞춰 편하게 숨 쉬어요', key: 'hold' };
       if (!this.ready) return { text: '원이 커질 때 누르고, 작아지면 떼요', key: 'hold' };
@@ -650,6 +760,13 @@ export class DiveFlow {
     if (this.ear >= 0.6) return { text: '귀가 먹먹해요. 이퀄라이징', key: 'eq', tone: 'warn' };
     if (this.o2 < CONTRACTION_AT && !up) return { text: '배가 꿀렁여요. 위를 보고 올라갈 때예요', key: 'hold', tone: 'warn' };
     if (up) return { text: '위를 보고 누르고 있으면 올라가요', key: 'hold' };
+    if (this.haenyeo) {
+      const p = this.pickable;
+      if (p) return p.small ? { text: `작은 ${p.name}예요. 손을 대면 놓아줘요`, key: 'pick' } : { text: `${p.name} · 따기`, key: 'pick' };
+      if (depth < 1.5) return { text: '아래를 보고 누르고 있으면 내려가요', key: 'hold' };
+      if (depth > 7) return { text: '바위 위 성게·소라를 가까이에서 바라봐요' };
+      return { text: '조금 내려갈 때마다 이퀄라이징', key: 'eq' };
+    }
     if (depth >= PLATE_DEPTH - 0.6) {
       // 줄에서 벗어나 바닥에 닿아도 같은 안내를 줘요
       const nearLine = Math.hypot(b.position.x - LINE_POS.x, b.position.z - LINE_POS.y) < 1.2;

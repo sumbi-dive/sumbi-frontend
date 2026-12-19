@@ -29,6 +29,16 @@ export function fishIcon(sp: FishSpecies, known: boolean): string {
       ${known ? `<circle cx="74" cy="29" r="2" fill="#16202a"/><path d="M48 26 l3 -5 M58 24 l3 -5" stroke="${L.mark}" stroke-width="2" stroke-linecap="round"/>` : ''}`);
   }
 
+  if (sp.shape === 'shell') {
+    // 소라: 둥근 몸, 뾰족한 꼭대기, 어깨의 뿔
+    const horns = [26, 36, 64, 74].map((x, i) => `<path d="M${x} ${i % 3 ? 30 : 34} l${x < 50 ? -6 : 6} -6" stroke="${c(L.body, gray)}" stroke-width="3.2" stroke-linecap="round"/>`).join('');
+    return svg(`
+      ${horns}
+      <path d="M50 6 L60 24 L40 24 Z" fill="${c(L.fin, gray)}"/>
+      <ellipse cx="50" cy="38" rx="24" ry="16" fill="${c(L.body, gray)}"/>
+      ${known ? `<path d="M30 34 Q50 26 70 34 M32 42 Q50 34 68 42" stroke="${L.fin}" stroke-width="2" fill="none"/><ellipse cx="56" cy="46" rx="8" ry="5" fill="${L.belly}"/>` : ''}`);
+  }
+
   if (sp.shape === 'feather') {
     // 갯고사리: 위로 활짝 편 깃털 팔
     const arms = Array.from({ length: 9 }, (_, k) => {

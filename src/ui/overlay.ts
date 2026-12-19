@@ -12,6 +12,8 @@ export interface OverlayHandlers {
   onEqualize(): void;
   onWrist(on: boolean): void;
   onProtocol(id: string): void;
+  /** 물질: 손 닿는 성게·소라 따기 */
+  onPick(): void;
   onPause(paused: boolean): void;
 }
 
@@ -54,6 +56,7 @@ export class Overlay {
       </div>
 
       <div class="actions hidden" data-o="actions">
+        <button class="act pick hidden" data-o="pick">따기${touch ? '' : ' <kbd>Enter</kbd>'}</button>
         <button class="act" data-o="eq">이퀄라이징${touch ? '' : ' <kbd>E</kbd>'}</button>
         <button class="act" data-o="wrist">손목 보기${touch ? '' : ' <kbd>Q</kbd>'}</button>
       </div>
@@ -71,6 +74,10 @@ export class Overlay {
     root.querySelectorAll<HTMLElement>('[data-o]').forEach((e) => (this.el[e.dataset.o!] = e));
 
     this.el.go.addEventListener('click', () => on.onGo());
+    this.el.pick.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      on.onPick();
+    });
     this.el.eq.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       on.onEqualize();
@@ -100,13 +107,19 @@ export class Overlay {
     this.el[name].classList.toggle('hidden', !v);
   }
 
-  setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun') {
+  /** 물질: 손 닿는 것이 있을 때만 따기 버튼 */
+  setPick(on: boolean) {
+    this.show('pick', on);
+  }
+
+  setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi') {
     document.body.dataset.phase = phase;
     this.show('breath', phase === 'breathe');
     // 펀다이빙엔 이퀄라이징이 없어서 손목 보기만 남겨요
     this.show('actions', phase === 'dive' || phase === 'fun');
     this.show('eq', phase === 'dive');
     this.show('protocol', phase === 'protocol');
+    if (phase !== 'dive') this.show('pick', false);
     if (phase !== 'dive' && phase !== 'fun' && this.wristOn) this.setWrist(false);
   }
 

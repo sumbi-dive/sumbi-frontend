@@ -523,3 +523,8 @@ body.menu-open .actions, body.menu-open .kick, body.menu-open .hint, body.menu-o
 .fb-btns .start { flex: 1; }
 .fb-btns .start:disabled { opacity: 0.5; }
 .fb-note { margin: 8px 0 0; font-size: 12px; color: var(--ink-soft); text-align: center; }
+
+/* 물질 */
+.modes .mode-card.wide { grid-column: 1 / -1; }
+.mode-card:disabled { opacity: 0.55; cursor: default; }
+.act.pick { background: #ffe9c7; }
