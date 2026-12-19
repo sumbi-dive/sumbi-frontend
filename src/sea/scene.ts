@@ -59,7 +59,7 @@ export class SeaScene {
 
     if (TIME.torch) {
       // 머리에 단 랜턴: 보는 쪽을 비춰요
-      this.torch = new THREE.SpotLight(0xfff1dc, 9, 13, 0.42, 0.55, 1.1);
+      this.torch = new THREE.SpotLight(0xfff1dc, 4.5, 13, 0.42, 0.6, 0.8);
       s.add(this.torch, this.torch.target);
     }
 

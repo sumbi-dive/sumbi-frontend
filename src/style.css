@@ -363,6 +363,10 @@ body[data-phase='protocol'] .hint { bottom: calc(max(70px, env(safe-area-inset-b
 .dex-detail .ttl { color: var(--ink); font-weight: 700; font-size: 16px; }
 .dex-detail i { font-weight: 400; font-size: 13px; color: var(--ink-soft); margin-left: 4px; }
 .dex-detail .meta { font-size: 12px; }
+.fish-cell { position: relative; }
+.fish-cell .moon { position: absolute; top: 4px; right: 6px; font-style: normal; font-size: 12px; }
+.fish-cell .moon.hint { opacity: 0.45; filter: grayscale(1); }
+.dex-detail .night-note { margin-top: 6px; color: #3b4f8f; }
 .dex-detail .rule-link { margin-top: 6px; color: #0f9488; font-weight: 600; }
 
 /* 수칙 노트 */

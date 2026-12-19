@@ -266,8 +266,9 @@ export class Menu {
     const cells = FISH.filter((f) => livesIn(f, this.dexSea)).map((sp) => {
       const known = save.fish.includes(sp.id);
       const on = this.picked === sp.id ? ' on' : '';
+      const moon = save.night.includes(sp.id) ? '<em class="moon" title="밤에 만남">🌙</em>' : sp.night === 'only' && !known ? '<em class="moon hint" title="밤에만 나와요">🌙</em>' : '';
       return `<button class="fish-cell${known ? '' : ' unknown'}${on}" data-go="fish" data-id="${sp.id}">
-        ${fishIcon(sp, known)}<span>${known ? esc(sp.name) : '?'}</span>
+        ${moon}${fishIcon(sp, known)}<span>${known ? esc(sp.name) : '?'}</span>
       </button>`;
     }).join('');
     const sp = this.picked ? fishById(this.picked) : null;
@@ -278,10 +279,11 @@ export class Menu {
         <p class="ttl">${esc(sp.name)} <i>${esc(sp.scientific)}</i></p>
         <p class="meta">수심 ${sp.depth[0]}–${sp.depth[1]}m · 처음 만난 날 ${save.met[sp.id] ?? '-'}</p>
         <p>${esc(sp.note)}</p>
+        ${save.night.includes(sp.id) && sp.nightNote ? `<p class="night-note">🌙 ${esc(sp.nightNote)}</p>` : save.night.includes(sp.id) ? '<p class="night-note">🌙 밤에도 만났어요.</p>' : ''}
         ${rule ? `<p class="rule-link">함께 배운 수칙 · ${esc(rule.title)}</p>` : ''}
       </div>`;
     } else if (sp) {
-      detail = `<div class="dex-detail"><p class="ttl">아직 못 만난 친구</p><p>수심 ${sp.depth[0]}–${sp.depth[1]}m 어딘가에 살아요.</p></div>`;
+      detail = `<div class="dex-detail"><p class="ttl">아직 못 만난 친구</p><p>수심 ${sp.depth[0]}–${sp.depth[1]}m 어딘가에 살아요.${sp.night === 'only' ? ' 밤에만 나와요.' : sp.night === 'hide' ? ' 낮에 만나요.' : ''}</p></div>`;
     }
     return `${this.back(t('menu.dex'), `${save.fish.length} / ${FISH.length}`)}
       <div class="dex-tabs">${tabs}</div>

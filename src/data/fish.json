@@ -10,7 +10,9 @@
     "speed": 1.1,
     "shyness": 0.8,
     "look": { "body": "#7fe0d4", "belly": "#c9f5ee", "fin": "#5cc6bb" },
-    "note": "산호 위를 떼 지어 다니다가 놀라면 한꺼번에 산호 틈으로 숨어요."
+    "note": "산호 위를 떼 지어 다니다가 놀라면 한꺼번에 산호 틈으로 숨어요.",
+    "night": "sleep",
+    "nightNote": "밤에는 가지 산호 사이로 쏙 들어가 거의 움직이지 않아요."
   },
   {
     "id": "clownfish",
@@ -35,7 +37,9 @@
     "speed": 0.9,
     "shyness": 0.5,
     "look": { "body": "#2f6fe0", "belly": "#3f83f0", "fin": "#1d3f9a", "tail": "#ffd23f", "mark": "#0f1d4a" },
-    "note": "꼬리 양쪽에 칼날 같은 가시가 있어요. 그래서 영어로 '외과의사 물고기'라고 불러요."
+    "note": "꼬리 양쪽에 칼날 같은 가시가 있어요. 그래서 영어로 '외과의사 물고기'라고 불러요.",
+    "night": "sleep",
+    "nightNote": "밤에는 바위 틈에 몸을 기대고, 낮보다 색이 옅어져요."
   },
   {
     "id": "butterflyfish",
@@ -48,7 +52,9 @@
     "shyness": 0.35,
     "tall": true,
     "look": { "body": "#fff3c4", "belly": "#ffffff", "fin": "#ffd23f", "band": "#2a2a2a" },
-    "note": "눈을 가로지르는 검은 띠로 눈의 위치를 숨겨요. 늘 짝을 지어 다녀요."
+    "note": "눈을 가로지르는 검은 띠로 눈의 위치를 숨겨요. 늘 짝을 지어 다녀요.",
+    "night": "sleep",
+    "nightNote": "밤에는 몸 색이 어두워지고 무늬가 흐려져요. 눈에 띄지 않으려는 잠옷이에요."
   },
   {
     "id": "parrotfish",
@@ -60,7 +66,9 @@
     "speed": 0.6,
     "shyness": 0.6,
     "look": { "body": "#36c5a0", "belly": "#7fe3c4", "fin": "#ff8fb1", "mark": "#ff8fb1" },
-    "note": "부리 같은 이빨로 산호를 갉아 먹어요. 하얀 모래사장의 모래 상당수가 이 물고기에게서 나와요."
+    "note": "부리 같은 이빨로 산호를 갉아 먹어요. 하얀 모래사장의 모래 상당수가 이 물고기에게서 나와요.",
+    "night": "sleep",
+    "nightNote": "밤에는 입에서 끈끈한 점액을 뿜어 몸을 감싸는 주머니를 만들고, 그 안에서 잠들어요."
   },
   {
     "id": "lionfish",
@@ -76,7 +84,8 @@
     "spiny": true,
     "rule": "no-touch",
     "look": { "body": "#c9452f", "belly": "#f4d3c4", "fin": "#e9b2a2", "stripes": "#fff1e6" },
-    "note": "부채처럼 펼친 지느러미 가시에 독이 있어요. 아름답지만 절대 만지면 안 돼요."
+    "note": "부채처럼 펼친 지느러미 가시에 독이 있어요. 아름답지만 절대 만지면 안 돼요.",
+    "nightNote": "밤에 더 활발해요. 커다란 가슴지느러미로 작은 물고기를 몰아 사냥해요."
   },
   {
     "id": "nudibranch",
@@ -105,7 +114,9 @@
     "school": true,
     "tailShape": "lunate",
     "look": { "body": "#f08a4b", "belly": "#ffc0a0", "fin": "#f45d8c", "tail": "#f45d8c", "mark": "#c9338a" },
-    "note": "무리에는 수컷 한 마리와 암컷 여럿이 살아요. 수컷이 사라지면 가장 큰 암컷이 수컷으로 바뀌어요."
+    "note": "무리에는 수컷 한 마리와 암컷 여럿이 살아요. 수컷이 사라지면 가장 큰 암컷이 수컷으로 바뀌어요.",
+    "night": "sleep",
+    "nightNote": "밤이 되면 떼가 흩어지고, 한 마리씩 산호 틈에 몸을 붙이고 쉬어요."
   },
   {
     "id": "goatfish",
@@ -119,7 +130,9 @@
     "school": true,
     "shape": "slim",
     "look": { "body": "#e9e4d6", "belly": "#fbf8f0", "fin": "#f2d36b", "tail": "#f2d36b", "stripes": "#f2c230", "mark": "#2a2a2a" },
-    "note": "턱 밑의 수염 두 가닥으로 모래 속 먹이를 더듬어 찾아요. 쉴 때는 수염을 턱 밑에 접어 넣어요."
+    "note": "턱 밑의 수염 두 가닥으로 모래 속 먹이를 더듬어 찾아요. 쉴 때는 수염을 턱 밑에 접어 넣어요.",
+    "night": "sleep",
+    "nightNote": "밤에는 붉은 얼룩 무늬로 색이 바뀌고 모래 위에서 쉬어요."
   },
   {
     "id": "barracuda",
@@ -147,7 +160,8 @@
     "shape": "disc",
     "tailShape": "fan",
     "look": { "body": "#f4f1e8", "belly": "#ffffff", "fin": "#f4f1e8", "tail": "#1a1a1a", "band": "#1a1a1a", "stripes": "#f6c933", "mark": "#f08a3c" },
-    "note": "등지느러미가 깃발처럼 길게 늘어져요. 수족관에서는 키우기 아주 어려워서, 바다에서 만나면 더 반가운 물고기예요."
+    "note": "등지느러미가 깃발처럼 길게 늘어져요. 수족관에서는 키우기 아주 어려워서, 바다에서 만나면 더 반가운 물고기예요.",
+    "night": "sleep"
   },
   {
     "id": "angelfish",
@@ -161,7 +175,8 @@
     "shape": "disc",
     "tailShape": "round",
     "look": { "body": "#1f4fb8", "belly": "#2a5fc8", "fin": "#1f4fb8", "tail": "#f6c933", "stripes": "#f6d84a", "band": "#14141c", "edge": "#4fa8f0" },
-    "note": "어릴 때는 파란 바탕에 흰 동심원 무늬였다가, 자라면서 노란 줄무늬로 완전히 바뀌어요. 놀라면 쿵쿵 소리를 내기도 해요."
+    "note": "어릴 때는 파란 바탕에 흰 동심원 무늬였다가, 자라면서 노란 줄무늬로 완전히 바뀌어요. 놀라면 쿵쿵 소리를 내기도 해요.",
+    "night": "sleep"
   },
   {
     "id": "boxfish",
@@ -175,7 +190,9 @@
     "shape": "box",
     "tailShape": "round",
     "look": { "body": "#f4cc2e", "belly": "#f7dc6a", "fin": "#f2c21e", "spots": "#1b1b1b", "mark": "#ffffff" },
-    "note": "몸이 단단한 뼈 상자로 되어 있어서 작은 지느러미만 파닥이며 헤엄쳐요. 놀라면 피부에서 독을 내요."
+    "note": "몸이 단단한 뼈 상자로 되어 있어서 작은 지느러미만 파닥이며 헤엄쳐요. 놀라면 피부에서 독을 내요.",
+    "night": "sleep",
+    "nightNote": "밤에는 바위 아래에 가만히 떠서 쉬어요."
   },
   {
     "id": "porcupinefish",
@@ -190,7 +207,8 @@
     "tailShape": "round",
     "rule": "no-chase",
     "look": { "body": "#c9b58a", "belly": "#f2ecdc", "fin": "#d8c9a2", "spots": "#5a4630", "stripes": "#7a6446" },
-    "note": "위험을 느끼면 물을 삼켜 공처럼 부풀고 가시를 세워요. 부푸는 건 아주 지치는 일이라, 쫓아서 놀라게 하면 안 돼요."
+    "note": "위험을 느끼면 물을 삼켜 공처럼 부풀고 가시를 세워요. 부푸는 건 아주 지치는 일이라, 쫓아서 놀라게 하면 안 돼요.",
+    "nightNote": "밤에 나와 성게와 조개를 단단한 이빨로 깨 먹어요."
   },
   {
     "id": "ray",
@@ -220,7 +238,8 @@
     "tailShape": "none",
     "rule": "no-reach",
     "look": { "body": "#6f6b3c", "belly": "#8f8a55", "fin": "#5a5630", "spots": "#2a2818" },
-    "note": "입을 뻐끔거리는 건 화가 나서가 아니라 아가미로 물을 넘겨 숨 쉬는 거예요. 눈이 나빠서 손을 먹이로 착각할 수 있어요."
+    "note": "입을 뻐끔거리는 건 화가 나서가 아니라 아가미로 물을 넘겨 숨 쉬는 거예요. 눈이 나빠서 손을 먹이로 착각할 수 있어요.",
+    "nightNote": "밤에는 바위 틈에서 나와 먹이를 찾아 돌아다녀요."
   },
   {
     "id": "jari",
@@ -234,7 +253,9 @@
     "shyness": 0.7,
     "school": true,
     "look": { "body": "#4f5560", "belly": "#8a919a", "fin": "#3e434b", "mark": "#f4f4ee" },
-    "note": "제주 사람들이 그냥 '자리'라고 부르는 제주 바다의 대표 물고기예요. 등지느러미 뒤쪽 밑에 있는 하얀 점이 표시예요."
+    "note": "제주 사람들이 그냥 '자리'라고 부르는 제주 바다의 대표 물고기예요. 등지느러미 뒤쪽 밑에 있는 하얀 점이 표시예요.",
+    "night": "sleep",
+    "nightNote": "밤에는 떼가 흩어지고 바위 틈에 몸을 붙이고 쉬어요."
   },
   {
     "id": "hokdom",
@@ -248,7 +269,9 @@
     "shyness": 0.3,
     "hump": true,
     "look": { "body": "#c06a5c", "belly": "#e0a898", "fin": "#8f4a44", "tail": "#8f4a44", "mark": "#d8887a" },
-    "note": "자라면서 이마에 커다란 혹이 솟아요. 다 크면 1m 가까이 되는 큰 놀래기예요. 단단한 이빨로 소라와 성게를 깨 먹어요."
+    "note": "자라면서 이마에 커다란 혹이 솟아요. 다 크면 1m 가까이 되는 큰 놀래기예요. 단단한 이빨로 소라와 성게를 깨 먹어요.",
+    "night": "sleep",
+    "nightNote": "밤에는 바위 그늘 아래에서 몸을 눕히듯 쉬어요."
   },
   {
     "id": "dolddom",
@@ -262,7 +285,9 @@
     "shyness": 0.5,
     "tall": true,
     "look": { "body": "#d6d3c6", "belly": "#ecebe2", "fin": "#3a3a3e", "tail": "#3a3a3e", "band": "#2b2b30" },
-    "note": "몸에 굵은 검은 줄이 일곱 줄 있어요. 나이가 들면 줄이 흐려지고 주둥이가 까맣게 변해요. 새 부리처럼 붙은 이빨로 성게도 깨 먹어요."
+    "note": "몸에 굵은 검은 줄이 일곱 줄 있어요. 나이가 들면 줄이 흐려지고 주둥이가 까맣게 변해요. 새 부리처럼 붙은 이빨로 성게도 깨 먹어요.",
+    "night": "sleep",
+    "nightNote": "밤에는 바위 틈에서 가만히 쉬어요."
   },
   {
     "id": "beomdom",
@@ -278,7 +303,9 @@
     "shape": "disc",
     "tailShape": "round",
     "look": { "body": "#f2d03a", "belly": "#f6e07a", "fin": "#e8c22e", "tail": "#f2d03a", "stripes": "#2a2a2a" },
-    "note": "노란 몸에 비스듬한 검은 줄무늬가 있어요. 남쪽에서 올라오는 따뜻한 해류를 타고 제주 바다까지 와요."
+    "note": "노란 몸에 비스듬한 검은 줄무늬가 있어요. 남쪽에서 올라오는 따뜻한 해류를 타고 제주 바다까지 와요.",
+    "night": "sleep",
+    "nightNote": "밤에는 바위 가까이 내려와 거의 움직이지 않아요."
   },
   {
     "id": "paranddom",
@@ -291,7 +318,9 @@
     "speed": 0.9,
     "shyness": 0.5,
     "look": { "body": "#2f7cf0", "belly": "#f5d23a", "fin": "#2f7cf0", "tail": "#f5d23a" },
-    "note": "형광빛 파란 몸에 배와 꼬리가 노란 작은 물고기예요. 바다가 따뜻해지면서 제주에서 점점 자주 보여요."
+    "note": "형광빛 파란 몸에 배와 꼬리가 노란 작은 물고기예요. 바다가 따뜻해지면서 제주에서 점점 자주 보여요.",
+    "night": "sleep",
+    "nightNote": "밤에는 바위 구멍 속에 들어가 쉬어요."
   },
   {
     "id": "yongchi",
@@ -305,7 +334,8 @@
     "shyness": 0.4,
     "shape": "slim",
     "look": { "body": "#6faa8c", "belly": "#d6e6c4", "fin": "#c98b5a", "tail": "#6faa8c", "mark": "#1b1b1b", "stripes": "#e3956a" },
-    "note": "모두 암컷으로 태어나 자라면서 몇몇이 초록빛 수컷으로 바뀌어요. 밤에는 모래 속에 파고들어 잠을 자요."
+    "note": "모두 암컷으로 태어나 자라면서 몇몇이 초록빛 수컷으로 바뀌어요. 밤에는 모래 속에 파고들어 잠을 자요.",
+    "night": "hide"
   },
   {
     "id": "jwichi",
@@ -320,7 +350,9 @@
     "shape": "disc",
     "tailShape": "round",
     "look": { "body": "#b5a27c", "belly": "#d8cdb0", "fin": "#9d8a62", "spots": "#7a6a4c" },
-    "note": "머리 위의 가시를 세웠다 눕혔다 해요. 작은 입을 오물거리며 바위의 먹이와 해파리까지 쪼아 먹어요."
+    "note": "머리 위의 가시를 세웠다 눕혔다 해요. 작은 입을 오물거리며 바위의 먹이와 해파리까지 쪼아 먹어요.",
+    "night": "sleep",
+    "nightNote": "밤에는 입으로 해초를 물고 몸을 고정한 채 잠든다고 해요."
   },
   {
     "id": "octopus",
@@ -335,7 +367,8 @@
     "shape": "octopus",
     "rule": "no-reach",
     "look": { "body": "#b8664a", "belly": "#e2b8a0", "fin": "#b8664a" },
-    "note": "피부의 색소 세포로 순식간에 바위 색으로 몸을 바꿔요. 놀라면 붉게 변하며 물을 뿜고 쏜살같이 달아나요."
+    "note": "피부의 색소 세포로 순식간에 바위 색으로 몸을 바꿔요. 놀라면 붉게 변하며 물을 뿜고 쏜살같이 달아나요.",
+    "nightNote": "밤에 더 활발하게 바위 사이를 돌아다니며 게와 조개를 찾아요."
   },
   {
     "id": "urchin",
@@ -351,5 +384,67 @@
     "rule": "no-grab",
     "look": { "body": "#3b2a48", "belly": "#2a1f33", "fin": "#4b3658" },
     "note": "제주 해녀가 물질로 따는 대표 해산물이에요. 해녀가 물 위로 올라와 참았던 숨을 '호오이' 내쉬는 휘파람 같은 소리를 숨비소리라고 해요."
+  },
+  {
+    "id": "spanishdancer",
+    "name": "스페니시댄서",
+    "scientific": "Hexabranchus sanguineus",
+    "seas": ["tropical"],
+    "night": "only",
+    "depth": [9.5, 10.6],
+    "count": 2,
+    "size": 0.9,
+    "speed": 0.35,
+    "shyness": 0.2,
+    "shape": "ray",
+    "tailShape": "none",
+    "look": { "body": "#d8323a", "belly": "#f2a0a0", "fin": "#d8323a", "mark": "#fff2ea" },
+    "note": "밤에 나오는 커다란 갯민숭달팽이예요. 헤엄칠 때 붉은 몸 가장자리를 치마처럼 펄럭여서 플라멩코 무용수라는 이름이 붙었어요."
+  },
+  {
+    "id": "featherstar",
+    "name": "갯고사리",
+    "scientific": "Comaster schlegelii",
+    "seas": ["tropical"],
+    "night": "only",
+    "depth": [8, 9.5],
+    "count": 5,
+    "size": 2.4,
+    "speed": 0,
+    "shyness": 0,
+    "shape": "feather",
+    "look": { "body": "#f2c230", "belly": "#2a2a2a", "fin": "#1f1f1f" },
+    "note": "불가사리의 친척이에요. 낮엔 팔을 말고 바위 틈에 숨어 있다가, 밤이면 산호 꼭대기에 올라 깃털 같은 팔을 활짝 펴고 떠다니는 먹이를 걸러 먹어요."
+  },
+  {
+    "id": "cuttlefish",
+    "name": "갑오징어",
+    "scientific": "Sepia esculenta",
+    "seas": ["jeju"],
+    "night": "only",
+    "depth": [6, 9.6],
+    "count": 2,
+    "size": 1.3,
+    "speed": 0.3,
+    "shyness": 0.4,
+    "shape": "cuttle",
+    "look": { "body": "#b89470", "belly": "#efe2cf", "fin": "#d8c4a4", "stripes": "#5a4632" },
+    "note": "몸 안에 납작한 뼈(갑)가 있어서 갑오징어예요. 피부 색과 무늬를 순식간에 바꾸고, 몸 둘레의 지느러미를 물결치며 제자리에 떠 있어요."
+  },
+  {
+    "id": "lobster",
+    "name": "닭새우",
+    "scientific": "Panulirus japonicus",
+    "seas": ["jeju"],
+    "night": "only",
+    "depth": [9, 10.6],
+    "count": 2,
+    "size": 1.5,
+    "speed": 0.25,
+    "shyness": 0.5,
+    "shape": "lobster",
+    "crawler": true,
+    "look": { "body": "#a8382a", "belly": "#e6b48a", "fin": "#d98a4a", "mark": "#f4e6d0" },
+    "note": "낮엔 바위 틈에 숨어 긴 더듬이만 내밀고 있다가 밤에 나와 바닥을 걸어 다녀요. 놀라면 꼬리를 접어 뒤로 휙 튀어 달아나요."
   }
 ]

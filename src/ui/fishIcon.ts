@@ -16,6 +16,53 @@ export function fishIcon(sp: FishSpecies, known: boolean): string {
   const dots = (xs: number[], ys: number[], r: number, color: string) =>
     xs.flatMap((x, i) => ys.map((y, j) => `<circle cx="${x + (j % 2) * 3}" cy="${y + (i % 2) * 2}" r="${r}" fill="${color}"/>`)).join('');
 
+  if (sp.shape === 'lobster') {
+    // 닭새우: 옆에서 본 등딱지와 마디 꼬리, 앞으로 길게 뻗은 더듬이
+    const legs = [44, 52, 60, 68].map((x) => `<path d="M${x} 40 l-3 9" stroke="${c(L.fin, gray)}" stroke-width="2.2" stroke-linecap="round"/>`).join('');
+    const segs = [14, 23, 32].map((x, i) => `<ellipse cx="${x + 4}" cy="${36 + i * -0.5}" rx="6" ry="${6 - i * 0.3}" fill="${c(i % 2 ? L.body : L.mark, gray)}" opacity="${known && i % 2 === 0 ? 0.9 : 1}"/>`).join('');
+    return svg(`
+      ${legs}
+      <path d="M4 40 l8 -8 l2 10 Z" fill="${c(L.body, gray)}"/>
+      ${segs}
+      <ellipse cx="58" cy="33" rx="22" ry="10" fill="${c(L.body, gray)}"/>
+      <path d="M76 30 Q90 18 99 6 M76 32 Q92 26 99 22" stroke="${c(L.body, gray)}" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+      ${known ? `<circle cx="74" cy="29" r="2" fill="#16202a"/><path d="M48 26 l3 -5 M58 24 l3 -5" stroke="${L.mark}" stroke-width="2" stroke-linecap="round"/>` : ''}`);
+  }
+
+  if (sp.shape === 'feather') {
+    // 갯고사리: 위로 활짝 편 깃털 팔
+    const arms = Array.from({ length: 9 }, (_, k) => {
+      const a = Math.PI * (0.08 + (k / 8) * 0.84);
+      const x = 50 - Math.cos(a) * 40;
+      const y = 50 - Math.sin(a) * 42;
+      const mx = 50 - Math.cos(a) * 18;
+      const my = 46 - Math.sin(a) * 30;
+      return `<path d="M50 50 Q${mx.toFixed(1)} ${my.toFixed(1)} ${x.toFixed(1)} ${y.toFixed(1)}" stroke="${c(k % 2 ? L.body : L.fin, gray)}" stroke-width="3.4" fill="none" stroke-linecap="round" stroke-dasharray="${known ? '2 1.2' : 'none'}"/>`;
+    }).join('');
+    return svg(`${arms}<ellipse cx="50" cy="51" rx="7" ry="4.5" fill="${c(L.belly, gray)}"/>`);
+  }
+
+  if (sp.shape === 'cuttle') {
+    // 갑오징어: 길쭉한 몸과 둘레 지느러미, 앞으로 모은 다리
+    const body = 'M14 30 C14 20 30 17 56 18 C66 18 72 22 72 30 C72 38 66 42 56 42 C30 43 14 40 14 30 Z';
+    const stripes = known && L.stripes ? [24, 32, 40, 48, 56].map((x) => `<path d="M${x} 20 q3 5 0 10" stroke="${L.stripes}" stroke-width="2.2" fill="none"/>`).join('') : '';
+    return svg(`
+      <path d="M10 30 C10 14 34 11 60 13 C66 14 70 20 70 30 C70 40 66 46 60 47 C34 49 10 46 10 30 Z" fill="${c(L.fin, gray)}"/>
+      <path d="${body}" fill="${c(L.body, gray)}"/>
+      ${clip(body, stripes)}
+      <path d="M72 26 Q86 24 96 26 M72 30 Q88 30 98 31 M72 34 Q86 36 96 36" stroke="${c(L.belly, gray)}" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+      ${known ? `<circle cx="66" cy="25" r="3.2" fill="${L.belly}"/><path d="M64.5 25 h3" stroke="#16202a" stroke-width="1.6"/>` : ''}`);
+  }
+
+  if (sp.id === 'spanishdancer') {
+    // 스페니시댄서: 하얀 테두리가 물결치는 붉은 치마
+    const skirt = 'M8 32 Q14 14 30 18 Q40 8 52 16 Q66 8 74 20 Q90 20 92 32 Q90 44 74 44 Q66 54 52 46 Q40 54 30 44 Q14 48 8 32 Z';
+    return svg(`
+      <path d="${skirt}" fill="${c(L.mark, gray)}"/>
+      <path d="${skirt}" fill="${c(L.body, gray)}" transform="translate(50 31) scale(0.86) translate(-50 -31)"/>
+      ${known ? `<path d="M76 26 l6 -6 M78 30 l7 -3" stroke="${L.mark}" stroke-width="2.4" stroke-linecap="round"/><circle cx="22" cy="31" r="4" fill="${L.belly}"/>` : ''}`);
+  }
+
   if (sp.crawler) {
     // 갯민숭달팽이: 길쭉한 몸, 등에 주황 장식
     const frills = known

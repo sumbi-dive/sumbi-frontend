@@ -25,6 +25,8 @@ export interface SaveData {
   funTime: number;
   /** 고른 바다 */
   sea: 'tropical' | 'jeju';
+  /** 밤에 만난 친구 */
+  night: string[];
   /** 고른 시간대 */
   time: 'day' | 'sunset' | 'night';
   muted: boolean;
@@ -47,6 +49,7 @@ const empty: SaveData = {
   funTime: 0,
   sea: 'tropical',
   time: 'day',
+  night: [],
   muted: false,
   minutes: 5,
 };
@@ -78,12 +81,16 @@ export function learnRule(id: string): boolean {
   return true;
 }
 
-export function meetFish(id: string): boolean {
-  if (save.fish.includes(id)) return false;
-  save.fish.push(id);
-  save.met[id] = today();
+/** 처음 만났으면 true. 밤에 만났으면 '밤에 만남'도 함께 남겨요 */
+export function meetFish(id: string, atNight = false): boolean {
+  const first = !save.fish.includes(id);
+  if (first) {
+    save.fish.push(id);
+    save.met[id] = today();
+  }
+  if (atNight && !save.night.includes(id)) save.night.push(id);
   persist();
-  return true;
+  return first;
 }
 
 function today() {
