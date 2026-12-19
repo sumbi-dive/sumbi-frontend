@@ -5,7 +5,7 @@ import { waterize } from './water';
 
 /**
  * 사람 모델 (Quaternius "Animated Human", CC0).
- * 원본 FBX를 GLB로 바꾸면서 동작은 빼고 웻슈트 색을 꼭짓점 색으로 칠해뒀어요.
+ * 원본 FBX를 GLB로 바꾸면서 동작은 빼고 웻슈트 색을 꼭짓점 색으로 칠해뒀어요 (90KB, tools/convert-human.mjs).
  * 모델은 머리가 +y, 얼굴이 +z, 왼쪽이 +x예요. 키가 약 525 단위라서 1.75m로 줄여 써요.
  *
  * 동작은 따로 없어요. 뼈를 코드로 직접 돌려요 (Rig).
@@ -16,7 +16,8 @@ let source: Promise<THREE.Object3D> | null = null;
 
 export function loadHuman() {
   source ??= new GLTFLoader().loadAsync(`${import.meta.env.BASE_URL}models/human.glb`).then((gltf) => {
-    const material = waterize(new THREE.MeshLambertMaterial({ vertexColors: true }));
+    // 파일을 줄이려고 법선을 빼 뒀어요. 각진 음영은 화면에서 계산해요
+    const material = waterize(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
     gltf.scene.traverse((o) => {
       if ((o as THREE.SkinnedMesh).isSkinnedMesh) {
         const m = o as THREE.SkinnedMesh;

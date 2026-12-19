@@ -13,7 +13,10 @@ import { Hud } from './sea/hud';
 import { BUBBLE_VENT, SEABED_DEPTH, SeaScene } from './sea/scene';
 import { Splash } from './sea/splash';
 import { loadTuning } from './sea/tuning';
+import { AutoResolution } from './sea/autoRes';
+import { QUALITY } from './quality';
 import { MaskFrame } from './ui/mask';
+import { loadHuman } from './sea/human';
 import { summaryView } from './ui/menu';
 import { Overlay } from './ui/overlay';
 import './style.css';
@@ -23,12 +26,12 @@ import './style.css';
 const tuning = loadTuning();
 const touch = isTouch();
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
+const renderer = new THREE.WebGLRenderer({ antialias: QUALITY.antialias, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.getElementById('app')!.appendChild(renderer.domElement);
+const autoRes = new AutoResolution(renderer, QUALITY.maxPixelRatio, QUALITY.minPixelRatio);
 
 const camera = new THREE.PerspectiveCamera(tuning.fov, window.innerWidth / window.innerHeight, 0.05, 200);
 const world = new SeaScene();
@@ -40,7 +43,9 @@ sound.setMuted(save.muted);
 world.setViewport(window.innerHeight, tuning.fov);
 
 // 산호초 (물고기보다 먼저 만들어야 물고기가 피해 다닐 수 있어요)
+const t0 = performance.now();
 world.scene.add(createReef());
+const reefMs = performance.now() - t0;
 
 // 1인칭 손: 카메라에 붙여요
 const hands = new Hands();
@@ -150,7 +155,9 @@ let lastCross = -10;
 let lastFov = tuning.fov;
 renderer.setAnimationLoop(() => {
   // 탭을 오래 비웠다 돌아와도 한 번에 튀지 않게
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const raw = clock.getDelta();
+  const dt = Math.min(raw, 0.05);
+  if (running && !document.hidden) autoRes.update(raw);
   const time = clock.elapsedTime;
   const active = running && !overlay.paused;
   if (active) {
@@ -200,7 +207,17 @@ renderer.setAnimationLoop(() => {
   const fishName = known && focus.progress > 0.4 ? `${focus.species.name} · ${focus.species.scientific}` : '';
   hud.update(body.depth, body.underwaterTime, body.speed, running ? (fishName ? { text: fishName, tone: 'name' } : flow.caption) : null);
   renderer.render(world.scene, camera);
+  firstFrame();
+});
+
+// 첫 화면을 그리고 사람 모델까지 받으면 로딩 화면을 걷어요 (모델이 늦으면 8초 뒤엔 그냥 열어요)
+let firstFrame: () => void;
+const drawn = new Promise<void>((r) => (firstFrame = r));
+Promise.race([Promise.all([drawn, loadHuman()]), new Promise((r) => setTimeout(r, 8000))]).then(() => {
+  const el = document.getElementById('loading');
+  el?.classList.add('done');
+  setTimeout(() => el?.remove(), 700);
 });
 
 // 개발 중에만: 콘솔에서 위치를 바로 옮겨 확인할 수 있게 (예: __sumbi.body.position.y = -5)
-if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands } });
+if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands, renderer, world, reefMs, autoRes, QUALITY } });

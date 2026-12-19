@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { QUALITY } from '../quality';
 
 /**
  * 물이 빛을 먹는 정도 (1m당). 빨강이 가장 빨리, 파랑이 가장 늦게 사라져요.
@@ -63,7 +64,9 @@ export interface ShaderExtra {
   vertex?: string;
 }
 
-export function waterize<T extends THREE.Material>(material: T, caustics = false, extra?: ShaderExtra): T {
+export function waterize<T extends THREE.Material>(material: T, causticsWanted = false, extra?: ShaderExtra): T {
+  // 가벼움 모드에서는 빛 그물 계산을 아예 빼요 (화면 점마다 하는 계산이라 폰에서 무거워요)
+  const caustics = causticsWanted && QUALITY.caustics;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, waterUniforms, extra?.uniforms ?? {});
     let vs = shader.vertexShader;

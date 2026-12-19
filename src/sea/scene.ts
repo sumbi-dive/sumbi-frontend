@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { QUALITY } from '../quality';
 import { BubbleColumn, LightShafts, Particles, SUN_DIR, createSky, createSurfaceBottom, createSurfaceTop } from './atmosphere';
 import type { Tuning } from './tuning';
 import { BASE_ABSORB, waterColorAt, waterUniforms, waterize } from './water';
@@ -29,7 +30,7 @@ export class SeaScene {
   private surfaceTop: ReturnType<typeof createSurfaceTop>;
   private surfaceBottom: ReturnType<typeof createSurfaceBottom>;
   private shafts = new LightShafts();
-  private particles = new Particles();
+  private particles = new Particles(QUALITY.particles);
   private bubbles = new BubbleColumn(BUBBLE_VENT);
   private hemi: THREE.HemisphereLight;
   private sun: THREE.DirectionalLight;

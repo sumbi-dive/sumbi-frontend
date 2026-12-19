@@ -11,6 +11,8 @@ export interface SaveData {
   safetySeen: boolean;
   /** 화면 아래 "지금 할 일" 자막 (Lv.1) */
   guide: boolean;
+  /** 화질: auto면 기기를 보고 골라요 */
+  quality: 'auto' | 'high' | 'light';
   muted: boolean;
   minutes: number;
 }
@@ -23,6 +25,7 @@ const empty: SaveData = {
   maxDepth: 0,
   safetySeen: false,
   guide: true,
+  quality: 'auto',
   muted: false,
   minutes: 5,
 };

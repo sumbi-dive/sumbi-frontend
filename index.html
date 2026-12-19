@@ -5,6 +5,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#2789ad" />
     <title>숨비 · 숨 쉬며 내려가는 바다</title>
+    <style>
+      #loading { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: linear-gradient(#3ea9c2, #176a92); color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; transition: opacity 0.6s; }
+      #loading.done { opacity: 0; pointer-events: none; }
+      #loading b { display: block; font-size: 44px; letter-spacing: 0.06em; text-align: center; }
+      #loading span { display: block; margin-top: 8px; font-size: 14px; opacity: 0.8; text-align: center; }
+      #loading i { display: inline-block; width: 6px; height: 6px; margin: 14px 3px 0; border-radius: 50%; background: #fff; animation: ld 1.2s infinite ease-in-out; }
+      #loading i:nth-child(2) { animation-delay: 0.2s; }
+      #loading i:nth-child(3) { animation-delay: 0.4s; }
+      @keyframes ld { 0%, 100% { opacity: 0.25; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-5px); } }
+    </style>
   </head>
   <body>
     <div id="app"></div>
@@ -12,6 +22,7 @@
     <div id="splash"></div>
     <div id="mask"></div>
     <div id="hud"></div>
+    <div id="loading"><div><b>숨비</b><span>바다를 준비하고 있어요</span><div style="text-align:center"><i></i><i></i><i></i></div></div></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

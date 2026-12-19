@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { QUALITY } from '../quality';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PILLAR, SEABED_DEPTH } from './scene';
 import { waterize } from './water';
@@ -122,13 +123,14 @@ function branchingCoral(seed: number) {
   const LEVELS = 4;
   const grow = (start: THREE.Vector3, dir: THREE.Vector3, len: number, rad: number, level: number) => {
     const end = start.clone().addScaledVector(dir, len);
-    const g = new THREE.CylinderGeometry(rad * 0.72, rad, len, 5, 1);
+    // 마디는 앞뒤로 이어져서 뚜껑은 필요 없어요 (보이지 않는 삼각형 아끼기)
+    const g = new THREE.CylinderGeometry(rad * 0.72, rad, len, QUALITY.coralDetail ? 5 : 4, 1, true);
     q.setFromUnitVectors(UP, dir);
     g.applyQuaternion(q).translate((start.x + end.x) / 2, (start.y + end.y) / 2, (start.z + end.z) / 2);
     const t0 = 0.45 + 0.55 * (level / LEVELS);
     parts.push(shade(clean(g), () => t0));
     if (level >= LEVELS) {
-      parts.push(shade(clean(new THREE.SphereGeometry(rad * 0.85, 5, 4).translate(end.x, end.y, end.z)), () => 1.15));
+      parts.push(shade(clean(new THREE.IcosahedronGeometry(rad * 0.85, 0).translate(end.x, end.y, end.z)), () => 1.15));
       return;
     }
     const kids = r() < 0.3 ? 3 : 2;
@@ -168,7 +170,7 @@ function tableCoral() {
 
 /** 뇌 산호: 반쯤 묻힌 공에 구불구불한 홈 */
 function brainCoral() {
-  const g = new THREE.SphereGeometry(0.3, 40, 26);
+  const g = QUALITY.coralDetail ? new THREE.SphereGeometry(0.3, 30, 18) : new THREE.SphereGeometry(0.3, 20, 12);
   const pos = g.attributes.position;
   const groove = (x: number, y: number, z: number) => Math.sin(x * 38 + Math.sin(z * 22) * 2.2 + y * 9);
   for (let i = 0; i < pos.count; i++) {
@@ -196,7 +198,7 @@ function fingerCoral(seed: number) {
     const tilt = 0.15 + r() * 0.5;
     const len = 0.12 + r() * 0.16;
     const dir = new THREE.Vector3(Math.cos(a) * tilt, 1, Math.sin(a) * tilt).normalize();
-    const g = new THREE.CapsuleGeometry(0.035, len, 3, 7);
+    const g = QUALITY.coralDetail ? new THREE.CapsuleGeometry(0.035, len, 2, 6) : new THREE.CapsuleGeometry(0.035, len, 1, 5);
     q.setFromUnitVectors(UP, dir);
     g.translate(0, len / 2, 0).applyQuaternion(q).translate(Math.cos(a) * 0.05, 0, Math.sin(a) * 0.05);
     parts.push(shade(clean(g), (_x, y) => 0.7 + 0.4 * Math.min(1, y / 0.3)));
@@ -327,7 +329,11 @@ export function createReef() {
   OBSTACLES.length = 0;
   CORAL_SPOTS.length = 0;
   const placements: Placement[] = [];
+  // 가벼움 모드에서 산호를 솎아낼 때 쓰는 따로 된 주사위 (배치 순서는 그대로 두려고)
+  const thin = rng(7);
+  let keepAll = true;
   const place = (kind: CoralKind, pos: THREE.Vector3, normal: THREE.Vector3, scale: number, variant = 0) => {
+    if (!keepAll && thin() > QUALITY.coralDensity) return;
     placements.push({ kind, variant, pos, normal, scale });
     if (kind !== 'fan') CORAL_SPOTS.push(pos.clone().addScaledVector(normal, 0.25));
   };
@@ -342,7 +348,7 @@ export function createReef() {
   const scaleOf = (k: CoralKind) => (k === 'table' ? rand(0.8, 1.6) : k === 'fan' ? rand(0.8, 1.4) : k === 'branch' ? rand(1.2, 2.3) : rand(1.0, 1.9));
 
   // 모래 바닥
-  const sand = new THREE.PlaneGeometry(92, 92, 230, 230).rotateX(-Math.PI / 2);
+  const sand = new THREE.PlaneGeometry(92, 92, QUALITY.sandSegments, QUALITY.sandSegments).rotateX(-Math.PI / 2);
   {
     const pos = sand.attributes.position;
     for (let i = 0; i < pos.count; i++) pos.setY(i, BED_Y + bedHeight(pos.getX(i), pos.getZ(i)));
@@ -378,6 +384,9 @@ export function createReef() {
     const kind = (['table', 'fan', 'finger', 'branch'] as CoralKind[])[i % 4];
     place(kind, new THREE.Vector3(PINNACLE.x, y, PINNACLE.z).addScaledVector(n, r * 0.95), n, rand(0.8, 1.3), i % 3);
   }
+
+  // 여기부터 바위 기둥·암초·모래 위 산호는 가벼움 모드에서 솎아내요
+  keepAll = false;
 
   // 바위 기둥 (공기방울) 가장자리에도 산호
   for (let i = 0; i < 14; i++) {
@@ -507,7 +516,7 @@ export function createReef() {
     [8.5, -7],
   ];
   for (const [px, pz] of patches) {
-    for (let i = 0; i < 140; i++) {
+    for (let i = 0; i < QUALITY.grassPerPatch; i++) {
       const a = rand(0, Math.PI * 2);
       const d = Math.sqrt(R()) * 1.4;
       const x = px + Math.cos(a) * d;
@@ -526,8 +535,8 @@ export function createReef() {
   group.add(grass);
 
   // 자갈
-  const pebbles = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.06, 0), rockMat, 160);
-  for (let i = 0; i < 160; i++) {
+  const pebbles = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.06, 0), rockMat, QUALITY.pebbles);
+  for (let i = 0; i < QUALITY.pebbles; i++) {
     const a = rand(0, Math.PI * 2);
     const d = rand(1.2, 22);
     const x = Math.cos(a) * d;

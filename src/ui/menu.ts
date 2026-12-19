@@ -1,6 +1,7 @@
 import { FISH, LEVELS, RULES, fishById, ruleById } from '../data';
 import type { DiveSummary } from '../dive/flow';
 import { t } from '../i18n';
+import { QUALITY } from '../quality';
 import { persist, save } from '../save';
 import { fishIcon } from './fishIcon';
 
@@ -39,6 +40,12 @@ export class Menu {
       if (input.dataset.set === 'guide') {
         save.guide = input.checked;
         persist();
+      }
+      if (input.name === 'quality') {
+        // 산호초를 처음에 한 번 만들어 두는 거라, 바꾸면 다시 불러요
+        save.quality = input.value as typeof save.quality;
+        persist();
+        location.reload();
       }
     });
     this.render();
@@ -111,6 +118,16 @@ export class Menu {
         <button data-go="rules">${t('menu.rules')} <em>${save.rules.length}/${RULES.length}</em></button>
       </div>
       <label class="switch"><input type="checkbox" data-set="guide" ${save.guide ? 'checked' : ''} /><span></span>안내 자막<em>화면 아래 "지금 할 일" 한 줄 · 위험 신호는 꺼도 보여요</em></label>
+      <div class="quality">
+        <span>화질</span>
+        ${(['auto', 'high', 'light'] as const)
+          .map(
+            (q) =>
+              `<label><input type="radio" name="quality" value="${q}" ${save.quality === q ? 'checked' : ''} /><b>${{ auto: '자동', high: '높음', light: '가벼움' }[q]}</b></label>`,
+          )
+          .join('')}
+        <em>지금 ${QUALITY.mode === 'high' ? '높음' : '가벼움'}${this.paused ? ' · 바꾸면 처음부터 다시 시작해요' : ''}</em>
+      </div>
       <details class="how" ${save.dives ? '' : 'open'}>
         <summary>조작과 다이빙 순서</summary>
         <ul>
