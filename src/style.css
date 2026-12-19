@@ -13,7 +13,7 @@ html, body {
   margin: 0;
   height: 100%;
   overflow: hidden;
-  background: #6f7d86;
+  background: #2789ad;
   user-select: none;
   -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -128,3 +128,48 @@ kbd { font: inherit; font-size: 11px; padding: 1px 5px; border: 1px solid curren
 .card ul { margin: 0 0 16px; padding-left: 18px; line-height: 1.8; color: var(--ink-soft); }
 .card li b { color: var(--ink); margin-right: 6px; }
 .start { width: 100%; padding: 14px; border-radius: 16px; background: var(--ink); color: #fff; font-weight: 700; font-size: 16px; }
+
+/* 물속에서는 마스크 테두리처럼 가장자리가 살짝 어두워요 */
+#veil {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s;
+  background: radial-gradient(ellipse 75% 70% at 50% 50%, transparent 62%, rgba(2, 20, 32, 0.38) 100%);
+}
+#veil.on { opacity: 1; }
+
+/* 수면을 지나는 순간 */
+#splash { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+#splash i { position: absolute; display: block; }
+.flash { inset: 0; animation: flash 0.9s ease-out forwards; }
+.flash.enter { background: radial-gradient(circle at 50% 60%, rgba(220, 248, 255, 0.75), rgba(60, 170, 200, 0.55)); }
+.flash.exit { background: rgba(255, 255, 255, 0.45); animation-duration: 0.6s; }
+@keyframes flash { from { opacity: 1; } to { opacity: 0; } }
+
+.bubble {
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.85);
+  background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.08) 55%, transparent 70%);
+  animation: rise ease-in forwards;
+  opacity: 0;
+}
+@keyframes rise {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.6); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--drift), -70vh) scale(1.1); }
+}
+
+.drop {
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: radial-gradient(circle at 40% 35%, rgba(255, 255, 255, 0.75), rgba(255, 255, 255, 0.12) 60%);
+  box-shadow: 0 1px 2px rgba(0, 40, 60, 0.25);
+  backdrop-filter: blur(2px);
+  animation: slide ease-in forwards;
+}
+@keyframes slide {
+  0% { opacity: 0.95; transform: translateY(0); }
+  70% { opacity: 0.8; }
+  100% { opacity: 0; transform: translateY(18vh); }
+}

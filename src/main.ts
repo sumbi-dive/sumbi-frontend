@@ -1,24 +1,29 @@
 import * as THREE from 'three';
-import { Controls, isTouch } from './graybox/controls';
-import { DiverBody } from './graybox/diver';
-import { Hud } from './graybox/hud';
-import { GrayScene, LINE_POS, PLATE_DEPTH } from './graybox/scene';
-import { loadTuning } from './graybox/tuning';
+import { Controls, isTouch } from './sea/controls';
+import { DiverBody } from './sea/diver';
+import { Hud } from './sea/hud';
+import { LINE_POS, PLATE_DEPTH, SeaScene } from './sea/scene';
+import { Splash } from './sea/splash';
+import { loadTuning } from './sea/tuning';
 import './style.css';
 
-// 1단계 회색 상자: 1인칭으로 줄을 따라 내려가는 느낌만 확인해요
+// 2단계 물 분위기: 1인칭으로 줄을 따라 내려가며 빛과 색으로 바다를 느껴요
 
 const tuning = loadTuning();
 const touch = isTouch();
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 document.getElementById('app')!.appendChild(renderer.domElement);
 
 const camera = new THREE.PerspectiveCamera(tuning.fov, window.innerWidth / window.innerHeight, 0.05, 200);
-const world = new GrayScene();
+const world = new SeaScene();
 const body = new DiverBody();
+const splash = new Splash(renderer.domElement);
+world.setViewport(window.innerHeight, tuning.fov);
 
 let running = false;
 
@@ -46,6 +51,7 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
+  world.setViewport(window.innerHeight, tuning.fov);
 });
 
 function hintFor(): string {
@@ -60,13 +66,33 @@ function hintFor(): string {
 }
 
 const clock = new THREE.Clock();
+let wasUnder = false;
+let lastCross = -10;
+let lastFov = tuning.fov;
 renderer.setAnimationLoop(() => {
   // 탭을 오래 비웠다 돌아와도 한 번에 튀지 않게
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
   if (running) body.update(dt, tuning);
-  world.update(body.depth, time);
   body.applyTo(camera, tuning, time);
+  if (lastFov !== tuning.fov) {
+    lastFov = tuning.fov;
+    world.setViewport(window.innerHeight, tuning.fov);
+  }
+  world.update(camera, time, tuning);
+
+  // 눈이 수면을 지나는 순간
+  const under = world.isUnder;
+  if (under !== wasUnder && time - lastCross > 0.6) {
+    lastCross = time;
+    if (under) splash.enter();
+    else splash.exit();
+  }
+  if (under !== wasUnder) splash.setUnder(under);
+  wasUnder = under;
   hud.update(body.depth, body.underwaterTime, body.speed, running ? hintFor() : '');
   renderer.render(world.scene, camera);
 });
+
+// 개발 중에만: 콘솔에서 위치를 바로 옮겨 확인할 수 있게 (예: __sumbi.body.position.y = -5)
+if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning } });

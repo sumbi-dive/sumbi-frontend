@@ -1,5 +1,5 @@
 /**
- * 1단계에서 직접 해보며 맞출 숫자들.
+ * 직접 해보며 맞출 숫자들 (1단계: 움직임, 2단계: 물빛).
  * 화면의 "숫자 맞추기" 패널(T 키)에서 바꿀 수 있고, 이 브라우저에 저장돼요.
  */
 export interface Tuning {
@@ -17,6 +17,14 @@ export interface Tuning {
   bob: number;
   /** 시야각 (도) */
   fov: number;
+  /** 물속에서 보이는 거리 (m) */
+  visibility: number;
+  /** 깊이에 따라 색이 빠지는 정도 (1이 기본) */
+  absorb: number;
+  /** 바닥에 일렁이는 빛 그물 세기 */
+  caustics: number;
+  /** 빛줄기 세기 */
+  rays: number;
 }
 
 export const DEFAULT_TUNING: Tuning = {
@@ -27,6 +35,10 @@ export const DEFAULT_TUNING: Tuning = {
   lookSpeed: 1,
   bob: 0.35,
   fov: 70,
+  visibility: 28,
+  absorb: 1,
+  caustics: 1,
+  rays: 1,
 };
 
 export interface TuningField {
@@ -45,6 +57,10 @@ export const TUNING_FIELDS: TuningField[] = [
   { key: 'lookSpeed', label: '둘러보기 빠르기', min: 0.3, max: 2.5, step: 0.1 },
   { key: 'bob', label: '시야 흔들림', min: 0, max: 1, step: 0.05 },
   { key: 'fov', label: '시야각', min: 50, max: 100, step: 1 },
+  { key: 'visibility', label: '물속 시야 거리 (m)', min: 8, max: 60, step: 1 },
+  { key: 'absorb', label: '깊이별 색 빠짐', min: 0, max: 2.5, step: 0.05 },
+  { key: 'caustics', label: '바닥 빛 그물', min: 0, max: 2.5, step: 0.05 },
+  { key: 'rays', label: '빛줄기', min: 0, max: 3, step: 0.05 },
 ];
 
 const KEY = 'sumbi.tuning.v1';

@@ -30,17 +30,17 @@ export class Hud {
         <div data-el="fields"></div>
         <section class="checks">
           <p>확인할 것</p>
-          <label><input type="checkbox" /> 내려가는 속도가 답답하지도 빠르지도 않다</label>
-          <label><input type="checkbox" /> 1분 동안 해도 멀미가 안 난다</label>
-          <label><input type="checkbox" /> 줄이 있어서 방향을 잃지 않는다</label>
+          <label><input type="checkbox" /> 회색 상자가 바다로 보인다</label>
+          <label><input type="checkbox" /> 입수하는 순간 숨이 살짝 멈춘다</label>
+          <label><input type="checkbox" /> 5m와 10m의 색 차이가 느껴진다 (줄 옆 색 상자)</label>
         </section>
       </div>
 
       <div class="intro" data-el="intro">
         <div class="card">
-          <p class="kicker">숨비 · 1단계 회색 상자</p>
-          <h1>내려가는 느낌 확인하기</h1>
-          <p class="lead">색도 물고기도 없어요. 움직임과 속도, 멀미만 확인해요.</p>
+          <p class="kicker">숨비 · 2단계 물 분위기</p>
+          <h1>빛과 색으로 바다 느끼기</h1>
+          <p class="lead">산호도 물고기도 아직 없어요. 깊어질수록 물빛과 색이 어떻게 바뀌는지 봐요. 헤드폰은 아직 필요 없어요.</p>
           <ul>
             ${
               touch
@@ -48,6 +48,7 @@ export class Hud {
                 : '<li><b>둘러보기</b> 마우스 움직이기</li><li><b>핀킥</b> 왼쪽 버튼이나 스페이스를 누르고 있기</li><li><b>멈추기</b> Esc</li>'
             }
             <li><b>내려가기</b> 아래를 보고 핀킥. 줄을 따라 10m 바닥 플레이트까지</li>
+            <li><b>색 비교</b> 줄 옆 1m · 5m · 9.6m에 같은 색 상자가 달려 있어요</li>
           </ul>
           <button class="start" data-el="start">들어가기</button>
         </div>
