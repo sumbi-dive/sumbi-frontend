@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
+import { SEA } from '../seas';
 import { BubbleColumn, LightShafts, Particles, SUN_DIR, createSky, createSurfaceBottom, createSurfaceTop } from './atmosphere';
 import type { Tuning } from './tuning';
 import { BASE_ABSORB, waterColorAt, waterUniforms, waterize } from './water';
@@ -16,7 +17,7 @@ export const BUBBLE_VENT = new THREE.Vector3(-4.5, -SEABED_DEPTH + 3.2, -3);
 /** 줄 옆 바위 기둥 (물고기가 피해 다녀요) */
 export const PILLAR = { x: -4.5, z: -3, top: -SEABED_DEPTH + 3.2, rTop: 1.2, rBottom: 2.4 };
 
-const lambert = (color: number, caustics = false, flat = false) =>
+const lambert = (color: THREE.ColorRepresentation, caustics = false, flat = false) =>
   waterize(new THREE.MeshLambertMaterial({ color, flatShading: flat }), caustics);
 
 /**
@@ -25,7 +26,7 @@ const lambert = (color: number, caustics = false, flat = false) =>
  */
 export class SeaScene {
   readonly scene = new THREE.Scene();
-  private fog = new THREE.Fog(0x3ea9c2, 0.5, 28);
+  private fog = new THREE.Fog(SEA.water[0], 0.5, 28);
   private sky: THREE.Mesh;
   private surfaceTop: ReturnType<typeof createSurfaceTop>;
   private surfaceBottom: ReturnType<typeof createSurfaceBottom>;
@@ -39,11 +40,11 @@ export class SeaScene {
 
   constructor() {
     const s = this.scene;
-    s.background = new THREE.Color(0x3ea9c2);
+    s.background = new THREE.Color(SEA.water[0]);
     // 안개는 늘 켜두고 거리만 바꿔요. 껐다 켜면 셰이더를 다시 만들어 끊겨요
     s.fog = this.fog;
 
-    this.hemi = new THREE.HemisphereLight(0xd6f3ff, 0x3b6f80, 1.5);
+    this.hemi = new THREE.HemisphereLight(SEA.light.sky, SEA.light.ground, 1.5);
     s.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0xfff4e0, 1.8);
     this.sun.position.copy(SUN_DIR).multiplyScalar(30);
@@ -58,7 +59,7 @@ export class SeaScene {
     s.add(this.surfaceTop.mesh, this.surfaceBottom.mesh);
 
     // 모래 바닥
-    const bed = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 1, 1), lambert(0xe2d3ad, true));
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 1, 1), lambert(SEA.sand, true));
     bed.rotation.x = -Math.PI / 2;
     // 가까운 바닥은 reef.ts의 물결 모래가 덮어요. 이건 멀리 보이는 바닥이에요
     bed.position.y = -SEABED_DEPTH - 0.2;
@@ -103,7 +104,7 @@ export class SeaScene {
 
   /** 공기방울이 올라오는 바위 기둥. 나머지 암초와 산호는 reef.ts에 있어요 */
   private buildRocks() {
-    const rockMat = lambert(0x8a8070, true, true);
+    const rockMat = lambert(SEA.pillar, true, true);
     const pillar = new THREE.Mesh(new THREE.CylinderGeometry(PILLAR.rTop, PILLAR.rBottom, 3.2, 7), rockMat);
     pillar.position.set(PILLAR.x, -SEABED_DEPTH + 1.6, PILLAR.z);
     this.scene.add(pillar);

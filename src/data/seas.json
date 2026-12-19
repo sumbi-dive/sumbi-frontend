@@ -1,0 +1,52 @@
+[
+  {
+    "id": "tropical",
+    "name": "열대 산호초",
+    "icon": "🪸",
+    "tagline": "알록달록한 산호와 열대 물고기",
+    "levelSea": "얕은 산호초",
+    "water": ["#3ea9c2", "#2789ad", "#176a92", "#0d4a70", "#062a45"],
+    "absorb": [0.22, 0.045, 0.02],
+    "surface": { "water": "#2a9ab5", "sky": "#8fd3ea" },
+    "light": { "sky": "#d6f3ff", "ground": "#3b6f80" },
+    "sand": "#e2d3ad",
+    "rock": "#8c8274",
+    "pillar": "#8a8070",
+    "grass": "#6f9a4a",
+    "coralMix": { "branch": 0.36, "finger": 0.16, "brain": 0.16, "table": 0.16, "fan": 0.16 },
+    "coral": {
+      "branch": ["#d9a0c8", "#9ad8cf", "#e9c27d", "#a8b8e8", "#f0a9a0"],
+      "table": ["#b9a07a", "#8fb88a", "#c7b48a"],
+      "brain": ["#c9b27c", "#9fbf7f", "#d79a6e"],
+      "finger": ["#f2b8c6", "#c7e6a5", "#f0d58c", "#e8c4f2"],
+      "fan": ["#d94f7c", "#e07a3c", "#c35bd1", "#e8a23a"]
+    },
+    "grassHeight": [0.6, 1.4]
+  },
+  {
+    "id": "jeju",
+    "name": "제주 바다",
+    "icon": "🌋",
+    "tagline": "검은 현무암과 연산호, 자리돔 떼",
+    "levelSea": "제주 연안",
+    "water": ["#3aa6a6", "#23878f", "#15687a", "#0b4a5e", "#05293a"],
+    "absorb": [0.2, 0.05, 0.034],
+    "surface": { "water": "#2a9aa2", "sky": "#8fd3e0" },
+    "light": { "sky": "#d8f4f0", "ground": "#35626a" },
+    "sand": "#a59f92",
+    "rock": "#5a5552",
+    "pillar": "#55504d",
+    "grass": "#7d6a36",
+    "coralMix": { "branch": 0.3, "finger": 0.1, "brain": 0.1, "table": 0.35, "fan": 0.15 },
+    "coral": {
+      "finger": ["#f07a9a", "#f4a35c", "#e9e1c8"],
+      "fan": ["#e0457a", "#f06a3c", "#d64fa0"],
+      "soft": ["#f05a8c", "#f4793c", "#f2a33a", "#e94fb0", "#ff8fa8", "#d93f5a"],
+      "kelp": ["#7a6630", "#8a7438", "#6a5a2a", "#5f5a2c"],
+      "urchin": ["#2a1f33", "#3b2a48", "#1f1a22"]
+    },
+    "grassHeight": [1.4, 3.2],
+    "basalt": true,
+    "remap": { "branch": "kelp", "table": "soft", "brain": "urchin" }
+  }
+]

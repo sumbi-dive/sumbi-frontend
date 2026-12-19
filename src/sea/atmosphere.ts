@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SEA } from '../seas';
 
 /** 해가 있는 방향 (위쪽, 살짝 비스듬히) */
 export const SUN_DIR = new THREE.Vector3(0.35, 1, 0.25).normalize();
@@ -66,7 +67,7 @@ export function createSky(): THREE.Mesh {
 export function createSurfaceTop(size: number) {
   const uniforms = {
     uTime: { value: 0 },
-    uWater: { value: new THREE.Color(0x2a9ab5) },
+    uWater: { value: new THREE.Color(SEA.surface.water) },
     uSkyHorizon: { value: new THREE.Color(0xd6eef6) },
     uSkyZenith: { value: new THREE.Color(0x4fa8dc) },
     uSun: { value: SUN_DIR },
@@ -112,9 +113,9 @@ export function createSurfaceTop(size: number) {
 export function createSurfaceBottom(size: number) {
   const uniforms = {
     uTime: { value: 0 },
-    uSky: { value: new THREE.Color(0x8fd3ea) },
+    uSky: { value: new THREE.Color(SEA.surface.sky) },
     uDeep: { value: new THREE.Color(0x1d7a9c) },
-    uFog: { value: new THREE.Color(0x3ea9c2) },
+    uFog: { value: new THREE.Color(SEA.water[0]) },
     uFogFar: { value: 28 },
     uSun: { value: SUN_DIR },
   };

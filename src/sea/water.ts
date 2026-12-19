@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
+import { SEA } from '../seas';
 
 /**
  * 물이 빛을 먹는 정도 (1m당). 빨강이 가장 빨리, 파랑이 가장 늦게 사라져요.
  * 실제 맑은 바다의 흡수 계수를 조금 부드럽게 한 값이에요.
  */
-export const BASE_ABSORB = new THREE.Vector3(0.22, 0.045, 0.02);
+export const BASE_ABSORB = new THREE.Vector3(...SEA.absorb);
 
 /** 모든 물속 재질이 함께 쓰는 값 */
 export const waterUniforms = {
@@ -115,16 +116,10 @@ export function waterize<T extends THREE.Material>(material: T, causticsWanted =
 }
 
 type Stop = [depth: number, color: THREE.Color];
-const stops = (list: [number, number][]): Stop[] => list.map(([d, c]) => [d, new THREE.Color(c)]);
 
-// 물 자체의 색 (안개와 배경). 수면은 밝은 청록, 깊어질수록 짙은 파랑
-const WATER_STOPS = stops([
-  [0, 0x3ea9c2],
-  [4, 0x2789ad],
-  [9, 0x176a92],
-  [16, 0x0d4a70],
-  [30, 0x062a45],
-]);
+// 물 자체의 색 (안개와 배경). 수면은 밝은 청록, 깊어질수록 짙어요. 색은 바다마다 달라요 (seas.json)
+const STOP_DEPTHS = [0, 4, 9, 16, 30];
+const WATER_STOPS: Stop[] = SEA.water.map((c, i) => [STOP_DEPTHS[i], new THREE.Color(c)]);
 
 export function waterColorAt(depth: number, out = new THREE.Color()): THREE.Color {
   if (depth <= WATER_STOPS[0][0]) return out.copy(WATER_STOPS[0][1]);

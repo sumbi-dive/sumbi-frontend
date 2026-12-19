@@ -1,8 +1,9 @@
-import { FISH, LEVELS, RULES, fishById, ruleById } from '../data';
+import { FISH, LEVELS, RULES, SEAS, fishById, livesIn, ruleById, type SeaId } from '../data';
 import type { DiveMode, DiveSummary, FunSummary } from '../dive/flow';
 import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
 import { persist, save } from '../save';
+import { SEA } from '../seas';
 import { openFeedback } from './feedback';
 import { fishIcon } from './fishIcon';
 
@@ -34,6 +35,8 @@ export class Menu {
   private picked: string | null = null;
   /** 안전 안내를 보는 동안 고른 모드를 기억해요 */
   private pendingMode: DiveMode = 'free';
+  /** 도감에서 보고 있는 바다 탭 */
+  private dexSea: SeaId = SEA.id;
 
   constructor(
     root: HTMLElement,
@@ -100,6 +103,21 @@ export class Menu {
       this.on.start(this.pendingMode);
       return;
     }
+    if (action === 'sea') {
+      // 바다(산호초)는 처음에 한 번 만들어 두는 거라, 바꾸면 다시 불러요
+      if (id && id !== save.sea) {
+        save.sea = id as SeaId;
+        persist();
+        location.reload();
+      }
+      return;
+    }
+    if (action === 'dex-sea') {
+      this.dexSea = (id as SeaId) ?? SEA.id;
+      this.picked = null;
+      this.render();
+      return;
+    }
     if (action === 'feedback') {
       openFeedback();
       return;
@@ -138,10 +156,11 @@ export class Menu {
         </div>`
       : '';
     return `
-      <p class="kicker">Lv.${lv.level} ${esc(lv.name)} · ${esc(lv.sea)} · 최대 ${lv.maxDepth}m</p>
+      <p class="kicker">Lv.${lv.level} ${esc(lv.name)} · ${esc(SEA.levelSea)} · 최대 ${lv.maxDepth}m</p>
       <h1 class="title">${t('app.name')}</h1>
-      <p class="lead">${t('app.tagline')}. 버디 <b>해솔</b>과 함께 천천히 숨 쉬고, 산호초 바닥까지 다녀와요.</p>
+      <p class="lead">${t('app.tagline')}. 버디 <b>해솔</b>과 함께 천천히 숨 쉬고, ${esc(SEA.name)} 바닥까지 다녀와요.</p>
       ${stats}
+      ${this.seaCards()}
       ${this.startButtons()}
       <div class="menu-row">
         <button data-go="dex">${t('menu.dex')} <em>${save.fish.length}/${FISH.length}</em></button>
@@ -174,6 +193,18 @@ export class Menu {
         </ul>
       </details>
       <button class="fb-link" data-go="feedback">의견 남기기</button>`;
+  }
+
+  /** 어느 바다로 갈지 */
+  private seaCards() {
+    const cards = SEAS.map(
+      (s) =>
+        `<button class="sea-card ${s.id === SEA.id ? 'on' : ''}" data-go="sea" data-id="${s.id}" aria-pressed="${s.id === SEA.id}">
+          <i aria-hidden="true">${s.icon}</i><b>${esc(s.name)}</b><span>${esc(s.tagline)}</span>
+        </button>`,
+    ).join('');
+    return `<p class="pick-label">어느 바다로 갈까요?</p><div class="seas">${cards}</div>
+      ${this.paused ? '<p class="fun-note">다른 바다를 고르면 처음부터 다시 시작해요.</p>' : ''}`;
   }
 
   /** 시작 버튼: 처음엔 두 모드 중에 고르고, 멈췄을 때는 이어서 하기와 모드 바꾸기 */
@@ -212,7 +243,12 @@ export class Menu {
   }
 
   private dex() {
-    const cells = FISH.map((sp) => {
+    const tabs = SEAS.map((s) => {
+      const list = FISH.filter((f) => livesIn(f, s.id));
+      const met = list.filter((f) => save.fish.includes(f.id)).length;
+      return `<button class="${s.id === this.dexSea ? 'on' : ''}" data-go="dex-sea" data-id="${s.id}">${s.icon} ${esc(s.name)} <em>${met}/${list.length}</em></button>`;
+    }).join('');
+    const cells = FISH.filter((f) => livesIn(f, this.dexSea)).map((sp) => {
       const known = save.fish.includes(sp.id);
       const on = this.picked === sp.id ? ' on' : '';
       return `<button class="fish-cell${known ? '' : ' unknown'}${on}" data-go="fish" data-id="${sp.id}">
@@ -233,6 +269,7 @@ export class Menu {
       detail = `<div class="dex-detail"><p class="ttl">아직 못 만난 친구</p><p>수심 ${sp.depth[0]}–${sp.depth[1]}m 어딘가에 살아요.</p></div>`;
     }
     return `${this.back(t('menu.dex'), `${save.fish.length} / ${FISH.length}`)}
+      <div class="dex-tabs">${tabs}</div>
       <div class="fish-grid">${cells}</div>
       ${detail}`;
   }

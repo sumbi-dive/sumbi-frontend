@@ -1,6 +1,7 @@
 import fishData from './fish.json';
 import rulesData from './rules.json';
 import levelsData from './levels.json';
+import seasData from './seas.json';
 
 export interface FishLook {
   body: string;
@@ -34,9 +35,13 @@ export interface FishSpecies {
   spiny?: boolean;
   crawler?: boolean;
   /** 몸 윤곽. 없으면 보통 물고기 */
-  shape?: 'disc' | 'round' | 'box' | 'slim' | 'ray' | 'eel';
+  shape?: 'disc' | 'round' | 'box' | 'slim' | 'ray' | 'eel' | 'octopus' | 'urchin';
+  /** 이마에 혹 (혹돔) */
+  hump?: boolean;
   /** 꼬리 모양. 없으면 갈라진 꼬리 */
   tailShape?: 'fork' | 'round' | 'lunate' | 'fan' | 'whip' | 'none';
+  /** 사는 바다. 없으면 열대 산호초 */
+  seas?: SeaId[];
   /** 처음 만났을 때 배우는 수칙 */
   rule?: string;
   look: FishLook;
@@ -59,9 +64,44 @@ export interface Level {
   learn: string;
 }
 
+export type SeaId = 'tropical' | 'jeju';
+export type CoralKind = 'branch' | 'table' | 'brain' | 'finger' | 'fan' | 'soft' | 'kelp' | 'urchin';
+
+/** 고를 수 있는 바다 하나: 물빛, 바닥과 바위 색, 산호 섞는 비율과 색 */
+export interface Sea {
+  id: SeaId;
+  name: string;
+  icon: string;
+  tagline: string;
+  /** 레벨 카드에 보이는 바다 이름 */
+  levelSea: string;
+  /** 깊이 0·4·9·16·30m의 물빛 */
+  water: string[];
+  /** 1m당 빛을 먹는 정도 (빨강, 초록, 파랑) */
+  absorb: [number, number, number];
+  surface: { water: string; sky: string };
+  light: { sky: string; ground: string };
+  sand: string;
+  rock: string;
+  pillar: string;
+  grass: string;
+  coralMix: Partial<Record<CoralKind, number>>;
+  coral: Partial<Record<CoralKind, string[]>>;
+  /** 산호 자리를 이 바다의 생물로 바꿔요 (예: 가지 산호 자리에 감태) */
+  remap?: Partial<Record<CoralKind, CoralKind>>;
+  /** 해초 길이 배율 범위 */
+  grassHeight: [number, number];
+  /** 구멍 숭숭한 현무암 바위 */
+  basalt?: boolean;
+}
+
+export const SEAS = seasData as Sea[];
 export const FISH = fishData as FishSpecies[];
 export const RULES = rulesData as Rule[];
 export const LEVELS = levelsData as Level[];
 
 export const ruleById = (id: string) => RULES.find((r) => r.id === id);
 export const fishById = (id: string) => FISH.find((f) => f.id === id);
+
+/** 이 물고기가 그 바다에 사는지 */
+export const livesIn = (f: FishSpecies, sea: SeaId) => (f.seas ?? ['tropical']).includes(sea);

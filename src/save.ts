@@ -23,6 +23,8 @@ export interface SaveData {
   funSeen: boolean;
   /** 펀다이빙으로 논 시간 (초) */
   funTime: number;
+  /** 고른 바다 */
+  sea: 'tropical' | 'jeju';
   muted: boolean;
   minutes: number;
 }
@@ -41,6 +43,7 @@ const empty: SaveData = {
   lastMode: 'free',
   funSeen: false,
   funTime: 0,
+  sea: 'tropical',
   muted: false,
   minutes: 5,
 };
