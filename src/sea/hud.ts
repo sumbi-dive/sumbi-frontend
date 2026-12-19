@@ -8,6 +8,9 @@ const mmss = (s: number) => {
   return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
 };
 
+/** 숫자 맞추기 패널은 개발할 때와 주소에 ?tune을 붙였을 때만 (공개 주소에서는 숨겨요) */
+const TUNE_ALLOWED = import.meta.env.DEV || new URLSearchParams(location.search).has('tune');
+
 /** 화면 위 정보: 수심, 첫 화면 메뉴, 숫자 맞추기 패널, 모바일 핀킥 버튼 */
 export class Hud {
   readonly kickButton: HTMLElement;
@@ -34,7 +37,7 @@ export class Hud {
       <p class="hint" data-el="hint"><kbd class="key" data-el="hintKey"></kbd><span data-el="hintText"></span></p>
       <div class="top-buttons">
         <button class="sound-toggle" data-el="soundToggle" aria-label="소리 켜기/끄기">소리 켜짐</button>
-        <button class="tune-toggle" data-el="tuneToggle">숫자<span class="long"> 맞추기</span>${touch ? '' : ' <kbd>T</kbd>'}</button>
+        <button class="tune-toggle ${TUNE_ALLOWED ? '' : 'hidden'}" data-el="tuneToggle">숫자<span class="long"> 맞추기</span>${touch ? '' : ' <kbd>T</kbd>'}</button>
         <button class="pause-btn ${touch ? '' : 'hidden'}" data-el="pause" aria-label="멈추기">Ⅱ</button>
       </div>
       <button class="kick ${touch ? '' : 'hidden'}" data-el="kick">누르기<small>오른쪽 아무 데나</small></button>
@@ -106,6 +109,7 @@ export class Hud {
   }
 
   toggleTuning() {
+    if (!TUNE_ALLOWED) return;
     this.panel.classList.toggle('hidden');
   }
 

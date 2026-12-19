@@ -5,6 +5,25 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
     <meta name="theme-color" content="#2789ad" />
     <title>숨비 · 숨 쉬며 내려가는 바다</title>
+    <meta name="description" content="브라우저에서 바로 하는 힐링 프리다이빙. 버디와 함께 천천히 숨 쉬고, 산호초 바닥까지 다녀와요." />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="숨비" />
+    <!-- 링크를 붙였을 때 뜨는 미리보기 (카톡·SNS). 이미지 주소는 전체 주소여야 해서 .env의 VITE_SITE_URL을 써요 -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="숨비" />
+    <meta property="og:title" content="숨비 · 숨 쉬며 내려가는 바다" />
+    <meta property="og:description" content="브라우저에서 바로 하는 힐링 프리다이빙. 버디와 함께 천천히 숨 쉬고, 산호초 바닥까지 다녀와요." />
+    <meta property="og:url" content="%VITE_SITE_URL%/" />
+    <meta property="og:image" content="%VITE_SITE_URL%/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="ko_KR" />
+    <meta name="twitter:card" content="summary_large_image" />
     <style>
       #loading { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: linear-gradient(#3ea9c2, #176a92); color: #fff; font-family: -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', sans-serif; transition: opacity 0.6s; }
       #loading.done { opacity: 0; pointer-events: none; }

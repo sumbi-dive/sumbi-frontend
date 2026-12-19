@@ -1,0 +1,22 @@
+# Cloudflare Pages가 읽는 응답 헤더 규칙 (배포본 dist/에 그대로 복사돼요)
+
+# 코드·스타일 파일은 이름에 내용 지문이 붙어 있어서, 한 번 받으면 1년 동안 다시 안 받아요
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# 모델·이미지는 이름이 그대로라 하루만 두고, 그 뒤엔 새것이 있는지 확인해요
+/models/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/og.jpg
+  Cache-Control: public, max-age=86400
+
+# 첫 페이지는 매번 확인해요. 그래야 고친 게 바로 보여요
+/
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: accelerometer=(self), gyroscope=(self), magnetometer=(self), camera=(), microphone=(), geolocation=()
