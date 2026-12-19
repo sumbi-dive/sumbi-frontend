@@ -19,7 +19,22 @@ import { waterize } from './water';
  * - face: 수면에서 바로 앞에서 내 얼굴을 봐요 (구조 후)
  * - follow: 펀다이빙. 내 오른쪽 앞에서 같이 헤엄쳐요
  */
-export type BuddyMode = 'surface' | 'meet' | 'escort' | 'rescue' | 'carry' | 'face' | 'follow';
+export type BuddyMode = 'surface' | 'meet' | 'escort' | 'rescue' | 'carry' | 'face' | 'follow' | 'puppet';
+
+/** 생김새: 해솔(기본) 또는 해녀 삼촌 (검은 고무옷, 둥근 수경, 짧은 핀) */
+export type BuddyLook = 'haesol' | 'haenyeo';
+
+/** puppet: 바깥(해녀 삼촌 물질)에서 가는 곳과 몸 방향을 정해 줘요 */
+export interface BuddySteer {
+  target: THREE.Vector3;
+  head: THREE.Vector3;
+  face: THREE.Vector3;
+  speed: number;
+  /** rest 편히, stream 팔을 몸에 붙여 유선형, reach 앞으로 뻗어 따기 */
+  arms: 'rest' | 'stream' | 'reach';
+  /** 수면에 떠 있어도 돼요 */
+  surface: boolean;
+}
 
 const FIN = 0xffc93c;
 const STRIPE = 0x2ec4b6;
@@ -50,9 +65,34 @@ export class Buddy {
   private m = new THREE.Matrix4();
   private q = new THREE.Quaternion();
 
-  constructor() {
+  readonly steer: BuddySteer = {
+    target: new THREE.Vector3(),
+    head: new THREE.Vector3(0, 1, 0),
+    face: new THREE.Vector3(0, 0, 1),
+    speed: 1,
+    arms: 'rest',
+    surface: true,
+  };
+
+  constructor(private look: BuddyLook = 'haesol') {
     this.group.visible = false;
     loadHuman().then((model) => this.setModel(model));
+  }
+
+  /** 해녀 삼촌: 웻슈트 색을 검은 고무옷으로 (살색과 눈은 그대로) */
+  private dressHaenyeo(rig: Rig) {
+    const geo = rig.mesh.geometry.clone();
+    const c = geo.attributes.color;
+    for (let i = 0; i < c.count; i++) {
+      const r = c.getX(i);
+      const g = c.getY(i);
+      const b = c.getZ(i);
+      const skin = r > 0.45 && r > b + 0.12 && g > b;
+      const dark = r < 0.06 && g < 0.06 && b < 0.06;
+      if (!skin && !dark) c.setXYZ(i, 0.16, 0.16, 0.2);
+    }
+    c.needsUpdate = true;
+    rig.mesh.geometry = geo;
   }
 
   /** 모델이 불러와지면 장비를 달고 몸에 붙여요 */
@@ -61,6 +101,8 @@ export class Buddy {
     model.updateMatrixWorld(true);
     const rig = new Rig(model);
     const mat = (c: number) => waterize(new THREE.MeshLambertMaterial({ color: c }));
+    const haenyeo = this.look === 'haenyeo';
+    if (haenyeo) this.dressHaenyeo(rig);
     const place = (obj: THREE.Object3D, at: THREE.Vector3, fwd: THREE.Vector3, bone: string) => {
       const z = fwd.clone().normalize();
       const x = new THREE.Vector3(1, 0, 0).addScaledVector(z, -z.x).normalize();
@@ -79,7 +121,10 @@ export class Buddy {
       const foot = rig.pos(`${side}Foot`);
       const toe = rig.pos(`${side}ToeBase`).sub(foot);
       const fin = new THREE.Group();
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.72).translate(0, 0, 0.42), mat(FIN));
+      // 해녀는 짧고 검은 오리발
+      const blade = haenyeo
+        ? new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.014, 0.36).translate(0, 0, 0.24), mat(0x1a1a1a))
+        : new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.012, 0.72).translate(0, 0, 0.42), mat(FIN));
       const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.08, 0.2).translate(0, 0, 0.08), mat(0x1b2633));
       fin.add(blade, pocket);
       place(fin, foot.clone().applyMatrix4(model.matrixWorld.clone().invert()), toe, `${side}Foot`);
@@ -90,11 +135,19 @@ export class Buddy {
     const headPos = rig.pos('Head');
     const fwd = eye.clone().sub(headPos).setY(0).normalize();
     const mask = new THREE.Group();
-    mask.add(new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.075, 0.05), mat(0x111418)));
-    const lens = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.01).translate(0, 0, 0.026), new THREE.MeshBasicMaterial({ color: 0x9fe3f0 }));
-    mask.add(lens);
-    const snorkel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6).translate(0.1, 0.12, -0.04), mat(STRIPE));
-    mask.add(snorkel);
+    if (haenyeo) {
+      // 둥근 왕눈 수경 하나, 스노클 없이. 머리는 고무옷 모자로 덮어요
+      mask.add(new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.05, 20).rotateX(Math.PI / 2), mat(0x111418)));
+      mask.add(new THREE.Mesh(new THREE.CircleGeometry(0.058, 20).translate(0, 0, 0.026), new THREE.MeshBasicMaterial({ color: 0xbfe8ee })));
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.62).translate(0, 0.0, -0.09), mat(0x121214));
+      mask.add(hood);
+    } else {
+      mask.add(new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.075, 0.05), mat(0x111418)));
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.01).translate(0, 0, 0.026), new THREE.MeshBasicMaterial({ color: 0x9fe3f0 }));
+      mask.add(lens);
+      const snorkel = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.32, 6).translate(0.1, 0.12, -0.04), mat(STRIPE));
+      mask.add(snorkel);
+    }
     const local = model.matrixWorld.clone().invert();
     place(mask, eye.clone().addScaledVector(fwd, 0.02).applyMatrix4(local), fwd, 'Head');
 
@@ -222,6 +275,14 @@ export class Buddy {
         speed = 2.4;
         break;
       }
+      case 'puppet': {
+        const st = this.steer;
+        this.target.copy(st.target);
+        this.headDir.copy(st.head);
+        this.faceDir.copy(st.face);
+        speed = st.speed;
+        break;
+      }
       case 'face': {
         const f = diver.facing(this.tmp.clone()).setY(0).normalize();
         this.target.copy(d).addScaledVector(f, 0.85).setY(-0.5);
@@ -238,7 +299,8 @@ export class Buddy {
     const want = dist > 0.001 ? to.multiplyScalar(Math.min(speed, dist * 1.6) / dist) : to.set(0, 0, 0);
     this.velocity.lerp(want, Math.min(1, dt * 2.2));
     this.position.addScaledVector(this.velocity, dt);
-    if (this.position.y > -0.1 && this.mode !== 'surface' && this.mode !== 'face') this.position.y = -0.1;
+    const floats = this.mode === 'surface' || this.mode === 'face' || (this.mode === 'puppet' && this.steer.surface);
+    if (this.position.y > -0.1 && !floats) this.position.y = -0.1;
 
     // 방향: 머리와 얼굴 방향으로 몸을 돌려요
     const up = this.headDir.lengthSq() > 1e-4 ? this.headDir.normalize() : UP;
@@ -297,6 +359,16 @@ export class Buddy {
       // 유선형: 팔을 몸 옆에 붙여요
       l = new THREE.Vector3(0.05, -0.56, -0.02);
       r = new THREE.Vector3(-0.05, -0.56, -0.02);
+    }
+    if (this.mode === 'puppet' && this.steer.arms === 'stream') {
+      l = new THREE.Vector3(0.05, -0.56, -0.02);
+      r = new THREE.Vector3(-0.05, -0.56, -0.02);
+    }
+    if (this.mode === 'puppet' && this.steer.arms === 'reach') {
+      // 두 손을 앞으로 뻗어 바위에서 따요 (번갈아 조금씩)
+      const w = Math.sin(time * 3) * 0.06;
+      l = new THREE.Vector3(0.1, -0.1 + w, 0.5);
+      r = new THREE.Vector3(-0.1, -0.1 - w, 0.5);
     }
     if (this.mode === 'carry') {
       // 두 팔로 나를 감싸요

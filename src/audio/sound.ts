@@ -303,6 +303,62 @@ export class SoundEngine {
     });
   }
 
+  /**
+   * 숨비소리: 해녀가 물 위로 올라와 오므린 입술 사이로 길게 내쉬는 '호오이~' 휘파람 같은 숨.
+   * 좁은 대역의 바람 소리와 가는 휘파람 음을 같은 높낮이로 움직여요
+   */
+  sumbi(volume = 1, tone = 1) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || volume < 0.02) return;
+    const t = ctx.currentTime + 0.02;
+    const dur = 1.7 * (tone < 1 ? 1.25 : 1);
+    // 높낮이: '호' 낮게 시작해 '오' 올라갔다가 '이~' 길게 끌며 조금 내려와요
+    const pitch = (p: AudioParam, k: number) => {
+      k *= tone;
+      p.setValueAtTime(1350 * k, t);
+      p.linearRampToValueAtTime(1900 * k, t + 0.35);
+      p.linearRampToValueAtTime(2250 * k, t + 0.8);
+      p.linearRampToValueAtTime(1800 * k, t + dur);
+    };
+    const env = (g: GainNode, peak: number) => {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + 0.12);
+      g.gain.setValueAtTime(peak, t + 0.9);
+      g.gain.exponentialRampToValueAtTime(peak * 0.6, t + dur - 0.4);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    };
+    // 바람 소리
+    const src = ctx.createBufferSource();
+    src.buffer = this.white;
+    const bp = ctx.createBiquadFilter();
+    bp.type = 'bandpass';
+    bp.Q.value = 9;
+    pitch(bp.frequency, 1);
+    const g1 = ctx.createGain();
+    env(g1, 0.5 * volume);
+    src.connect(bp).connect(g1).connect(this.master);
+    src.start(t, rand(0, 1));
+    src.stop(t + dur + 0.05);
+    // 가는 휘파람 음 (살짝 떨려요)
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    pitch(osc.frequency, 1);
+    const lfo = ctx.createOscillator();
+    lfo.frequency.value = 5.5;
+    const lg = ctx.createGain();
+    lg.gain.value = 18;
+    lfo.connect(lg).connect(osc.frequency);
+    const g2 = ctx.createGain();
+    env(g2, 0.045 * volume);
+    osc.connect(g2).connect(this.master);
+    osc.start(t);
+    lfo.start(t);
+    osc.stop(t + dur + 0.05);
+    lfo.stop(t + dur + 0.05);
+    // 내쉰 뒤 깊게 들이마셔요 (내 숨비소리일 때만)
+    if (volume >= 1) this.hookBreath(t + dur + 0.25);
+  }
+
   /** 수면 프로토콜의 후크 호흡 */
   breathe() {
     const ctx = this.ctx;

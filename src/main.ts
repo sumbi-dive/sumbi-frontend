@@ -20,9 +20,10 @@ import { Gyro } from './sea/gyro';
 import { MaskFrame } from './ui/mask';
 import { openFeedback } from './ui/feedback';
 import { loadHuman } from './sea/human';
-import { funSummaryView, summaryView } from './ui/menu';
+import { funSummaryView, haenyeoSummaryView, summaryView } from './ui/menu';
 import { Overlay, typing } from './ui/overlay';
 import './style.css';
+import { Samchon, Tewak } from './sea/haenyeo';
 import { TIME } from './seas';
 
 // 8단계: 화질 모드 · 로딩 · 폰 기울여 둘러보기 · 오른쪽 절반 핀킥 · 30fps 아끼기
@@ -73,6 +74,10 @@ const hud = new Hud(
       hud.showIntro(true);
       flow.endFun();
     },
+    endHaenyeo: () => {
+      hud.showIntro(true);
+      flow.endHaenyeo();
+    },
     current: () => (flow.phase === 'intro' ? null : flow.mode),
   },
   () => {
@@ -89,6 +94,16 @@ function startDive(mode: DiveMode) {
   sound.start();
   if (flow.phase === 'intro' || flow.mode !== mode) {
     flow.begin(mode);
+    if (mode === 'haenyeo') {
+      tewak.show(body);
+      samchon.start(body);
+      samchonSaid.clear();
+      samchonHeard = false;
+      setTimeout(() => samchonSay('hello', '오늘 바당 좋다', '나 따라 물질해 봐. (제주에선 어른을 남녀 없이 삼촌이라고 불러요)'), 2500);
+    } else {
+      tewak.hide();
+      samchon.stop();
+    }
     save.lastMode = mode;
     persist();
   }
@@ -113,6 +128,7 @@ const overlay = new Overlay(
     onEqualize: () => flow.equalize(),
     onWrist: (on) => (flow.wrist = on),
     onProtocol: (id) => flow.protocolStep(id),
+    onPick: () => pick(),
     onPause: (p) => (flow.paused = p),
   },
   touch,
@@ -156,9 +172,60 @@ const fishes = new Fishes(
 );
 world.scene.add(fishes.group);
 
+// 물질: 테왁과 망사리, 손 닿는 성게·소라 따기
+const tewak = new Tewak();
+world.scene.add(tewak.group);
+// 해녀 삼촌: 옆에서 자기 물질을 해요. 올라오면 멀리서도 숨비소리가 들려요
+const samchon = new Samchon();
+world.scene.add(samchon.group);
+let samchonHeard = false;
+const samchonSaid = new Set<string>();
+const samchonSay = (key: string, title: string, body: string) => {
+  if (samchonSaid.has(key)) return;
+  samchonSaid.add(key);
+  overlay.toast('🧓 삼촌', title, body);
+};
+samchon.onSumbi = (d) => {
+  // 멀수록 작게, 사람마다 높낮이가 달라요 (삼촌은 조금 낮고 길게)
+  sound.sumbi(Math.min(0.8, 3 / Math.max(1, d)), 0.88);
+  if (!samchonHeard && flow.phase !== 'intro') {
+    samchonHeard = true;
+    samchonSay('heard', '내 숨비소리 들려?', '서로 숨비소리를 들으며 살피는 거라. 물질은 절대 혼자 안 들어가.');
+    flow.teach('no-solo');
+  }
+};
+flow.onMulgil = (e) => {
+  if (e === 'letgo') samchonSay('letgo', '잘했어', '작은 건 내년에 더 커서 만나. 바당(바다)도 숨을 쉬어야지.');
+  else samchonSay('greed', '물숨 먹으면 안 된다!', '하나 더 따려다 숨을 넘겨. 숨 남았을 때 올라와.');
+};
+flow.onHaenyeoEnd = (s) => {
+  running = false;
+  samchon.stop();
+  tewak.hide();
+  const v = haenyeoSummaryView(s);
+  const box = summaryBox(v.html);
+  overlay.sheet(v.kicker, v.title, box, '처음으로', () => hud.showIntro(true), 'summary');
+};
+function pick() {
+  if (flow.mode !== 'haenyeo' || flow.phase !== 'dive' || flow.paused) return;
+  const t = fishes.harvestTarget(camera);
+  if (!t) return;
+  if (t.small) {
+    fishes.release(t);
+    flow.letGo(t.species.name);
+    return;
+  }
+  fishes.take(t);
+  tewak.add(t.species.id);
+  flow.addCatch(t.species.id, t.species.name);
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !running || overlay.paused || typing(e)) return;
-  if (e.key === 'Enter') flow.go();
+  if (e.key === 'Enter') {
+    if (flow.phase === 'dive' && flow.mode === 'haenyeo') pick();
+    else flow.go();
+  }
   else if (e.code === 'KeyE') flow.equalize();
   else if (e.code === 'KeyQ' && (flow.phase === 'dive' || flow.phase === 'fun')) overlay.setWrist(true);
   else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) overlay.pressProtocolSlot(Number(e.code.slice(5)) - 1);
@@ -239,6 +306,15 @@ renderer.setAnimationLoop((now: number) => {
   }
   world.update(camera, time, tuning);
 
+  // 물질: 손 닿는 것 알려주기, 테왁 움직이기
+  if (flow.mode === 'haenyeo') {
+    const t = flow.phase === 'dive' ? fishes.harvestTarget(camera) : null;
+    flow.pickable = t ? { name: t.species.name, small: t.small } : null;
+    overlay.setPick(!!t && running);
+    tewak.update(dt, time, body, flow.phase === 'breathe' || flow.phase === 'sumbi');
+    if (!flow.paused) samchon.update(dt, time, body);
+  }
+
   // 눈이 수면을 지나는 순간
   const under = world.isUnder;
   if (under !== wasUnder && time - lastCross > 0.6) {
@@ -272,7 +348,9 @@ renderer.setAnimationLoop((now: number) => {
   const known = focus && save.fish.includes(focus.species.id);
   overlay.setFocus(focus && !known ? focus.progress : 0);
   const fishName = known && focus.progress > 0.4 ? `${focus.species.name} · ${focus.species.scientific}` : '';
-  hud.update(body.depth, body.underwaterTime, body.speed, running ? (fishName ? { text: fishName, tone: 'name' } : flow.caption) : null);
+  // 물질 중 손 닿는 게 있으면 이름보다 '따기' 안내가 먼저예요
+  const cap = flow.pickable ? flow.caption : fishName ? { text: fishName, tone: 'name' as const } : flow.caption;
+  hud.update(body.depth, body.underwaterTime, body.speed, running ? cap : null);
   renderer.render(world.scene, camera);
   firstFrame();
 });
@@ -287,4 +365,4 @@ Promise.race([Promise.all([drawn, loadHuman()]), new Promise((r) => setTimeout(r
 });
 
 // 개발 중에만: 콘솔에서 위치를 바로 옮겨 확인할 수 있게 (예: __sumbi.body.position.y = -5)
-if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands, renderer, world, reefMs, autoRes, QUALITY, gyro, controls } });
+if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands, renderer, world, reefMs, autoRes, QUALITY, gyro, controls, samchon, tewak } });

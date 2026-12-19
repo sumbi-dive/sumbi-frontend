@@ -18,7 +18,13 @@ export interface SaveData {
   /** 30fps로 배터리 아끼기. null이면 가벼움 화질일 때 켜요 */
   saver: boolean | null;
   /** 마지막으로 고른 모드 (free: 프리다이빙 Lv.1, fun: 펀다이빙) */
-  lastMode: 'free' | 'fun';
+  lastMode: 'free' | 'fun' | 'haenyeo';
+  /** 물질 안내를 본 적 있는지 */
+  haenyeoSeen: boolean;
+  /** 물질로 지금까지 딴 것 (종 id → 개수) */
+  catch: Record<string, number>;
+  /** 물질한 날 수 */
+  mulgilDays: number;
   /** 펀다이빙 안내를 본 적 있는지 */
   funSeen: boolean;
   /** 펀다이빙으로 논 시간 (초) */
@@ -46,6 +52,9 @@ const empty: SaveData = {
   saver: null,
   lastMode: 'free',
   funSeen: false,
+  haenyeoSeen: false,
+  catch: {},
+  mulgilDays: 0,
   funTime: 0,
   sea: 'tropical',
   time: 'day',

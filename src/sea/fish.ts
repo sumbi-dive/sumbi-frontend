@@ -76,7 +76,13 @@ const KIND: Record<string, Kind> = {
   featherstar: 'still',
   cuttlefish: 'wander',
   lobster: 'walk',
+  sora: 'still',
 };
+
+/** 물질로 딸 수 있는 것 */
+export const HARVEST = ['urchin', 'sora'];
+/** 이보다 작으면 놓아줘야 해요 (몸 크기 배율) */
+const SMALL = 0.8;
 
 /** 사는 곳 하나: 가운데(x,z)와 반지름, 머무는 높이(없으면 종의 수심 범위), 놀라면 숨는 곳, 마릿수 비중 */
 interface Spot {
@@ -154,6 +160,7 @@ function spotsOf(id: string): Spot[] {
     case 'spanishdancer': return [spot(-0.8, 2.6, 2), spot(3.5, -4.5, 2.2)];
     case 'featherstar': return [onTop(1), onTop(2), onTop(4), onTop(0)];
     case 'cuttlefish': return [spot(P.x, P.z, 3), onRock(1, 0, 1.2, 1, 2)];
+    case 'sora': return [onTop(2), onTop(4), onTop(1), onTop(3), spot(-2, 1.5, 2)];
     case 'lobster': return [onRock(0, 0, 0, 1, 1.2), onRock(2, 0, 0, 1, 1.2)];
     default: return [spot(0, 0, 6)];
   }
@@ -571,7 +578,43 @@ function lobsterGeometry(sp: FishSpecies, L: number) {
   return mergeParts(parts);
 }
 
+/** 소라: 둥근 몸에 뾰족한 꼭대기, 어깨에 뿔이 두 줄로 돋아요 */
+function shellGeometry(sp: FishSpecies, L: number) {
+  const Lk = sp.look;
+  const body = col(Lk.body);
+  const parts: THREE.BufferGeometry[] = [];
+  const whorl = new THREE.SphereGeometry(1, 12, 9).scale(0.2 * L, 0.16 * L, 0.2 * L).translate(0, 0.14 * L, 0).toNonIndexed();
+  // 나선 줄무늬
+  const wp = whorl.attributes.position;
+  const wc = new Float32Array(wp.count * 3);
+  const c = new THREE.Color();
+  for (let i = 0; i < wp.count; i++) {
+    const x = wp.getX(i) / L;
+    const y = wp.getY(i) / L;
+    const z = wp.getZ(i) / L;
+    c.copy(body).lerp(col(Lk.fin), 0.5 + 0.5 * Math.sin(Math.atan2(z, x) * 2 + y * 40));
+    wc[i * 3] = c.r;
+    wc[i * 3 + 1] = c.g;
+    wc[i * 3 + 2] = c.b;
+  }
+  whorl.setAttribute('color', new THREE.BufferAttribute(wc, 3));
+  parts.push(whorl);
+  parts.push(paint(new THREE.ConeGeometry(0.12 * L, 0.2 * L, 10).translate(0, 0.36 * L, 0).toNonIndexed(), col(Lk.fin)));
+  // 입구 (아래쪽 옆, 밝은 색)
+  parts.push(paint(new THREE.SphereGeometry(1, 8, 6).scale(0.09 * L, 0.06 * L, 0.03 * L).translate(0, 0.07 * L, 0.18 * L).toNonIndexed(), col(Lk.belly)));
+  // 뿔
+  for (const [h, n, len] of [[0.2, 9, 0.13], [0.1, 9, 0.09]] as const) {
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + h * 5;
+      const dir = new THREE.Vector3(Math.cos(a), 0.35, Math.sin(a)).normalize();
+      parts.push(spike(new THREE.Vector3(Math.cos(a) * 0.17 * L, h * L, Math.sin(a) * 0.17 * L), dir, len * L, 0.02 * L, body));
+    }
+  }
+  return mergeParts(parts);
+}
+
 function makeGeometry(sp: FishSpecies, L: number) {
+  if (sp.shape === 'shell') return shellGeometry(sp, L);
   if (sp.shape === 'feather') return featherGeometry(sp, L);
   if (sp.shape === 'cuttle') return cuttleGeometry(sp, L);
   if (sp.shape === 'lobster') return lobsterGeometry(sp, L);
@@ -792,6 +835,9 @@ interface Agent {
   /** 가시복이 부푼 정도 0~1, 부푼 채로 있을 시간 */
   puff: number;
   puffHold: number;
+  /** 물질: 망사리에 담았는지, 작아서 놓아줬는지 */
+  taken?: boolean;
+  released?: boolean;
 }
 
 /** 떼 하나의 상태 */
@@ -907,6 +953,8 @@ class Species {
       let scale = rand(1 - vary, 1 + vary);
       const light = rand(1 - vary * 0.7, 1 + vary * 0.7);
       tint.setRGB(light * rand(0.95, 1.05), light * rand(0.95, 1.05), light * rand(0.95, 1.05));
+      // 성게·소라: 셋 중 하나쯤은 아직 작아요 (물질에서 놓아줘야 해요)
+      if (HARVEST.includes(sp.id)) scale = Math.random() < 0.3 ? rand(0.55, 0.7) : rand(0.95, 1.2);
       if (sp.id === 'anthias' && first) {
         // 무리마다 수컷 한 마리: 더 크고 자줏빛이 짙어요
         scale = 1.3;
@@ -1526,6 +1574,12 @@ export interface FishFocus {
   progress: number;
 }
 
+export interface HarvestTarget {
+  species: FishSpecies;
+  index: number;
+  small: boolean;
+}
+
 export class Fishes {
   readonly group = new THREE.Group();
   readonly species: Species[] = [];
@@ -1565,6 +1619,50 @@ export class Fishes {
     this.updateFocus(dt, camera, under);
   }
 
+  /**
+   * 물질: 손 닿는 곳(1.5m)에서 화면 가운데 가까이 있는 성게·소라.
+   * 작으면 small이 true예요
+   */
+  harvestTarget(camera: THREE.Camera): HarvestTarget | null {
+    camera.getWorldDirection(this.camDir);
+    let best: HarvestTarget | null = null;
+    let bestDot = Math.cos(THREE.MathUtils.degToRad(20));
+    for (const s of this.species) {
+      if (!HARVEST.includes(s.sp.id)) continue;
+      s.agents.forEach((a, i) => {
+        if (a.taken || a.released) return;
+        const v = this.tmp.copy(a.pos).sub(camera.position);
+        v.y += 0.05 * a.scale;
+        const d = v.length();
+        if (d > 1.5 || d < 0.05) return;
+        const dot = v.divideScalar(d).dot(this.camDir);
+        if (dot > bestDot) {
+          bestDot = dot;
+          best = { species: s.sp, index: i, small: a.scale < SMALL };
+        }
+      });
+    }
+    return best;
+  }
+
+  /** 망사리에 담아요 (바닥에서 사라져요) */
+  take(t: HarvestTarget) {
+    const a = this.find(t);
+    if (!a) return;
+    a.taken = true;
+    a.scale = 0;
+  }
+
+  /** 작아서 놓아줬어요. 다시 따라고 하지 않아요 */
+  release(t: HarvestTarget) {
+    const a = this.find(t);
+    if (a) a.released = true;
+  }
+
+  private find(t: HarvestTarget) {
+    return this.species.find((s) => s.sp.id === t.species.id)?.agents[t.index];
+  }
+
   /** 화면 가운데 가까이에서 1.5초 보면 만났어요 */
   private updateFocus(dt: number, camera: THREE.Camera, under: boolean) {
     camera.getWorldDirection(this.camDir);
@@ -1577,6 +1675,7 @@ export class Fishes {
         const maxD = crawler ? 1.7 : s.kind === 'cruise' ? 8 : 2.0 + s.sp.size * 1.4;
         const minDot = Math.cos(THREE.MathUtils.degToRad(crawler ? 16 : 13));
         for (const a of s.agents) {
+          if (a.taken) continue;
           const v = this.tmp.copy(a.pos).sub(camera.position);
           const d = v.length();
           if (d > maxD || d < 0.05) continue;
