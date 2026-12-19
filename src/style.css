@@ -36,7 +36,7 @@ kbd { font: inherit; font-size: 11px; padding: 1px 5px; border: 1px solid curren
 /* 수심 */
 .readout {
   position: absolute;
-  left: 18px;
+  left: max(18px, env(safe-area-inset-left));
   top: max(16px, env(safe-area-inset-top));
   color: #fff;
   text-shadow: 0 1px 8px rgba(0, 0, 0, 0.35);
@@ -60,7 +60,7 @@ kbd { font: inherit; font-size: 11px; padding: 1px 5px; border: 1px solid curren
 
 .top-buttons {
   position: absolute;
-  right: 16px;
+  right: max(16px, env(safe-area-inset-right));
   top: max(16px, env(safe-area-inset-top));
   display: flex;
   gap: 6px;
@@ -75,16 +75,25 @@ kbd { font: inherit; font-size: 11px; padding: 1px 5px; border: 1px solid curren
 
 .kick {
   position: absolute;
-  right: 22px;
-  bottom: max(28px, env(safe-area-inset-bottom));
-  width: 96px;
-  height: 96px;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(26px, env(safe-area-inset-bottom));
+  width: 116px;
+  height: 116px;
   border-radius: 50%;
   background: var(--glass);
   font-weight: 700;
-  font-size: 16px;
+  font-size: 17px;
   touch-action: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
 }
+.kick small { font-size: 10px; font-weight: 500; opacity: 0.6; }
+/* 수면 프로토콜에서는 핀킥이 필요 없어서 버튼을 숨겨요 (프로토콜 버튼과 겹치지 않게) */
+body[data-phase='protocol'] .kick { display: none; }
+.pause-btn { width: 35px; height: 35px; border-radius: 50%; background: var(--glass); font-size: 13px; font-weight: 800; }
 .kick:active { background: #fff; transform: scale(0.96); }
 
 /* 숫자 맞추기 */
@@ -238,7 +247,7 @@ kbd { font: inherit; font-size: 11px; padding: 1px 5px; border: 1px solid curren
 /* 물속 버튼 */
 .actions {
   position: absolute;
-  left: 18px;
+  left: max(18px, env(safe-area-inset-left));
   bottom: max(28px, env(safe-area-inset-bottom));
   display: flex;
   flex-direction: column;
@@ -427,3 +436,30 @@ body[data-phase='protocol'] .hint { bottom: calc(max(70px, env(safe-area-inset-b
 .quality b { display: inline-block; padding: 5px 12px; border-radius: 999px; background: #eef2f3; font-weight: 600; font-size: 13px; }
 .quality input:checked + b { background: var(--ink); color: #fff; }
 .quality em { flex-basis: 100%; font-style: normal; font-weight: 400; font-size: 12px; color: var(--ink-soft); }
+
+/* 폰 세로 화면: 킥 버튼 자리를 비우고, 알림은 수심 숫자 아래로 */
+@media (max-width: 600px) {
+  .tune-toggle .long { display: none; }
+  .toasts { top: calc(max(16px, env(safe-area-inset-top)) + 84px); left: 16px; right: 16px; width: auto; }
+  .toast:not(:nth-last-child(-n + 2)) { display: none; }
+  .breath { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 136px); }
+  .ring { width: 112px; height: 112px; }
+  .circle { width: 108px; height: 108px; }
+  body[data-phase='breathe'] .hint { bottom: calc(max(26px, env(safe-area-inset-bottom)) + 136px + 225px); }
+}
+/* 폰 가로 화면: 위아래가 좁아서 숨 원과 버튼을 줄여요 */
+@media (max-height: 500px) {
+  .depth b { font-size: 34px; }
+  .kick { width: 100px; height: 100px; }
+  .breath { bottom: max(14px, env(safe-area-inset-bottom)); gap: 6px; }
+  .ring { width: 92px; height: 92px; }
+  .circle { width: 88px; height: 88px; }
+  .go { padding: 9px 20px; }
+  body[data-phase='breathe'] .hint { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 175px); }
+  .protocol { bottom: max(14px, env(safe-area-inset-bottom)); }
+  body[data-phase='protocol'] .hint { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 160px); }
+  /* 알림은 가장 최근 것 하나만, 작게 */
+  .toasts { width: 280px; }
+  .toast:not(:last-child) { display: none; }
+  .toast .body { font-size: 12px; line-height: 1.4; }
+}

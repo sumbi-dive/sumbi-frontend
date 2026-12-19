@@ -15,6 +15,8 @@ export class AutoResolution {
     private renderer: THREE.WebGLRenderer,
     private max: number,
     private min: number,
+    /** 목표 fps (배터리 아끼기면 30) */
+    public target = 60,
   ) {
     this.ratio = Math.min(window.devicePixelRatio, max);
     renderer.setPixelRatio(this.ratio);
@@ -34,11 +36,11 @@ export class AutoResolution {
     if (this.window < 2) return;
     const avg = this.sum / this.frames;
     this.sum = this.frames = this.window = 0;
-    if (avg > 1 / 45 && this.ratio > this.min) {
-      // 45fps보다 느리면 낮춰요
+    if (avg > 1.33 / this.target && this.ratio > this.min) {
+      // 목표의 3/4보다 느리면 낮춰요 (60이면 45fps)
       this.set(this.ratio - 0.25);
       this.calm = 0;
-    } else if (avg < 1 / 58) {
+    } else if (avg < 1.04 / this.target) {
       // 2초씩 다섯 번 연속 넉넉하면 한 단계 올려요
       if (++this.calm >= 5 && this.ratio < Math.min(window.devicePixelRatio, this.max)) {
         this.set(this.ratio + 0.25);

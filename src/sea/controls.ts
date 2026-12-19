@@ -1,7 +1,8 @@
 /**
  * 입력
  * - PC: 화면을 누르면 마우스가 잠기고, 마우스로 둘러봐요. 왼쪽 버튼이나 스페이스를 누르고 있으면 핀킥. Esc로 풀어요
- * - 모바일: 한 손가락으로 끌어서 둘러보고, 오른쪽 아래 버튼을 누르고 있으면 핀킥
+ * - 모바일: 한 손가락으로 끌어서 둘러보고, 화면 오른쪽 절반(또는 킥 버튼)을 누르고 있으면 핀킥.
+ *   오른쪽을 누른 엄지를 그대로 끌면 킥하면서 둘러볼 수도 있어요
  */
 export interface ControlHandlers {
   look(dx: number, dy: number): void;
@@ -20,6 +21,8 @@ export class Controls {
   private keyKick = false;
   private mouseKick = false;
   private touchKick = false;
+  private buttonKick = false;
+  private kickTouch: number | null = null;
   private lookTouch: { id: number; x: number; y: number } | null = null;
 
   constructor(private canvas: HTMLCanvasElement, kickButton: HTMLElement, private on: ControlHandlers) {
@@ -72,15 +75,22 @@ export class Controls {
       }
     });
     window.addEventListener('blur', () => {
-      this.keyKick = this.mouseKick = this.touchKick = false;
+      this.keyKick = this.mouseKick = this.touchKick = this.buttonKick = false;
+      this.kickTouch = null;
+      this.lookTouch = null;
       this.sync();
     });
 
     // 모바일 터치
     canvas.addEventListener('touchstart', (e) => {
-      if (this.lookTouch) return;
-      const t = e.changedTouches[0];
-      this.lookTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
+      for (const t of Array.from(e.changedTouches)) {
+        if (!this.lookTouch) this.lookTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
+        if (this.kickTouch === null && t.clientX > window.innerWidth / 2) {
+          this.kickTouch = t.identifier;
+          this.touchKick = true;
+          this.sync();
+        }
+      }
     }, { passive: true });
     canvas.addEventListener('touchmove', (e) => {
       for (const t of Array.from(e.changedTouches)) {
@@ -95,6 +105,11 @@ export class Controls {
     const endLook = (e: TouchEvent) => {
       for (const t of Array.from(e.changedTouches)) {
         if (this.lookTouch && t.identifier === this.lookTouch.id) this.lookTouch = null;
+        if (t.identifier === this.kickTouch) {
+          this.kickTouch = null;
+          this.touchKick = false;
+          this.sync();
+        }
       }
     };
     canvas.addEventListener('touchend', endLook);
@@ -103,11 +118,11 @@ export class Controls {
     kickButton.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       kickButton.setPointerCapture(e.pointerId);
-      this.touchKick = true;
+      this.buttonKick = true;
       this.sync();
     });
     const endKick = () => {
-      this.touchKick = false;
+      this.buttonKick = false;
       this.sync();
     };
     kickButton.addEventListener('pointerup', endKick);
@@ -145,6 +160,6 @@ export class Controls {
   }
 
   private sync() {
-    this.on.kick(this.keyKick || this.mouseKick || this.touchKick);
+    this.on.kick(this.keyKick || this.mouseKick || this.touchKick || this.buttonKick);
   }
 }

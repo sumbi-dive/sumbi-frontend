@@ -1,7 +1,7 @@
 import { FISH, LEVELS, RULES, fishById, ruleById } from '../data';
 import type { DiveSummary } from '../dive/flow';
 import { t } from '../i18n';
-import { QUALITY } from '../quality';
+import { QUALITY, saverOn } from '../quality';
 import { persist, save } from '../save';
 import { fishIcon } from './fishIcon';
 
@@ -40,6 +40,12 @@ export class Menu {
       if (input.dataset.set === 'guide') {
         save.guide = input.checked;
         persist();
+      }
+      if (input.dataset.set === 'gyro' || input.dataset.set === 'saver') {
+        save[input.dataset.set] = input.checked;
+        persist();
+        // 기울이기는 아이폰에서 누른 순간에 허락을 받아야 해서, 바로 알려요
+        window.dispatchEvent(new CustomEvent('sumbi:setting', { detail: input.dataset.set }));
       }
       if (input.name === 'quality') {
         // 산호초를 처음에 한 번 만들어 두는 거라, 바꾸면 다시 불러요
@@ -97,7 +103,7 @@ export class Menu {
   private home() {
     const lv = LEVELS[0];
     const controls = this.touch
-      ? '<li><b>둘러보기</b> 화면을 한 손가락으로 끌기</li><li><b>숨·핀킥</b> 오른쪽 아래 버튼을 누르고 있기</li>'
+      ? '<li><b>둘러보기</b> 폰을 기울이거나 화면을 한 손가락으로 끌기</li><li><b>숨·핀킥</b> 화면 오른쪽 절반 아무 데나 누르고 있기</li><li><b>멈추기</b> 오른쪽 위 Ⅱ</li>'
       : '<li><b>둘러보기</b> 마우스 움직이기</li><li><b>숨·핀킥</b> 스페이스를 누르고 있기</li><li><b>입수</b> Enter · <b>이퀄라이징</b> E · <b>손목 보기</b> Q · <b>멈추기</b> Esc</li>';
     const stats = save.dives
       ? `<div class="stats">
@@ -118,6 +124,12 @@ export class Menu {
         <button data-go="rules">${t('menu.rules')} <em>${save.rules.length}/${RULES.length}</em></button>
       </div>
       <label class="switch"><input type="checkbox" data-set="guide" ${save.guide ? 'checked' : ''} /><span></span>안내 자막<em>화면 아래 "지금 할 일" 한 줄 · 위험 신호는 꺼도 보여요</em></label>
+      ${
+        this.touch
+          ? `<label class="switch"><input type="checkbox" data-set="gyro" ${save.gyro ? 'checked' : ''} /><span></span>기울여 둘러보기<em>폰을 돌리면 시선도 돌아요 · 아이폰은 처음에 허락을 물어봐요</em></label>`
+          : ''
+      }
+      <label class="switch"><input type="checkbox" data-set="saver" ${saverOn() ? 'checked' : ''} /><span></span>배터리 아끼기<em>1초에 30번만 그려요 · 가벼움 화질에선 처음부터 켜져 있어요</em></label>
       <div class="quality">
         <span>화질</span>
         ${(['auto', 'high', 'light'] as const)

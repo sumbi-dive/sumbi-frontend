@@ -76,6 +76,12 @@ export class SoundEngine {
     return this.ctx?.state === 'running';
   }
 
+  /** 화면이 숨겨지면 쉬고, 돌아오면 다시 (아직 시작 전이면 아무것도 안 해요) */
+  setSuspended(off: boolean) {
+    if (!this.ctx) return;
+    void (off ? this.ctx.suspend() : this.ctx.resume());
+  }
+
   /** 브라우저 정책상 사용자가 처음 누를 때 시작해야 해요 */
   start() {
     if (this.ctx) {

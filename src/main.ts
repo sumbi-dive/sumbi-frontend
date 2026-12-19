@@ -14,14 +14,15 @@ import { BUBBLE_VENT, SEABED_DEPTH, SeaScene } from './sea/scene';
 import { Splash } from './sea/splash';
 import { loadTuning } from './sea/tuning';
 import { AutoResolution } from './sea/autoRes';
-import { QUALITY } from './quality';
+import { QUALITY, saverOn } from './quality';
+import { Gyro } from './sea/gyro';
 import { MaskFrame } from './ui/mask';
 import { loadHuman } from './sea/human';
 import { summaryView } from './ui/menu';
 import { Overlay } from './ui/overlay';
 import './style.css';
 
-// 7-1단계: 첫 화면 메뉴 · 안전 안내 · 도감 · 수칙 노트 · 다이빙마다 "오늘 본 바다" 요약
+// 8단계: 화질 모드 · 로딩 · 폰 기울여 둘러보기 · 오른쪽 절반 핀킥 · 30fps 아끼기
 
 const tuning = loadTuning();
 const touch = isTouch();
@@ -70,6 +71,9 @@ const hud = new Hud(
       flow.begin();
     }
     if (touch) {
+      // 아이폰은 이 누른 순간에만 기울이기 허락을 물을 수 있어요
+      if (save.gyro) void gyro.enable();
+      gyro.reset();
       running = true;
       hud.showIntro(false);
     } else {
@@ -131,6 +135,23 @@ window.addEventListener('keyup', (e) => {
   if (e.code === 'KeyQ') overlay.setWrist(false);
 });
 
+// 폰 기울여 둘러보기
+const gyro = new Gyro((dy, dp) => running && !overlay.paused && body.turn(dy, dp));
+window.addEventListener('sumbi:setting', (e) => {
+  const name = (e as CustomEvent<string>).detail;
+  if (name === 'gyro') {
+    if (save.gyro) void gyro.enable();
+    else gyro.disable();
+  }
+  if (name === 'saver') autoRes.target = saverOn() ? 30 : 60;
+});
+// 터치에서 멈추기: 메뉴로 돌아가요
+hud.pauseButton.addEventListener('click', () => {
+  running = false;
+  flow.hold(false);
+  hud.showIntro(true, true);
+});
+
 const controls = new Controls(renderer.domElement, hud.kickButton, {
   look: (dx, dy) => running && body.look(dx, dy, tuning),
   kick: (on) => flow.hold(running && on),
@@ -146,20 +167,31 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  world.setViewport(window.innerHeight, tuning.fov);
+  lastFov = -1; // 세로·가로가 바뀌면 시야각도 다시 맞춰요
 });
 
 const clock = new THREE.Clock();
 let wasUnder = false;
 let lastCross = -10;
-let lastFov = tuning.fov;
-renderer.setAnimationLoop(() => {
+let lastFov = -1;
+autoRes.target = saverOn() ? 30 : 60;
+// 다른 탭·앱으로 가면 소리도 쉬어요 (화면은 브라우저가 알아서 멈춰요)
+document.addEventListener('visibilitychange', () => {
+  sound.setSuspended(document.hidden);
+  gyro.reset();
+});
+let lastDraw = 0;
+renderer.setAnimationLoop((now: number) => {
+  const active = running && !overlay.paused;
+  // 배터리 아끼기면 1초에 30번, 메뉴·카드가 떠 있으면 1초에 10번만 그려요
+  const fps = !active ? 10 : saverOn() ? 30 : 0;
+  if (fps && now - lastDraw < 1000 / fps - 4) return;
+  lastDraw = now;
   // 탭을 오래 비웠다 돌아와도 한 번에 튀지 않게
   const raw = clock.getDelta();
   const dt = Math.min(raw, 0.05);
-  if (running && !document.hidden) autoRes.update(raw);
+  if (active && !document.hidden) autoRes.update(raw);
   const time = clock.elapsedTime;
-  const active = running && !overlay.paused;
   if (active) {
     flow.update(dt);
     body.update(dt, tuning);
@@ -168,9 +200,9 @@ renderer.setAnimationLoop(() => {
   }
   hands.update(active ? dt : 0, flow.handsState());
   body.applyTo(camera, tuning, time);
-  if (lastFov !== tuning.fov) {
-    lastFov = tuning.fov;
-    world.setViewport(window.innerHeight, tuning.fov);
+  if (lastFov !== camera.fov) {
+    lastFov = camera.fov;
+    world.setViewport(window.innerHeight, camera.fov);
   }
   world.update(camera, time, tuning);
 
@@ -220,4 +252,4 @@ Promise.race([Promise.all([drawn, loadHuman()]), new Promise((r) => setTimeout(r
 });
 
 // 개발 중에만: 콘솔에서 위치를 바로 옮겨 확인할 수 있게 (예: __sumbi.body.position.y = -5)
-if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands, renderer, world, reefMs, autoRes, QUALITY } });
+if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands, renderer, world, reefMs, autoRes, QUALITY, gyro, controls } });

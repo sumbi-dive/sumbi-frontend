@@ -73,6 +73,14 @@ export class DiverBody {
     }
   }
 
+  /** 각도로 바로 돌리기 (폰 기울이기). 위아래는 끝까지 가지 않게 막아요 */
+  turn(dYaw: number, dPitch: number) {
+    this.yaw += dYaw;
+    if (this.pitchTarget === null) {
+      this.pitch = THREE.MathUtils.clamp(this.pitch + dPitch, -Math.PI / 2 + 0.02, Math.PI / 2 - 0.02);
+    }
+  }
+
   /** 몸이 움찔해요 (횡격막 수축) */
   jolt(amount = 1) {
     this.shake = Math.max(this.shake, amount);
@@ -172,7 +180,12 @@ export class DiverBody {
       this.yaw,
       Math.sin(this.kickPhase) * 0.008 * bob + Math.sin(time * 40) * jolt * 0.01,
     );
-    const fov = t.fov + this.fovOffset;
+    let fov = t.fov + this.fovOffset;
+    // 세로 화면은 좌우가 너무 좁아져요. 좌우 시야가 정사각 화면만큼은 나오게 세로 각도를 넓혀요 (최대 100도)
+    if (camera.aspect < 1) {
+      const half = THREE.MathUtils.degToRad(fov / 2);
+      fov = Math.min(100, THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(half) / camera.aspect)));
+    }
     if (Math.abs(camera.fov - fov) > 0.01) {
       camera.fov = fov;
       camera.updateProjectionMatrix();

@@ -66,5 +66,8 @@ export function detectMode(): QualityMode {
   return 'high';
 }
 
+/** 30fps로 아끼기가 켜져 있는지 */
+export const saverOn = () => save.saver ?? QUALITY.mode === 'light';
+
 const mode: QualityMode = save.quality === 'auto' ? detectMode() : save.quality;
 export const QUALITY: Quality = { mode, ...PRESETS[mode] };

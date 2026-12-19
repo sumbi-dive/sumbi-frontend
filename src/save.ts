@@ -13,6 +13,10 @@ export interface SaveData {
   guide: boolean;
   /** 화질: auto면 기기를 보고 골라요 */
   quality: 'auto' | 'high' | 'light';
+  /** 폰을 기울여 둘러보기 (터치 기기) */
+  gyro: boolean;
+  /** 30fps로 배터리 아끼기. null이면 가벼움 화질일 때 켜요 */
+  saver: boolean | null;
   muted: boolean;
   minutes: number;
 }
@@ -26,6 +30,8 @@ const empty: SaveData = {
   safetySeen: false,
   guide: true,
   quality: 'auto',
+  gyro: true,
+  saver: null,
   muted: false,
   minutes: 5,
 };

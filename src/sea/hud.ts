@@ -11,6 +11,8 @@ const mmss = (s: number) => {
 /** 화면 위 정보: 수심, 첫 화면 메뉴, 숫자 맞추기 패널, 모바일 핀킥 버튼 */
 export class Hud {
   readonly kickButton: HTMLElement;
+  /** 터치에서 메뉴로 돌아가는 버튼 */
+  readonly pauseButton: HTMLElement;
   private depthEl: HTMLElement;
   private timeEl: HTMLElement;
   private speedEl: HTMLElement;
@@ -32,9 +34,10 @@ export class Hud {
       <p class="hint" data-el="hint"><kbd class="key" data-el="hintKey"></kbd><span data-el="hintText"></span></p>
       <div class="top-buttons">
         <button class="sound-toggle" data-el="soundToggle" aria-label="소리 켜기/끄기">소리 켜짐</button>
-        <button class="tune-toggle" data-el="tuneToggle">숫자 맞추기${touch ? '' : ' <kbd>T</kbd>'}</button>
+        <button class="tune-toggle" data-el="tuneToggle">숫자<span class="long"> 맞추기</span>${touch ? '' : ' <kbd>T</kbd>'}</button>
+        <button class="pause-btn ${touch ? '' : 'hidden'}" data-el="pause" aria-label="멈추기">Ⅱ</button>
       </div>
-      <button class="kick ${touch ? '' : 'hidden'}" data-el="kick">누르기</button>
+      <button class="kick ${touch ? '' : 'hidden'}" data-el="kick">누르기<small>오른쪽 아무 데나</small></button>
 
       <div class="panel hidden" data-el="panel">
         <header><b>숫자 맞추기</b><button data-el="reset">처음 값으로</button></header>
@@ -57,6 +60,7 @@ export class Hud {
     this.hintText = el('hintText');
     this.panel = el('panel');
     this.kickButton = el('kick');
+    this.pauseButton = el('pause');
 
     this.menu = new Menu(root, touch, onStart);
     el('tuneToggle').addEventListener('click', () => this.toggleTuning());
