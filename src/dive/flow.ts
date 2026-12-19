@@ -52,8 +52,14 @@ export interface DiveSummary {
 const INHALE = 4;
 const EXHALE = 6;
 const FIRST_CYCLES = 3;
-/** 이만큼 내려가면 귀가 아파요 (m) */
-const EAR_LIMIT = 1.4;
+/**
+ * 귀 속 공기가 이만큼(14%) 눌리면 아파요.
+ * 물은 10m마다 1기압씩 늘어서, 수면 근처는 약 1.6m, 5m에선 약 2.4m, 9m에선 약 3.1m 내려가면 아파요.
+ * 얕을수록 압력이 빨리 변해서 자주 해야 하는 실제 원리를 따라요
+ */
+const EAR_LIMIT = 0.14;
+/** 수심 d(m)에서의 압력 (기압) */
+const pressure = (d: number) => 1 + Math.max(0, d) / 10;
 /** 가만히 있을 때 숨이 바닥나기까지 (초) */
 const O2_SECONDS = 58;
 /** 이 아래로 숨이 줄면 횡격막 수축이 와요 */
@@ -215,7 +221,9 @@ export class DiveFlow {
   }
 
   get ear() {
-    return Math.max(0, this.body.depth - this.eqBase) / EAR_LIMIT;
+    // 마지막으로 이퀄라이징한 깊이의 압력에 맞춰진 귀 속 공기가 지금 얼마나 눌렸는지
+    const squeeze = 1 - pressure(this.eqBase) / pressure(this.body.depth);
+    return Math.max(0, squeeze) / EAR_LIMIT;
   }
 
   get ready() {
