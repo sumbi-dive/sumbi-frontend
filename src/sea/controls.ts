@@ -1,3 +1,4 @@
+import { typing } from '../ui/overlay';
 /**
  * 입력
  * - PC: 화면을 누르면 마우스가 잠기고, 마우스로 둘러봐요. 왼쪽 버튼이나 스페이스를 누르고 있으면 핀킥. Esc로 풀어요
@@ -59,7 +60,7 @@ export class Controls {
 
     // 키보드
     window.addEventListener('keydown', (e) => {
-      if (e.repeat) return;
+      if (e.repeat || typing(e)) return;
       if (e.code === 'Space') {
         e.preventDefault();
         this.keyKick = true;

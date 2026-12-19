@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { SoundEngine } from '../audio/sound';
 import { ruleById } from '../data';
+import { journey, reach } from '../journey';
 import { learnRule, persist, recordDive, save } from '../save';
 import { DiverBody, FLOAT_EYE } from '../sea/diver';
 import type { Buddy } from '../sea/buddy';
@@ -163,6 +164,7 @@ export class DiveFlow {
     }
     this.body.neutral = false;
     this.buddy.appear(this.body);
+    reach(1);
     this.enterBreathe(FIRST_CYCLES, 0);
     this.learn('buddy');
     this.ui.toast('해솔', '오늘 버디는 나예요', '내가 수면에서 지켜볼게요. 준비되면 OK 사인 보낼게요.');
@@ -208,6 +210,7 @@ export class DiveFlow {
     this.diveTime = 0;
     this.fishAtGo = save.fish.length;
     this.setPhase('fun');
+    journey.funDives++;
     if (!save.funSeen) {
       save.funSeen = true;
       persist();
@@ -232,6 +235,8 @@ export class DiveFlow {
     if (this.phase !== 'breathe' || !this.ready || this.paused) return;
     this.quality = this.totalTime > 0 ? this.syncTime / this.totalTime : 0.5;
     this.setPhase('dive');
+    reach(2);
+    journey.dives++;
     this.maskOn = true;
     // 덕다이브: 고개를 숙이며 물속으로
     const b = this.body;
@@ -287,6 +292,8 @@ export class DiveFlow {
     this.ui.updateProtocol(this.protocolDone, this.protocolLeft);
     if (this.protocolDone.length === PROTOCOL_STEPS.length) {
       const inTime = this.protocolLeft > 0;
+      reach(5);
+      if (!inTime) journey.lateProtocol++;
       this.ui.toast('수면 프로토콜', inTime ? '화이트카드 · 잘 올라왔어요' : '조금 늦었지만 괜찮아요. 다음엔 바로 숨부터 쉬어요');
       this.learn('surface-protocol');
       this.buddy.ok();
@@ -413,6 +420,7 @@ export class DiveFlow {
       this.presses = [];
       this.cycles = 0;
       this.cycleT = 0;
+      journey.hyper++;
       this.learn('no-hyperventilation', true);
     }
 
@@ -434,6 +442,7 @@ export class DiveFlow {
     this.diveTime += dt;
     const depth = b.depth;
     if (depth > 0.4) this.wentUnder = true;
+    if (depth >= PLATE_DEPTH - 0.6) reach(3);
     this.maxDepth = Math.max(this.maxDepth, depth);
 
     // 귀 압력: 올라가면 저절로 풀려요
@@ -441,6 +450,7 @@ export class DiveFlow {
     const ear = this.ear;
     if (ear >= 1 && !this.pain) {
       this.pain = true;
+      journey.pains++;
       this.learn('pain-stop');
     }
     b.blockDown = this.pain;
@@ -495,6 +505,7 @@ export class DiveFlow {
     b.kicking = false;
     b.pitchTarget = -0.1;
     this.setPhase('protocol');
+    reach(4);
     this.buddy.comeInFront(b);
     this.protocolLeft = PROTOCOL_SECONDS;
     this.protocolDone = [];
@@ -511,6 +522,7 @@ export class DiveFlow {
   }
 
   private startBlackout() {
+    journey.blackouts++;
     this.setPhase('blackout');
     this.blackoutT = 0;
     this.rescue = 'fade';

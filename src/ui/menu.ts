@@ -3,6 +3,7 @@ import type { DiveMode, DiveSummary, FunSummary } from '../dive/flow';
 import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
 import { persist, save } from '../save';
+import { openFeedback } from './feedback';
 import { fishIcon } from './fishIcon';
 
 /**
@@ -99,6 +100,10 @@ export class Menu {
       this.on.start(this.pendingMode);
       return;
     }
+    if (action === 'feedback') {
+      openFeedback();
+      return;
+    }
     if (action === 'end-fun') {
       this.on.endFun();
       return;
@@ -167,7 +172,8 @@ export class Menu {
           <li><b>내려가기</b> 조금 내려갈 때마다 이퀄라이징. 바닥 플레이트는 10m</li>
           <li><b>올라오기</b> 배가 꿀렁이면 돌아갈 때. 수면에선 후크 호흡 → 마스크 → OK</li>
         </ul>
-      </details>`;
+      </details>
+      <button class="fb-link" data-go="feedback">의견 남기기</button>`;
   }
 
   /** 시작 버튼: 처음엔 두 모드 중에 고르고, 멈췄을 때는 이어서 하기와 모드 바꾸기 */

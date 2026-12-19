@@ -15,11 +15,13 @@ import { Splash } from './sea/splash';
 import { loadTuning } from './sea/tuning';
 import { AutoResolution } from './sea/autoRes';
 import { QUALITY, saverOn } from './quality';
+import { sampleFrame } from './journey';
 import { Gyro } from './sea/gyro';
 import { MaskFrame } from './ui/mask';
+import { openFeedback } from './ui/feedback';
 import { loadHuman } from './sea/human';
 import { funSummaryView, summaryView } from './ui/menu';
-import { Overlay } from './ui/overlay';
+import { Overlay, typing } from './ui/overlay';
 import './style.css';
 
 // 8단계: 화질 모드 · 로딩 · 폰 기울여 둘러보기 · 오른쪽 절반 핀킥 · 30fps 아끼기
@@ -118,16 +120,21 @@ const flow = new DiveFlow(body, sound, splash, overlay, buddy);
 // 다이빙을 마치면 오늘 본 바다를 보여줘요
 flow.onDiveEnd = (s) => {
   const v = summaryView(s);
-  const box = document.createElement('div');
-  box.innerHTML = v.html;
+  const box = summaryBox(v.html);
   overlay.sheet(v.kicker, v.title, box, '쉬러 가기', undefined, 'summary');
 };
+/** 요약 카드 내용 + 맨 아래 "의견 남기기" (막 끝냈을 때가 가장 잘 기억나요) */
+function summaryBox(html: string) {
+  const box = document.createElement('div');
+  box.innerHTML = `${html}<button type="button" class="fb-open">의견 남기기 · 1분이면 돼요</button>`;
+  box.querySelector('.fb-open')!.addEventListener('click', () => openFeedback());
+  return box;
+}
 // 펀다이빙을 끝내면 오늘 만난 친구를 보여주고 첫 화면으로
 flow.onFunEnd = (s) => {
   running = false;
   const v = funSummaryView(s);
-  const box = document.createElement('div');
-  box.innerHTML = v.html;
+  const box = summaryBox(v.html);
   overlay.sheet(v.kicker, v.title, box, '처음으로', () => hud.showIntro(true), 'summary');
 };
 
@@ -144,7 +151,7 @@ const fishes = new Fishes(
 world.scene.add(fishes.group);
 
 window.addEventListener('keydown', (e) => {
-  if (e.repeat || !running || overlay.paused) return;
+  if (e.repeat || !running || overlay.paused || typing(e)) return;
   if (e.key === 'Enter') flow.go();
   else if (e.code === 'KeyE') flow.equalize();
   else if (e.code === 'KeyQ' && (flow.phase === 'dive' || flow.phase === 'fun')) overlay.setWrist(true);
@@ -210,6 +217,7 @@ renderer.setAnimationLoop((now: number) => {
   const raw = clock.getDelta();
   const dt = Math.min(raw, 0.05);
   if (active && !document.hidden) autoRes.update(raw);
+  if (active && !document.hidden) sampleFrame(raw);
   const time = clock.elapsedTime;
   if (active) {
     flow.update(dt);

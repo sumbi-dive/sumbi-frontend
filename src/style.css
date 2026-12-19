@@ -479,3 +479,27 @@ body[data-phase='protocol'] .hint { bottom: calc(max(70px, env(safe-area-inset-b
   .modes { grid-template-columns: 1fr; }
 }
 body.menu-open .actions, body.menu-open .kick, body.menu-open .hint, body.menu-open .breath, body.menu-open .protocol { visibility: hidden; }
+
+/* 의견 남기기 */
+.fb-open { display: block; width: 100%; margin-top: 14px; padding: 12px; border-radius: 14px; background: #e6f4f6; color: #0f6f68; font-weight: 700; }
+.fb-link { display: block; margin: 12px auto 0; padding: 6px 10px; background: none; font-size: 13px; font-weight: 600; color: var(--ink-soft); text-decoration: underline; text-underline-offset: 3px; }
+.overlay-card.feedback { z-index: 5; }
+.fb { width: min(440px, 100%); }
+.fb h2 { margin: 4px 0 6px; }
+.fb .q { margin: 14px 0 6px; font-size: 14px; font-weight: 700; }
+.fb textarea { width: 100%; box-sizing: border-box; padding: 10px 12px; border: 1px solid #d7dfe2; border-radius: 12px; font: inherit; font-size: 15px; resize: vertical; background: #fbfcfc; }
+.fb textarea:focus { outline: 2px solid #2ec4b6; border-color: transparent; }
+.chips-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips-row label { cursor: pointer; }
+.chips-row input { position: absolute; opacity: 0; pointer-events: none; }
+.chips-row b { display: inline-block; padding: 7px 14px; border-radius: 999px; background: #eef2f3; font-weight: 600; font-size: 14px; }
+.chips-row input:checked + b { background: var(--ink); color: #fff; }
+.fb .info { margin-top: 14px; font-size: 12px; color: var(--ink-soft); }
+.fb .info summary { cursor: pointer; }
+.fb .info pre { margin: 6px 0 0; padding: 10px; border-radius: 10px; background: #f1f4f5; white-space: pre-wrap; font: 11.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; user-select: text; -webkit-user-select: text; }
+.fb-msg { min-height: 18px; margin: 10px 0 0; font-size: 13px; font-weight: 600; color: #0f6f68; }
+.fb-btns { display: flex; gap: 8px; margin-top: 8px; }
+.fb-btns .fb-close { flex: 0 0 90px; border-radius: 16px; background: #eef2f3; font-weight: 700; }
+.fb-btns .start { flex: 1; }
+.fb-btns .start:disabled { opacity: 0.5; }
+.fb-note { margin: 8px 0 0; font-size: 12px; color: var(--ink-soft); text-align: center; }

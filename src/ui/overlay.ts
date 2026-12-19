@@ -22,6 +22,12 @@ export const PROTOCOL_LABEL: Record<string, string> = {
   ok: 'OK 사인',
 };
 
+/** 글 쓰는 칸에서 누른 키인지 (게임 키로 받지 않아요) */
+export const typing = (e: KeyboardEvent) => {
+  const t = e.target as HTMLElement | null;
+  return !!t && (t.tagName === 'TEXTAREA' || t.tagName === 'INPUT' || t.isContentEditable);
+};
+
 const h = (html: string) => {
   const t = document.createElement('template');
   t.innerHTML = html.trim();
@@ -194,7 +200,8 @@ export class Overlay {
     e.querySelector('.kicker')!.textContent = kicker;
     e.querySelector('h2')!.textContent = title;
     e.querySelector('.bodies')!.appendChild(content);
-    const btn = e.querySelector('button')!;
+    // 내용 안에도 버튼이 있을 수 있어서 (의견 남기기), 카드 맨 아래 버튼을 콕 집어요
+    const btn = e.querySelector<HTMLButtonElement>('.card > button.start')!;
     btn.textContent = button;
     document.getElementById('hud')!.appendChild(e);
     if (this.openCount++ === 0) this.on.onPause(true);
@@ -205,6 +212,7 @@ export class Overlay {
       onClose?.();
     };
     const onKey = (k: KeyboardEvent) => {
+      if (typing(k)) return;
       if (k.key === 'Enter') {
         k.preventDefault();
         k.stopImmediatePropagation();
