@@ -1,4 +1,5 @@
 import { QUALITY, saverOn } from './quality';
+import { SEA } from './seas';
 import { save } from './save';
 
 /**
@@ -50,6 +51,6 @@ export function playInfo() {
     `귀 통증 ${journey.pains} · 블랙아웃 ${journey.blackouts} · 몰아쉬기 ${journey.hyper} · 프로토콜 늦음 ${journey.lateProtocol}`,
     `누적: 다이빙 ${save.dives}번 · 최고 ${save.maxDepth.toFixed(1)}m · 도감 ${save.fish.length} · 수칙 ${save.rules.length} · 펀다이빙 ${Math.round(save.funTime / 60)}분`,
     `기기: ${deviceKind()} · 화면 ${window.innerWidth}×${window.innerHeight} · 화질 ${QUALITY.mode}${saverOn() ? ' (30fps)' : ''} · 약 ${Math.round(journey.fps)}fps`,
-    `설정: 안내 자막 ${save.guide ? '켬' : '끔'}${window.matchMedia('(pointer: coarse)').matches ? ` · 기울이기 ${save.gyro ? '켬' : '끔'}` : ''}`,
+    `설정: 바다 ${SEA.name} · 안내 자막 ${save.guide ? '켬' : '끔'}${window.matchMedia('(pointer: coarse)').matches ? ` · 기울이기 ${save.gyro ? '켬' : '끔'}` : ''}`,
   ].join('\n');
 }

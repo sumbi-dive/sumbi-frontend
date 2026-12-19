@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { FISH, type FishSpecies } from '../data';
+import { FISH, livesIn, type FishSpecies } from '../data';
+import { SEA } from '../seas';
 import type { DiverBody } from './diver';
 import { CHROMIS_HIDE, CORAL_SPOTS, PINNACLE, ROCKS, bedHeight, pushOut } from './reef';
 import { PILLAR, SEABED_DEPTH } from './scene';
@@ -1109,12 +1110,14 @@ export class Fishes {
   private tmp = new THREE.Vector3();
 
   constructor(private isMet: (id: string) => boolean, private onMeet: (sp: FishSpecies) => void) {
+    // 고른 바다에 사는 물고기만 나와요
     for (const sp of FISH) {
+      if (!livesIn(sp, SEA.id)) continue;
       const s = new Species(sp);
       this.species.push(s);
       this.group.add(s.mesh);
     }
-    this.group.add(createAnemone());
+    if (this.species.some((s) => s.kind === 'anemone')) this.group.add(createAnemone());
   }
 
   update(dt: number, time: number, diver: DiverBody, camera: THREE.Camera) {

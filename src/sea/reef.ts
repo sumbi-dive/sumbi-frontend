@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import type { CoralKind } from '../data';
+import { SEA } from '../seas';
 import { QUALITY } from '../quality';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { PILLAR, SEABED_DEPTH } from './scene';
@@ -310,14 +312,9 @@ function pinnacleGeometry() {
 }
 
 // ── 산호 종류와 색 ────────────────────────────────────
-type CoralKind = 'branch' | 'table' | 'brain' | 'finger' | 'fan';
-const PALETTE: Record<CoralKind, string[]> = {
-  branch: ['#d9a0c8', '#9ad8cf', '#e9c27d', '#a8b8e8', '#f0a9a0'],
-  table: ['#b9a07a', '#8fb88a', '#c7b48a'],
-  brain: ['#c9b27c', '#9fbf7f', '#d79a6e'],
-  finger: ['#f2b8c6', '#c7e6a5', '#f0d58c', '#e8c4f2'],
-  fan: ['#d94f7c', '#e07a3c', '#c35bd1', '#e8a23a'],
-};
+// 바다마다 다른 색과 섞는 비율 (seas.json)
+const PALETTE: Record<CoralKind, string[]> = SEA.coral;
+const MIX_ORDER: CoralKind[] = ['branch', 'finger', 'brain', 'table', 'fan'];
 
 interface Placement {
   kind: CoralKind;
@@ -342,10 +339,11 @@ export function createReef() {
   };
   const randomKind = (): CoralKind => {
     const x = R();
-    if (x < 0.36) return 'branch';
-    if (x < 0.52) return 'finger';
-    if (x < 0.68) return 'brain';
-    if (x < 0.84) return 'table';
+    let acc = 0;
+    for (const k of MIX_ORDER) {
+      acc += SEA.coralMix[k];
+      if (x < acc) return k;
+    }
     return 'fan';
   };
   const scaleOf = (k: CoralKind) => (k === 'table' ? rand(0.8, 1.6) : k === 'fan' ? rand(0.8, 1.4) : k === 'branch' ? rand(1.2, 2.3) : rand(1.0, 1.9));
@@ -357,10 +355,10 @@ export function createReef() {
     for (let i = 0; i < pos.count; i++) pos.setY(i, BED_Y + bedHeight(pos.getX(i), pos.getZ(i)));
     sand.computeVertexNormals();
   }
-  group.add(new THREE.Mesh(sand, waterize(new THREE.MeshLambertMaterial({ color: 0xe2d3ad }), true)));
+  group.add(new THREE.Mesh(sand, waterize(new THREE.MeshLambertMaterial({ color: SEA.sand }), true)));
 
   // 바위는 석회조류가 덮여 살짝 분홍·초록빛이 돌아요
-  const rockMat = waterize(new THREE.MeshLambertMaterial({ color: 0x8c8274, flatShading: true }), true);
+  const rockMat = waterize(new THREE.MeshLambertMaterial({ color: SEA.rock, flatShading: true }), true);
 
   // 산호 기둥
   group.add(new THREE.Mesh(pinnacleGeometry(), rockMat));
@@ -532,7 +530,7 @@ export function createReef() {
   }
   const grass = new THREE.InstancedMesh(
     seagrassBlade(),
-    waterize(new THREE.MeshLambertMaterial({ color: 0x6f9a4a, vertexColors: true, side: THREE.DoubleSide }), false, swayExtra('grass', 0.5)),
+    waterize(new THREE.MeshLambertMaterial({ color: SEA.grass, vertexColors: true, side: THREE.DoubleSide }), false, swayExtra('grass', 0.5)),
     blades.length,
   );
   blades.forEach((mm, i) => grass.setMatrixAt(i, mm));
