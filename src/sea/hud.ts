@@ -1,3 +1,4 @@
+import { Menu } from '../ui/menu';
 import { DEFAULT_TUNING, TUNING_FIELDS, saveTuning, type Tuning } from './tuning';
 
 const mmss = (s: number) => {
@@ -5,14 +6,14 @@ const mmss = (s: number) => {
   return `${Math.floor(v / 60)}:${String(v % 60).padStart(2, '0')}`;
 };
 
-/** 화면 위 정보: 수심, 시작 안내, 숫자 맞추기 패널, 모바일 핀킥 버튼 */
+/** 화면 위 정보: 수심, 첫 화면 메뉴, 숫자 맞추기 패널, 모바일 핀킥 버튼 */
 export class Hud {
   readonly kickButton: HTMLElement;
   private depthEl: HTMLElement;
   private timeEl: HTMLElement;
   private speedEl: HTMLElement;
   private hintEl: HTMLElement;
-  private intro: HTMLElement;
+  private menu: Menu;
   private panel: HTMLElement;
 
   private soundToggle: HTMLElement;
@@ -35,41 +36,22 @@ export class Hud {
         <div data-el="fields"></div>
         <section class="checks">
           <p>확인할 것</p>
-          <label><input type="checkbox" /> 10m 플레이트에서 둘러보면 산호초 같다</label>
-          <label><input type="checkbox" /> 파랑자리돔이 산호 숲으로 숨는 게 자연스럽다</label>
-          <label><input type="checkbox" /> 산호초가 생겨도 부드럽게 움직인다</label>
+          <label><input type="checkbox" /> 처음 들어올 때 안전 안내가 한 번만 나온다</label>
+          <label><input type="checkbox" /> 도감과 수칙 노트에 만난 것·배운 것이 쌓인다</label>
+          <label><input type="checkbox" /> 다이빙을 마치면 오늘 본 바다 요약이 나온다</label>
         </section>
       </div>
 
-      <div class="intro" data-el="intro">
-        <div class="card">
-          <p class="kicker">숨비 · 6-2단계 사람 모델</p>
-          <h1>해솔과 내 손</h1>
-          <p class="lead">버디 <b>해솔</b>이 웻슈트·마스크·긴 핀을 갖췄어요. 손목을 보거나(Q) 이퀄라이징(E)할 때 내 팔도 따라 움직여요.</p>
-          <ul>
-            ${
-              touch
-                ? '<li><b>둘러보기</b> 화면을 한 손가락으로 끌기</li><li><b>숨·핀킥</b> 오른쪽 아래 버튼을 누르고 있기</li>'
-                : '<li><b>둘러보기</b> 마우스 움직이기</li><li><b>숨·핀킥</b> 스페이스를 누르고 있기</li><li><b>입수</b> Enter · <b>이퀄라이징</b> E · <b>손목 보기</b> Q · <b>멈추기</b> Esc</li>'
-            }
-            <li><b>브리드업</b> 원에 맞춰 천천히 숨 쉬기. 몰아쉬면 안 돼요</li>
-            <li><b>내려가기</b> 조금 내려갈 때마다 이퀄라이징. 바닥 플레이트는 10m</li>
-            <li><b>올라오기</b> 배가 꿀렁이면 돌아갈 때. 수면에선 후크 호흡 → 마스크 → OK</li>
-          </ul>
-          <button class="start" data-el="start">들어가기</button>
-        </div>
-      </div>
     `;
     const el = (name: string) => root.querySelector<HTMLElement>(`[data-el="${name}"]`)!;
     this.depthEl = el('depth');
     this.timeEl = el('time');
     this.speedEl = el('speed');
     this.hintEl = el('hint');
-    this.intro = el('intro');
     this.panel = el('panel');
     this.kickButton = el('kick');
 
-    el('start').addEventListener('click', () => onStart());
+    this.menu = new Menu(root, touch, onStart);
     el('tuneToggle').addEventListener('click', () => this.toggleTuning());
     this.soundToggle = el('soundToggle');
     this.soundToggle.addEventListener('click', () => onSoundToggle());
@@ -116,11 +98,9 @@ export class Hud {
     this.panel.classList.toggle('hidden');
   }
 
-  /** 시작 안내 카드 (PC에서 Esc로 멈췄을 때도 다시 보여줘요) */
+  /** 첫 화면 메뉴 (PC에서 Esc로 멈췄을 때도 다시 보여줘요) */
   showIntro(visible: boolean, paused = false) {
-    this.intro.classList.toggle('hidden', !visible);
-    const btn = this.intro.querySelector('.start')!;
-    btn.textContent = paused ? '이어서 하기' : '들어가기';
+    this.menu.show(visible, paused);
   }
 
   update(depth: number, underwaterTime: number, speed: number, hint: string) {

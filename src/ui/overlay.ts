@@ -176,15 +176,22 @@ export class Overlay {
   }
 
   modal(kicker: string, title: string, bodies: string[], button: string, onClose?: () => void) {
-    const e = h(`<div class="overlay-card"><div class="card"><p class="kicker"></p><h2></h2><div class="bodies"></div><button class="start"></button></div></div>`);
-    e.querySelector('.kicker')!.textContent = kicker;
-    e.querySelector('h2')!.textContent = title;
+    const box = document.createElement('div');
     for (const b of bodies) {
       const p = document.createElement('p');
       p.className = 'lead';
       p.textContent = b;
-      e.querySelector('.bodies')!.appendChild(p);
+      box.appendChild(p);
     }
+    this.sheet(kicker, title, box, button, onClose);
+  }
+
+  /** 게임을 멈추고 카드를 띄워요. Enter나 버튼으로 닫아요 */
+  sheet(kicker: string, title: string, content: HTMLElement, button: string, onClose?: () => void, tone = '') {
+    const e = h(`<div class="overlay-card"><div class="card ${tone}"><p class="kicker"></p><h2></h2><div class="bodies"></div><button class="start"></button></div></div>`);
+    e.querySelector('.kicker')!.textContent = kicker;
+    e.querySelector('h2')!.textContent = title;
+    e.querySelector('.bodies')!.appendChild(content);
     const btn = e.querySelector('button')!;
     btn.textContent = button;
     document.getElementById('hud')!.appendChild(e);

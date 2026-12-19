@@ -13,10 +13,11 @@ import { Hud } from './sea/hud';
 import { BUBBLE_VENT, SEABED_DEPTH, SeaScene } from './sea/scene';
 import { Splash } from './sea/splash';
 import { loadTuning } from './sea/tuning';
+import { summaryView } from './ui/menu';
 import { Overlay } from './ui/overlay';
 import './style.css';
 
-// 6-1단계: 코드로 만든 산호초. 물고기는 암초를 피해 다니고, 파랑자리돔은 놀라면 산호 숲에 숨어요
+// 7-1단계: 첫 화면 메뉴 · 안전 안내 · 도감 · 수칙 노트 · 다이빙마다 "오늘 본 바다" 요약
 
 const tuning = loadTuning();
 const touch = isTouch();
@@ -92,6 +93,13 @@ const overlay = new Overlay(
   touch,
 );
 const flow = new DiveFlow(body, sound, splash, overlay, buddy);
+// 다이빙을 마치면 오늘 본 바다를 보여줘요
+flow.onDiveEnd = (s) => {
+  const v = summaryView(s);
+  const box = document.createElement('div');
+  box.innerHTML = v.html;
+  overlay.sheet(v.kicker, v.title, box, '쉬러 가기', undefined, 'summary');
+};
 
 // 물고기
 const fishes = new Fishes(

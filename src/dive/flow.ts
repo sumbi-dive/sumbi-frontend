@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { SoundEngine } from '../audio/sound';
 import { ruleById } from '../data';
-import { learnRule } from '../save';
+import { learnRule, recordDive, save } from '../save';
 import { DiverBody, FLOAT_EYE } from '../sea/diver';
 import type { Buddy } from '../sea/buddy';
 import { LINE_POS, PLATE_DEPTH } from '../sea/scene';
@@ -21,6 +21,20 @@ import { Overlay, PROTOCOL_STEPS } from '../ui/overlay';
  * 숨 여유는 숫자로 보여주지 않아요. 몸의 신호(움찔, 좁아지는 시야)로만 느껴요.
  */
 export type Phase = 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout';
+
+/** 다이빙 한 번이 끝났을 때 보여주는 "오늘 본 바다" */
+export interface DiveSummary {
+  /** 몇 번째 다이빙인지 */
+  number: number;
+  maxDepth: number;
+  diveTime: number;
+  /** 최고 수심을 새로 넘었는지 */
+  best: boolean;
+  /** 이번 다이빙에서 처음 만난 물고기와 처음 배운 수칙 */
+  fish: string[];
+  rules: string[];
+  result: 'clean' | 'late' | 'blackout';
+}
 
 // ── Lv.1 숫자들 ───────────────────────────────────────
 const INHALE = 4;
@@ -80,6 +94,14 @@ export class DiveFlow {
   private buddyOkGiven = false;
   private met = false;
 
+  // 이번 다이빙 기록
+  private fishAtGo = 0;
+  private rulesAtGo = 0;
+  private summaryT = 0;
+  private result: DiveSummary['result'] = 'clean';
+  /** 다이빙이 끝나면 불러요 */
+  onDiveEnd?: (s: DiveSummary) => void;
+
   hint = '';
   private hintLock = 0;
 
@@ -124,6 +146,8 @@ export class DiveFlow {
     this.nextContraction = 0;
     this.lastMetersShown = false;
     this.met = false;
+    this.fishAtGo = save.fish.length;
+    this.rulesAtGo = save.rules.length;
     this.learn('one-up-one-down');
     this.say('아래를 보고 누르고 있으면 핀킥 · 조금 내려갈 때마다 E로 이퀄라이징', 4);
   }
@@ -167,6 +191,9 @@ export class DiveFlow {
       // 물속에 있던 시간의 두 배만큼 쉬어요 (15~60초)
       this.enterBreathe(1, clamp(this.diveTime * 2, 15, 60));
       this.learn('rest');
+      // 해솔의 OK를 잠깐 본 뒤에 오늘 본 바다를 보여줘요
+      this.result = inTime ? 'clean' : 'late';
+      this.summaryT = 2.2;
     }
   }
 
@@ -198,6 +225,10 @@ export class DiveFlow {
     this.hintLock = Math.max(0, this.hintLock - dt);
     this.equalizeT = Math.max(0, this.equalizeT - dt);
     this.okT = Math.max(0, this.okT - dt);
+    if (this.summaryT > 0) {
+      this.summaryT -= dt;
+      if (this.summaryT <= 0) this.finishDive();
+    }
     this.maskT = Math.max(0, this.maskT - dt);
 
     if (this.phase === 'breathe') this.tickBreathe(dt);
@@ -438,8 +469,25 @@ export class DiveFlow {
       this.sound.setBlackout(0);
       this.ui.modal('해솔이 데리고 올라왔어요', rule.title, ['괜찮아요. 해솔이 끝까지 함께 있었어요.', rule.body, help.body], '알겠어요', () => {
         this.enterBreathe(2, 60);
+        this.result = 'blackout';
+        this.finishDive();
       });
     }
+  }
+
+  /** 기록을 남기고 요약을 넘겨요. 요약 카드가 떠 있는 동안은 게임이 멈춰요 */
+  private finishDive() {
+    const best = recordDive(this.maxDepth);
+    const summary: DiveSummary = {
+      number: save.dives,
+      maxDepth: this.maxDepth,
+      diveTime: this.diveTime,
+      best,
+      fish: save.fish.slice(this.fishAtGo),
+      rules: save.rules.slice(this.rulesAtGo),
+      result: this.result,
+    };
+    this.onDiveEnd?.(summary);
   }
 
   // ── 수칙과 안내 ─────────────────────────────────────

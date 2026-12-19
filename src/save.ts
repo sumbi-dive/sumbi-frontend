@@ -3,6 +3,8 @@ const KEY = 'sumbi.save.v1';
 
 export interface SaveData {
   fish: string[];
+  /** 물고기를 처음 만난 날 (예: 2026-12-20) */
+  met: Record<string, string>;
   rules: string[];
   dives: number;
   maxDepth: number;
@@ -13,6 +15,7 @@ export interface SaveData {
 
 const empty: SaveData = {
   fish: [],
+  met: {},
   rules: [],
   dives: 0,
   maxDepth: 0,
@@ -51,6 +54,21 @@ export function learnRule(id: string): boolean {
 export function meetFish(id: string): boolean {
   if (save.fish.includes(id)) return false;
   save.fish.push(id);
+  save.met[id] = today();
   persist();
   return true;
+}
+
+function today() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+/** 다이빙 한 번이 끝나면 기록해요. 최고 수심을 새로 넘었으면 true */
+export function recordDive(maxDepth: number): boolean {
+  const best = maxDepth > save.maxDepth + 0.05;
+  save.dives++;
+  save.maxDepth = Math.max(save.maxDepth, maxDepth);
+  persist();
+  return best;
 }
