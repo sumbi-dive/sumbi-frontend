@@ -1,5 +1,5 @@
 import { FISH, LEVELS, RULES, fishById, ruleById } from '../data';
-import type { DiveSummary } from '../dive/flow';
+import type { DiveMode, DiveSummary, FunSummary } from '../dive/flow';
 import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
 import { persist, save } from '../save';
@@ -10,6 +10,15 @@ import { fishIcon } from './fishIcon';
  * Esc로 멈췄을 때도 같은 화면이 떠요 (버튼만 "이어서 하기").
  */
 type Screen = 'home' | 'safety' | 'dex' | 'rules';
+
+export interface MenuHandlers {
+  /** 바다로 가기 (모드를 골라서). 멈췄다가 같은 모드면 이어서 해요 */
+  start(mode: DiveMode): void;
+  /** 펀다이빙 끝내기 */
+  endFun(): void;
+  /** 지금 하고 있는 모드 (아직 시작 전이면 null) */
+  current(): DiveMode | null;
+}
 
 const mmss = (s: number) => {
   const v = Math.floor(s);
@@ -22,11 +31,13 @@ export class Menu {
   private paused = false;
   private screen: Screen = 'home';
   private picked: string | null = null;
+  /** 안전 안내를 보는 동안 고른 모드를 기억해요 */
+  private pendingMode: DiveMode = 'free';
 
   constructor(
     root: HTMLElement,
     private touch: boolean,
-    private onStart: () => void,
+    private on: MenuHandlers,
   ) {
     this.el = document.createElement('div');
     this.el.className = 'intro';
@@ -54,11 +65,14 @@ export class Menu {
         location.reload();
       }
     });
+    document.body.classList.add('menu-open');
     this.render();
   }
 
   show(visible: boolean, paused = false) {
     this.el.classList.toggle('hidden', !visible);
+    // 메뉴가 떠 있는 동안 물속 버튼·자막이 메뉴 위로 비치지 않게
+    document.body.classList.toggle('menu-open', visible);
     if (!visible) return;
     this.paused = paused;
     this.screen = 'home';
@@ -67,13 +81,14 @@ export class Menu {
 
   private go(action: string, id?: string) {
     if (action === 'start') {
+      this.pendingMode = (id as DiveMode) ?? 'free';
       // 처음 한 번은 안전 안내부터
       if (!save.safetySeen) {
         this.screen = 'safety';
         this.render();
         return;
       }
-      this.onStart();
+      this.on.start(this.pendingMode);
       return;
     }
     if (action === 'safety-ok') {
@@ -81,7 +96,11 @@ export class Menu {
       persist();
       this.screen = 'home';
       this.render();
-      this.onStart();
+      this.on.start(this.pendingMode);
+      return;
+    }
+    if (action === 'end-fun') {
+      this.on.endFun();
       return;
     }
     if (action === 'fish') {
@@ -118,7 +137,7 @@ export class Menu {
       <h1 class="title">${t('app.name')}</h1>
       <p class="lead">${t('app.tagline')}. 버디 <b>해솔</b>과 함께 천천히 숨 쉬고, 산호초 바닥까지 다녀와요.</p>
       ${stats}
-      <button class="start" data-go="start">${this.paused ? '이어서 하기' : t('title.start')}</button>
+      ${this.startButtons()}
       <div class="menu-row">
         <button data-go="dex">${t('menu.dex')} <em>${save.fish.length}/${FISH.length}</em></button>
         <button data-go="rules">${t('menu.rules')} <em>${save.rules.length}/${RULES.length}</em></button>
@@ -149,6 +168,28 @@ export class Menu {
           <li><b>올라오기</b> 배가 꿀렁이면 돌아갈 때. 수면에선 후크 호흡 → 마스크 → OK</li>
         </ul>
       </details>`;
+  }
+
+  /** 시작 버튼: 처음엔 두 모드 중에 고르고, 멈췄을 때는 이어서 하기와 모드 바꾸기 */
+  private startButtons() {
+    // 처음 그릴 때는 아직 다이빙 흐름이 없어서, 멈췄을 때만 물어봐요
+    const cur = this.paused ? this.on.current() : null;
+    if (cur) {
+      const other: DiveMode = cur === 'fun' ? 'free' : 'fun';
+      return `
+        <button class="start" data-go="start" data-id="${cur}">이어서 하기</button>
+        ${cur === 'fun' ? '<button class="start soft" data-go="end-fun">펀다이빙 끝내기 · 오늘 만난 친구</button>' : ''}
+        <button class="mode-switch" data-go="start" data-id="${other}">${other === 'fun' ? '펀다이빙으로 바꾸기' : '프리다이빙으로 바꾸기'}</button>`;
+    }
+    const lv = LEVELS[0];
+    const card = (mode: DiveMode, title: string, sub: string) =>
+      `<button class="mode-card ${save.lastMode === mode ? 'last' : ''}" data-go="start" data-id="${mode}"><b>${title}</b><span>${sub}</span></button>`;
+    return `
+      <div class="modes">
+        ${card('free', `프리다이빙 Lv.${lv.level}`, `숨 고르고 줄 따라 ${lv.maxDepth}m 바닥까지`)}
+        ${card('fun', '펀다이빙', '규칙 없이 자유롭게 헤엄치며 구경')}
+      </div>
+      <p class="fun-note">펀다이빙은 게임 속 상상 바다예요. 실제 바다에선 이퀄라이징·버디·숨 관리가 꼭 필요해요.</p>`;
   }
 
   private safety() {
@@ -199,6 +240,26 @@ export class Menu {
     }).join('');
     return `${this.back(t('menu.rules'), `${save.rules.length} / ${RULES.length}`)}<ol class="rule-list">${items}</ol>`;
   }
+}
+
+/** 펀다이빙을 끝내고 보여주는 "오늘 만난 친구" */
+export function funSummaryView(s: FunSummary) {
+  const fish = s.fish.length
+    ? `<div class="chips">${s.fish
+        .map((id) => fishById(id)!)
+        .map((sp) => `<span class="chip">${fishIcon(sp, true)}${esc(sp.name)}</span>`)
+        .join('')}</div>`
+    : '<p class="none">새 친구는 없었어요. 가만히 떠 있으면 물고기가 먼저 다가와요.</p>';
+  return {
+    kicker: '펀다이빙 · 오늘 만난 친구',
+    title: s.fish.length ? `새 친구 ${s.fish.length}마리를 만났어요` : '즐겁게 놀았어요',
+    html: `
+      <div class="stats">
+        <div><b>${mmss(s.time)}</b><span>논 시간</span></div>
+        <div><b>${save.fish.length}<small>/${FISH.length}</small></b><span>도감</span></div>
+      </div>
+      <p class="sec">새 친구</p>${fish}`,
+  };
 }
 
 /** 다이빙을 마치고 보여주는 "오늘 본 바다" 카드 내용 */

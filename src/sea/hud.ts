@@ -1,6 +1,6 @@
 import type { Caption } from '../dive/flow';
 import { save } from '../save';
-import { Menu } from '../ui/menu';
+import { Menu, type MenuHandlers } from '../ui/menu';
 import { DEFAULT_TUNING, TUNING_FIELDS, saveTuning, type Tuning } from './tuning';
 
 const mmss = (s: number) => {
@@ -28,7 +28,7 @@ export class Hud {
 
   private soundToggle: HTMLElement;
 
-  constructor(root: HTMLElement, private tuning: Tuning, private touch: boolean, onStart: () => void, onSoundToggle: () => void) {
+  constructor(root: HTMLElement, private tuning: Tuning, private touch: boolean, menu: MenuHandlers, onSoundToggle: () => void) {
     root.innerHTML = `
       <div class="readout">
         <div class="depth"><b data-el="depth">0.0</b><span>m</span></div>
@@ -65,7 +65,7 @@ export class Hud {
     this.kickButton = el('kick');
     this.pauseButton = el('pause');
 
-    this.menu = new Menu(root, touch, onStart);
+    this.menu = new Menu(root, touch, menu);
     el('tuneToggle').addEventListener('click', () => this.toggleTuning());
     this.soundToggle = el('soundToggle');
     this.soundToggle.addEventListener('click', () => onSoundToggle());

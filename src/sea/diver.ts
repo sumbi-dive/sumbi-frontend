@@ -26,6 +26,8 @@ export class DiverBody {
   pitch = -0.35;
   kicking = false;
   mode: 'float' | 'swim' | 'carried' = 'float';
+  /** 펀다이빙: 부력이 0이라 가만히 있으면 그 자리에 떠 있어요 */
+  neutral = false;
   /** 귀가 아파서 더 내려갈 수 없어요 */
   blockDown = false;
   /** 숨을 들이쉬면 몸이 살짝 떠올라요 (0~1) */
@@ -119,7 +121,10 @@ export class DiverBody {
       }
 
       // 부력: 얕을수록 떠올라요. 부력 0 수심보다 깊으면 살짝 가라앉아요
-      if (underwater) {
+      if (underwater && this.neutral) {
+        // 아주 살짝만 위로 (바닥에 가라앉지 않게)
+        v.y += 0.02 * dt;
+      } else if (underwater) {
         const b = t.buoyancy * (1 - this.depth / t.neutralDepth);
         v.y += b * dt;
         // 귀가 아플 때 힘을 빼면 몸이 조금 떠올라요

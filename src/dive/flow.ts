@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { SoundEngine } from '../audio/sound';
 import { ruleById } from '../data';
-import { learnRule, recordDive, save } from '../save';
+import { learnRule, persist, recordDive, save } from '../save';
 import { DiverBody, FLOAT_EYE } from '../sea/diver';
 import type { Buddy } from '../sea/buddy';
 import { LINE_POS, PLATE_DEPTH } from '../sea/scene';
+import { PINNACLE } from '../sea/reef';
 import { Splash } from '../sea/splash';
 import type { HandsState } from '../sea/hands';
 import { Overlay, PROTOCOL_STEPS } from '../ui/overlay';
@@ -19,8 +20,19 @@ import { Overlay, PROTOCOL_STEPS } from '../ui/overlay';
  * 깊이 다녀오면 마지막 구간을 마중 나오고, 블랙아웃이면 데리고 올라와요.
  *
  * 숨 여유는 숫자로 보여주지 않아요. 몸의 신호(움찔, 좁아지는 시야)로만 느껴요.
+ *
+ * 펀다이빙(fun)은 규칙 없이 놀기: 물속에서 바로 시작하고, 이퀄라이징·숨·수면 프로토콜이 없어요.
+ * 해솔은 옆에서 같이 헤엄치고, 멈춤 메뉴에서 끝내면 "오늘 만난 친구"를 보여줘요.
  */
-export type Phase = 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout';
+export type Phase = 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun';
+export type DiveMode = 'free' | 'fun';
+
+/** 펀다이빙을 끝냈을 때 */
+export interface FunSummary {
+  time: number;
+  /** 이번에 처음 만난 물고기 */
+  fish: string[];
+}
 
 /**
  * 화면 아래 "지금 할 일" 자막 한 줄.
@@ -119,6 +131,9 @@ export class DiveFlow {
   private result: DiveSummary['result'] = 'clean';
   /** 다이빙이 끝나면 불러요 */
   onDiveEnd?: (s: DiveSummary) => void;
+  /** 펀다이빙을 끝내면 불러요 */
+  onFunEnd?: (s: FunSummary) => void;
+  private funT = 0;
 
   /** 마스크를 쓰고 있는지 (수면 프로토콜에서 벗고, 입수할 때 다시 써요) */
   maskOn = true;
@@ -135,7 +150,18 @@ export class DiveFlow {
   ) {}
 
   // ── 바깥에서 부르는 것들 ─────────────────────────────
-  begin() {
+  /** 지금 모드 (펀다이빙 중이면 fun) */
+  get mode(): DiveMode {
+    return this.phase === 'fun' ? 'fun' : 'free';
+  }
+
+  begin(mode: DiveMode = 'free') {
+    this.clearDive();
+    if (mode === 'fun') {
+      this.beginFun();
+      return;
+    }
+    this.body.neutral = false;
     this.buddy.appear(this.body);
     this.enterBreathe(FIRST_CYCLES, 0);
     this.learn('buddy');
@@ -145,7 +171,61 @@ export class DiveFlow {
   hold(on: boolean) {
     if (on && !this.holding && this.phase === 'breathe') this.presses.push(this.clock);
     this.holding = on;
-    this.body.kicking = on && this.phase === 'dive';
+    this.body.kicking = on && (this.phase === 'dive' || this.phase === 'fun');
+  }
+
+  /** 모드를 바꿀 때 하던 다이빙의 흔적(블랙아웃 화면, 귀 통증 등)을 지워요 */
+  private clearDive() {
+    this.rescue = 'done';
+    this.ui.setBlackout(0, 300);
+    this.sound.setBlackout(0);
+    this.pain = false;
+    this.body.blockDown = false;
+    this.body.pitchTarget = null;
+    this.o2 = 1;
+    this.summaryT = 0;
+    this.maskOn = true;
+    this.said = null;
+    this.hintLock = 0;
+  }
+
+  private beginFun() {
+    const b = this.body;
+    b.mode = 'swim';
+    b.neutral = true;
+    b.velocity.set(0, 0, 0);
+    // 수면 근처였다면 3m 아래, 줄 옆에서 산호 기둥을 바라보며 시작해요 (줄에 막히지 않게)
+    if (b.position.y > -1.5) {
+      b.position.set(1.4, -3, 0.8);
+      b.yaw = Math.atan2(-(PINNACLE.x - b.position.x), -(PINNACLE.z - b.position.z));
+      b.pitch = -0.15;
+    }
+    this.buddy.appear(b);
+    this.buddy.position.copy(b.position).add(new THREE.Vector3(1.2, -0.3, -0.6));
+    this.buddy.mode = 'follow';
+    this.splash.setUnder(true);
+    this.funT = 0;
+    this.diveTime = 0;
+    this.fishAtGo = save.fish.length;
+    this.setPhase('fun');
+    if (!save.funSeen) {
+      save.funSeen = true;
+      persist();
+      this.ui.toast('펀다이빙', '게임 속 상상 바다예요', '실제 바다에선 이퀄라이징과 버디, 숨 관리가 꼭 필요해요. 여기선 마음껏 헤엄쳐요.');
+    } else {
+      this.ui.toast('해솔', '같이 둘러보자', '천천히 따라갈게요.');
+    }
+  }
+
+  /** 펀다이빙 끝내기 (멈춤 메뉴에서) */
+  endFun() {
+    if (this.phase !== 'fun') return;
+    save.funTime += this.funT;
+    persist();
+    const summary: FunSummary = { time: this.funT, fish: save.fish.slice(this.fishAtGo) };
+    this.setPhase('intro');
+    this.body.kicking = false;
+    this.onFunEnd?.(summary);
   }
 
   go() {
@@ -239,7 +319,7 @@ export class DiveFlow {
       ok: this.okT > 0,
       mask: this.maskT > 0,
       depth: this.body.depth,
-      diveTime: this.phase === 'dive' ? this.diveTime : 0,
+      diveTime: this.phase === 'dive' || this.phase === 'fun' ? this.diveTime : 0,
     };
   }
 
@@ -260,6 +340,11 @@ export class DiveFlow {
     else if (this.phase === 'dive') this.tickDive(dt);
     else if (this.phase === 'protocol') this.tickProtocol(dt);
     else if (this.phase === 'blackout') this.tickBlackout(dt);
+    else if (this.phase === 'fun') {
+      this.funT += dt;
+      // 손목 시계는 물속에 있는 동안만 시간이 가요
+      this.diveTime = this.body.depth > 0.3 ? this.diveTime + dt : 0;
+    }
 
     // 귀와 시야 효과
     const ear = this.phase === 'dive' ? this.ear : 0;
@@ -274,7 +359,7 @@ export class DiveFlow {
   private setPhase(p: Phase) {
     this.phase = p;
     this.ui.setPhase(p);
-    this.body.kicking = p === 'dive' && this.holding;
+    this.body.kicking = (p === 'dive' || p === 'fun') && this.holding;
   }
 
   private enterBreathe(cycles: number, rest: number) {
@@ -536,6 +621,11 @@ export class DiveFlow {
 
   private baseCaption(): Caption | null {
     const b = this.body;
+    if (this.phase === 'fun') {
+      if (this.funT < 8) return { text: '바라보는 쪽으로 누르고 있으면 헤엄쳐요', key: 'hold' };
+      if (b.depth < 0.3 && !b.kicking) return { text: '아래를 보고 누르면 다시 들어가요', key: 'hold' };
+      return null;
+    }
     if (this.phase === 'breathe') {
       if (this.restLeft > 0) return { text: '쉬는 중이에요. 원에 맞춰 편하게 숨 쉬어요', key: 'hold' };
       if (!this.ready) return { text: '원이 커질 때 누르고, 작아지면 떼요', key: 'hold' };

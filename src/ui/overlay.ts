@@ -94,12 +94,14 @@ export class Overlay {
     this.el[name].classList.toggle('hidden', !v);
   }
 
-  setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout') {
+  setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun') {
     document.body.dataset.phase = phase;
     this.show('breath', phase === 'breathe');
-    this.show('actions', phase === 'dive');
+    // 펀다이빙엔 이퀄라이징이 없어서 손목 보기만 남겨요
+    this.show('actions', phase === 'dive' || phase === 'fun');
+    this.show('eq', phase === 'dive');
     this.show('protocol', phase === 'protocol');
-    if (phase !== 'dive' && this.wristOn) this.setWrist(false);
+    if (phase !== 'dive' && phase !== 'fun' && this.wristOn) this.setWrist(false);
   }
 
   updateBreath(scale: number, inhale: boolean, sub: string, ready: boolean) {

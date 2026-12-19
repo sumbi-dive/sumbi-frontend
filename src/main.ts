@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SoundEngine } from './audio/sound';
-import { DiveFlow } from './dive/flow';
+import { DiveFlow, type DiveMode } from './dive/flow';
 import { FISH } from './data';
 import { meetFish, persist, save } from './save';
 import { Controls, isTouch } from './sea/controls';
@@ -18,7 +18,7 @@ import { QUALITY, saverOn } from './quality';
 import { Gyro } from './sea/gyro';
 import { MaskFrame } from './ui/mask';
 import { loadHuman } from './sea/human';
-import { summaryView } from './ui/menu';
+import { funSummaryView, summaryView } from './ui/menu';
 import { Overlay } from './ui/overlay';
 import './style.css';
 
@@ -58,27 +58,19 @@ const buddy = new Buddy();
 world.scene.add(buddy.group);
 
 let running = false;
-let started = false;
 
 const hud = new Hud(
   document.getElementById('hud')!,
   tuning,
   touch,
-  () => {
-    sound.start();
-    if (!started) {
-      started = true;
-      flow.begin();
-    }
-    if (touch) {
-      // 아이폰은 이 누른 순간에만 기울이기 허락을 물을 수 있어요
-      if (save.gyro) void gyro.enable();
-      gyro.reset();
-      running = true;
-      hud.showIntro(false);
-    } else {
-      controls.requestLock();
-    }
+  {
+    start: (mode) => startDive(mode),
+    endFun: () => {
+      // 메뉴는 처음 화면으로 돌려두고, 그 위에 오늘 만난 친구를 띄워요
+      hud.showIntro(true);
+      flow.endFun();
+    },
+    current: () => (flow.phase === 'intro' ? null : flow.mode),
   },
   () => {
     save.muted = !save.muted;
@@ -88,6 +80,25 @@ const hud = new Hud(
   },
 );
 hud.setMuted(save.muted);
+
+/** 바다로 가기. 처음이거나 모드를 바꾸면 새로 시작하고, 같은 모드면 이어서 해요 */
+function startDive(mode: DiveMode) {
+  sound.start();
+  if (flow.phase === 'intro' || flow.mode !== mode) {
+    flow.begin(mode);
+    save.lastMode = mode;
+    persist();
+  }
+  if (touch) {
+    // 아이폰은 이 누른 순간에만 기울이기 허락을 물을 수 있어요
+    if (save.gyro) void gyro.enable();
+    gyro.reset();
+    running = true;
+    hud.showIntro(false);
+  } else {
+    controls.requestLock();
+  }
+}
 // 브라우저는 사용자가 처음 누를 때만 소리를 켜줘요
 window.addEventListener('pointerdown', () => sound.start());
 window.addEventListener('keydown', () => sound.start());
@@ -111,6 +122,14 @@ flow.onDiveEnd = (s) => {
   box.innerHTML = v.html;
   overlay.sheet(v.kicker, v.title, box, '쉬러 가기', undefined, 'summary');
 };
+// 펀다이빙을 끝내면 오늘 만난 친구를 보여주고 첫 화면으로
+flow.onFunEnd = (s) => {
+  running = false;
+  const v = funSummaryView(s);
+  const box = document.createElement('div');
+  box.innerHTML = v.html;
+  overlay.sheet(v.kicker, v.title, box, '처음으로', () => hud.showIntro(true), 'summary');
+};
 
 // 물고기
 const fishes = new Fishes(
@@ -128,7 +147,7 @@ window.addEventListener('keydown', (e) => {
   if (e.repeat || !running || overlay.paused) return;
   if (e.key === 'Enter') flow.go();
   else if (e.code === 'KeyE') flow.equalize();
-  else if (e.code === 'KeyQ' && flow.phase === 'dive') overlay.setWrist(true);
+  else if (e.code === 'KeyQ' && (flow.phase === 'dive' || flow.phase === 'fun')) overlay.setWrist(true);
   else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) overlay.pressProtocolSlot(Number(e.code.slice(5)) - 1);
 });
 window.addEventListener('keyup', (e) => {

@@ -17,8 +17,9 @@ import { waterize } from './water';
  * - rescue: 블랙아웃 난 나에게 빠르게 내려와요
  * - carry: 나를 붙잡고 같이 올라가요
  * - face: 수면에서 바로 앞에서 내 얼굴을 봐요 (구조 후)
+ * - follow: 펀다이빙. 내 오른쪽 앞에서 같이 헤엄쳐요
  */
-export type BuddyMode = 'surface' | 'meet' | 'escort' | 'rescue' | 'carry' | 'face';
+export type BuddyMode = 'surface' | 'meet' | 'escort' | 'rescue' | 'carry' | 'face' | 'follow';
 
 const FIN = 0xffc93c;
 const STRIPE = 0x2ec4b6;
@@ -202,6 +203,25 @@ export class Buddy {
         speed = 3;
         break;
       }
+      case 'follow': {
+        // 내가 보는 쪽 기준 앞 2.6m, 오른쪽 1m, 조금 아래. 세로 화면에서도 보이는 곳에서 같이 헤엄쳐요
+        const f = diver.facing(this.tmp.clone()).setY(0);
+        if (f.lengthSq() < 1e-4) f.set(0, 0, -1);
+        f.normalize();
+        const right = new THREE.Vector3(-f.z, 0, f.x);
+        this.target.copy(d).addScaledVector(right, 1.0).addScaledVector(f, 2.6).add(this.tmp.set(0, -0.5, 0));
+        if (this.target.y > -0.6) this.target.y = -0.6;
+        // 움직이면 몸을 눕혀 가는 쪽으로, 멈추면 나를 보며 떠 있어요
+        if (this.velocity.length() > 0.3) {
+          this.headDir.copy(this.velocity);
+          this.faceDir.set(0, -1, 0);
+        } else {
+          this.headDir.set(0, 1, 0);
+          this.faceDir.copy(d).sub(this.position).setY(0);
+        }
+        speed = 2.4;
+        break;
+      }
       case 'face': {
         const f = diver.facing(this.tmp.clone()).setY(0).normalize();
         this.target.copy(d).addScaledVector(f, 0.85).setY(-0.5);
@@ -273,7 +293,7 @@ export class Buddy {
     let l = new THREE.Vector3(0.12 + sway, -0.38, 0.22);
     let r = new THREE.Vector3(-0.12 - sway, -0.38, 0.22);
     let poleR = new THREE.Vector3(-1, -0.3, -0.6);
-    if (this.mode === 'meet' || this.mode === 'escort' || this.mode === 'rescue') {
+    if (this.mode === 'meet' || this.mode === 'escort' || this.mode === 'rescue' || (this.mode === 'follow' && this.kick > 0.6)) {
       // 유선형: 팔을 몸 옆에 붙여요
       l = new THREE.Vector3(0.05, -0.56, -0.02);
       r = new THREE.Vector3(-0.05, -0.56, -0.02);
