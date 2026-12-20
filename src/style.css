@@ -617,3 +617,22 @@ body.menu-open .actions, body.menu-open .kick, body.menu-open .hint, body.menu-o
 .graph-key i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 6px; }
 .graph-key i:first-child { margin-left: 0; }
 .log-rules { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+
+/* 수중 카메라 */
+.viewfinder { position: absolute; inset: 0; pointer-events: none; display: grid; place-items: center; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.28) 100%); }
+.vf-frame { position: relative; width: min(78vw, calc(62vh * 4 / 3)); aspect-ratio: 4 / 3; }
+.vf-frame i { position: absolute; width: 26px; height: 26px; border: 0 solid rgba(255, 255, 255, 0.92); }
+.vf-frame i:nth-child(1) { top: 0; left: 0; border-top-width: 3px; border-left-width: 3px; border-top-left-radius: 8px; }
+.vf-frame i:nth-child(2) { top: 0; right: 0; border-top-width: 3px; border-right-width: 3px; border-top-right-radius: 8px; }
+.vf-frame i:nth-child(3) { bottom: 0; left: 0; border-bottom-width: 3px; border-left-width: 3px; border-bottom-left-radius: 8px; }
+.vf-frame i:nth-child(4) { bottom: 0; right: 0; border-bottom-width: 3px; border-right-width: 3px; border-bottom-right-radius: 8px; }
+.vf-dot { position: absolute; left: 50%; top: 50%; width: 38px; height: 38px; margin: -19px 0 0 -19px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.75); }
+.vf-name { position: absolute; left: 50%; top: calc(50% + min(39vw, 31vh * 4 / 3) * 0.75 * 0.5 + 10px); transform: translateX(-50%); margin: 0; padding: 4px 10px; border-radius: 10px; background: rgba(0, 0, 0, 0.35); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.vf-name:empty { display: none; }
+.flash { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; }
+.flash.go { animation: flash 0.35s ease-out; }
+@keyframes flash { 0% { opacity: 0.85; } 100% { opacity: 0; } }
+.shutter { position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 190px); width: 68px; height: 68px; border-radius: 50%; background: #fff; border: 5px solid rgba(255, 255, 255, 0.45); background-clip: padding-box; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25); }
+.shutter:active { transform: scale(0.92); }
+body.camera-on .hint { opacity: 0.85; }
+body.menu-open .viewfinder, body.menu-open .shutter { visibility: hidden; }

@@ -291,6 +291,15 @@ export class SoundEngine {
     this.burst(t, this.brown, 300, 0.15, 0.25, this.master);
   }
 
+  /** 수중 카메라 셔터: 하우징 안에서 작게 '찰칵' */
+  shutter() {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    const t = ctx.currentTime;
+    this.burst(t, this.white, 3200, 0.03, 0.22, this.master, 2);
+    this.burst(t + 0.07, this.white, 2400, 0.04, 0.18, this.master, 2);
+  }
+
   /** 횡격막 수축: 몸 안에서 울리는 둔한 '쿵' */
   contraction() {
     const ctx = this.ctx;

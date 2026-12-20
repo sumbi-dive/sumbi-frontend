@@ -25,7 +25,8 @@ import { funSummaryView, haenyeoSummaryView, summaryView } from './ui/menu';
 import { Overlay, typing } from './ui/overlay';
 import './style.css';
 import { Samchon, Tewak } from './sea/haenyeo';
-import { ROUGH, TIME } from './seas';
+import { ROUGH, SEA, TIME, WEATHER } from './seas';
+import { addPhoto, grab, type PhotoSubject } from './photos';
 
 // 8단계: 화질 모드 · 로딩 · 폰 기울여 둘러보기 · 오른쪽 절반 핀킥 · 30fps 아끼기
 
@@ -132,6 +133,8 @@ const overlay = new Overlay(
     onGo: () => flow.go(),
     onEqualize: () => flow.equalize(),
     onWrist: (on) => (flow.wrist = on),
+    onCamera: () => {},
+    onShutter: () => shoot(),
     onProtocol: (id) => flow.protocolStep(id),
     onPick: () => pick(),
     onPause: (p) => (flow.paused = p),
@@ -225,6 +228,44 @@ function pick() {
   flow.addCatch(t.species.id, t.species.name);
 }
 
+// ── 수중 카메라 ───────────────────────────────────────
+let shotPending = false;
+let lastShot = 0;
+function shoot() {
+  if (!overlay.cameraOn || flow.paused || performance.now() - lastShot < 600) return;
+  lastShot = performance.now();
+  shotPending = true;
+}
+const camDir = new THREE.Vector3();
+const toThing = new THREE.Vector3();
+/** 화면 가운데 있는 것: 물고기 → 해솔 → 난파선 → 바다 */
+function photoSubject(): PhotoSubject {
+  const fish = fishes.photoSubject(camera);
+  if (fish) return { kind: 'fish', id: fish.id, name: fish.name };
+  camera.getWorldDirection(camDir);
+  const inView = (p: THREE.Vector3, maxD: number, deg: number) => {
+    const v = toThing.copy(p).sub(camera.position);
+    const d = v.length();
+    return d < maxD && v.divideScalar(d).dot(camDir) > Math.cos(THREE.MathUtils.degToRad(deg));
+  };
+  if (buddy.group.visible && inView(buddy.position, 8, 20)) return { kind: 'buddy', name: '해솔' };
+  if (body.depth > 3 && inView(new THREE.Vector3(WRECK.x, -SEABED_DEPTH + 1, WRECK.z), 16, 35)) return { kind: 'wreck', name: '난파선' };
+  return { kind: 'sea', name: `${SEA.name} ${body.depth.toFixed(1)}m` };
+}
+/** 렌더 바로 뒤에 불러요: 그 순간의 그림을 잘라 사진첩에 넣어요 */
+function takePhoto() {
+  shotPending = false;
+  const subject = photoSubject();
+  const depth = body.depth;
+  const blob = grab(renderer.domElement, overlay.viewfinderRect());
+  overlay.flash();
+  sound.shutter();
+  void blob
+    .then((b) => (b ? addPhoto({ at: Date.now(), blob: b, subject, sea: SEA.id, time: TIME.id, weather: WEATHER.id, depth: Math.round(depth * 10) / 10 }) : 0))
+    .then((n) => n && flow.photo(subject, n))
+    .catch(() => flow.photo(subject, 0));
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !running || overlay.paused || typing(e)) return;
   if (e.key === 'Enter') {
@@ -233,10 +274,17 @@ window.addEventListener('keydown', (e) => {
   }
   else if (e.code === 'KeyE') flow.equalize();
   else if (e.code === 'KeyQ' && (flow.phase === 'dive' || flow.phase === 'fun')) overlay.setWrist(true);
+  // 카메라: C를 누르는 동안 들고, 떼면 찰칵
+  else if (e.code === 'KeyC' && (flow.phase === 'dive' || flow.phase === 'fun')) overlay.setCamera(true);
   else if (['Digit1', 'Digit2', 'Digit3'].includes(e.code)) overlay.pressProtocolSlot(Number(e.code.slice(5)) - 1);
 });
 window.addEventListener('keyup', (e) => {
   if (e.code === 'KeyQ') overlay.setWrist(false);
+  if (e.code === 'KeyC' && overlay.cameraOn) {
+    shoot();
+    // 찍은 화면을 그린 다음에 내려요
+    setTimeout(() => overlay.setCamera(false), 120);
+  }
 });
 
 // 폰 기울여 둘러보기
@@ -358,11 +406,17 @@ renderer.setAnimationLoop((now: number) => {
   const focus = fishes.focus;
   const known = focus && save.fish.includes(focus.species.id);
   overlay.setFocus(focus && !known ? focus.progress : 0);
-  const fishName = known && focus.progress > 0.4 ? `${focus.species.name} · ${focus.species.scientific}` : '';
+  // 카메라를 들면 이름은 뷰파인더에 보여서, 아래 줄엔 '찰칵' 안내가 나와요
+  const fishName = known && !overlay.cameraOn && !flow.saying && focus.progress > 0.4 ? `${focus.species.name} · ${focus.species.scientific}` : '';
   // 물질 중 손 닿는 게 있으면 이름보다 '따기' 안내가 먼저예요
   const cap = flow.pickable ? flow.caption : fishName ? { text: fishName, tone: 'name' as const } : flow.caption;
   hud.update(body.depth, body.underwaterTime, body.speed, running ? cap : null);
   renderer.render(world.scene, camera);
+  if (shotPending) takePhoto();
+  if (overlay.cameraOn) {
+    const f = fishes.photoSubject(camera);
+    overlay.setViewfinder(f ? f.name : '');
+  }
   firstFrame();
 });
 

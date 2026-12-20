@@ -76,6 +76,10 @@ export interface SaveData {
   level: 1 | 2;
   /** 고른 날씨 */
   weather: 'clear' | 'cloudy' | 'rain' | 'rough';
+  /** 사진 찍은 친구 (물고기 id, buddy, wreck) */
+  photoOf?: string[];
+  /** 지금까지 찍은 사진 수 */
+  shots?: number;
   /** 오늘의 목표 (날짜, 고른 목표, 해낸 목표) */
   goals?: { day: string; ids: string[]; done: string[] };
 }

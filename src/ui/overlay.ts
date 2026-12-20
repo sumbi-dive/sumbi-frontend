@@ -11,6 +11,10 @@ export interface OverlayHandlers {
   onGo(): void;
   onEqualize(): void;
   onWrist(on: boolean): void;
+  /** 카메라를 들었다 내렸다 */
+  onCamera(on: boolean): void;
+  /** 찰칵 */
+  onShutter(): void;
   onProtocol(id: string): void;
   /** 물질: 손 닿는 성게·소라 따기 */
   onPick(): void;
@@ -40,14 +44,23 @@ export class Overlay {
   private el: Record<string, HTMLElement> = {};
   private openCount = 0;
   private wristOn = false;
+  cameraOn = false;
+  private touch: boolean;
 
   constructor(root: HTMLElement, private on: OverlayHandlers, touch: boolean) {
+    this.touch = touch;
     root.insertAdjacentHTML(
       'beforeend',
       `
       <div class="tunnel" data-o="tunnel"></div>
       <div class="focus" data-o="focus"></div>
       <div class="blackout" data-o="blackout"></div>
+      <div class="viewfinder hidden" data-o="viewfinder" aria-hidden="true">
+        <div class="vf-frame"><i></i><i></i><i></i><i></i><b class="vf-dot"></b></div>
+        <p class="vf-name" data-o="vfName"></p>
+      </div>
+      <div class="flash" data-o="flash"></div>
+      <button class="shutter hidden" data-o="shutter" aria-label="찍기"></button>
 
       <div class="breath hidden" data-o="breath">
         <div class="ring"><div class="circle" data-o="circle"><span data-o="breathLabel"></span></div></div>
@@ -59,6 +72,7 @@ export class Overlay {
         <button class="act pick hidden" data-o="pick">따기${touch ? '' : ' <kbd>Enter</kbd>'}</button>
         <button class="act" data-o="eq">이퀄라이징${touch ? '' : ' <kbd>E</kbd>'}</button>
         <button class="act" data-o="wrist">손목 보기${touch ? '' : ' <kbd>Q</kbd>'}</button>
+        <button class="act" data-o="camera">카메라${touch ? '' : ' <kbd>C</kbd>'}</button>
       </div>
 
       <div class="protocol hidden" data-o="protocol">
@@ -91,6 +105,24 @@ export class Overlay {
       wrist.addEventListener('pointerup', () => this.setWrist(false));
       wrist.addEventListener('pointerleave', () => this.setWrist(false));
     }
+    // 카메라: 터치는 눌러서 들고 내리고, 셔터 버튼으로 찍어요. 마우스는 누르는 동안 들고, 떼면 찍어요
+    const cam = this.el.camera;
+    if (touch) {
+      cam.addEventListener('click', () => this.setCamera(!this.cameraOn));
+    } else {
+      cam.addEventListener('pointerdown', () => this.setCamera(true));
+      cam.addEventListener('pointerup', () => {
+        if (!this.cameraOn) return;
+        on.onShutter();
+        // 찍은 화면을 그린 다음에 내려요
+        setTimeout(() => this.setCamera(false), 120);
+      });
+      cam.addEventListener('pointerleave', () => this.setCamera(false));
+    }
+    this.el.shutter.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      on.onShutter();
+    });
     this.el.pbtns.addEventListener('click', (e) => {
       const b = (e.target as HTMLElement).closest<HTMLElement>('[data-step]');
       if (b) on.onProtocol(b.dataset.step!);
@@ -101,6 +133,35 @@ export class Overlay {
     this.wristOn = on;
     this.el.wrist.classList.toggle('on', on);
     this.on.onWrist(on);
+  }
+
+  setCamera(on: boolean) {
+    if (this.cameraOn === on) return;
+    this.cameraOn = on;
+    this.el.camera.classList.toggle('on', on);
+    this.show('viewfinder', on);
+    this.show('shutter', on && this.touch);
+    document.body.classList.toggle('camera-on', on);
+    if (!on) this.el.vfName.textContent = '';
+    this.on.onCamera(on);
+  }
+
+  /** 뷰파인더 틀 (화면 좌표): 사진은 이 안만 담아요 */
+  viewfinderRect() {
+    return this.cameraOn ? this.el.viewfinder.querySelector('.vf-frame')!.getBoundingClientRect() : undefined;
+  }
+
+  /** 뷰파인더 가운데 들어온 친구 이름 */
+  setViewfinder(name: string) {
+    if (this.el.vfName.textContent !== name) this.el.vfName.textContent = name;
+  }
+
+  /** 찰칵: 화면이 잠깐 하얘져요 */
+  flash() {
+    const f = this.el.flash;
+    f.classList.remove('go');
+    void f.offsetWidth;
+    f.classList.add('go');
   }
 
   private show(name: string, v: boolean) {
@@ -121,6 +182,7 @@ export class Overlay {
     this.show('protocol', phase === 'protocol');
     if (phase !== 'dive') this.show('pick', false);
     if (phase !== 'dive' && phase !== 'fun' && this.wristOn) this.setWrist(false);
+    if (phase !== 'dive' && phase !== 'fun' && this.cameraOn) this.setCamera(false);
   }
 
   updateBreath(scale: number, inhale: boolean, sub: string, ready: boolean, noDive = false) {

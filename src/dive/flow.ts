@@ -1,3 +1,4 @@
+import type { PhotoSubject } from '../photos';
 import { checkGoals, todayGoals } from '../goals';
 import * as THREE from 'three';
 import { SoundEngine } from '../audio/sound';
@@ -945,6 +946,22 @@ export class DiveFlow {
   }
 
   /** 바깥(물고기 만나기 등)에서 수칙을 알려줄 때 */
+  /** 사진을 찍었어요: 숨을 조금 쓰고, 처음 찍은 친구면 알려줘요 */
+  photo(subject: PhotoSubject, count: number) {
+    // 숨 참는 중엔 찍을수록 숨이 줄어요
+    if (this.phase === 'dive') this.o2 = Math.max(0, this.o2 - 0.025);
+    const key = subject.kind === 'fish' ? subject.id! : subject.kind;
+    const seen = save.photoOf ?? (save.photoOf = []);
+    const first = subject.kind !== 'sea' && !seen.includes(key);
+    if (first) seen.push(key);
+    save.shots = (save.shots ?? 0) + 1;
+    persist();
+    const obj = `${subject.name}${hasBatchim(subject.name) ? '을' : '를'}`;
+    if (first) this.ui.toast('수중 카메라', `${obj} 처음 찍었어요`, `사진첩 ${count}장`, 'soft');
+    else this.say({ text: subject.kind === 'sea' ? `찰칵 · 사진첩 ${count}장` : `찰칵 · ${obj} 찍었어요`, tone: 'name' }, 1.6);
+    if (this.phase === 'dive' || this.phase === 'fun') this.learn('camera-breath');
+  }
+
   teach(id: string) {
     this.learn(id);
   }
@@ -962,6 +979,11 @@ export class DiveFlow {
     if (this.hintLock > 0 && this.said?.tone === 'warn' && c.tone !== 'warn') return;
     this.said = { tone: 'say', ...c };
     this.hintLock = lock;
+  }
+
+  /** 잠깐 띄운 말이 떠 있는지 (물고기 이름보다 먼저 보여요) */
+  get saying() {
+    return this.hintLock > 0 && !!this.said;
   }
 
   /** 지금 할 일 한 줄 (매 프레임 상태를 보고 정해요) */
@@ -1024,4 +1046,11 @@ export class DiveFlow {
     return { text: '조금 내려갈 때마다 이퀄라이징', key: 'eq' };
   }
 
+}
+
+/** 받침이 있는지 (을/를 고르기) */
+function hasBatchim(word: string) {
+  const c = word.charCodeAt(word.length - 1);
+  if (c < 0xac00 || c > 0xd7a3) return false;
+  return (c - 0xac00) % 28 !== 0;
 }
