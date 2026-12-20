@@ -7,6 +7,9 @@ const WHEN: Record<string, (s: SaveData) => boolean> = {
   'depth-5': (s) => s.log.some((e) => e.depth >= 5),
   // 바닥 판은 10m. 바닥에 닿으면 눈높이가 조금 위라 9.5m부터 쳐 줘요
   'depth-10': (s) => s.log.some((e) => e.mode === 'free' && e.depth >= 9.5),
+  freefall: (s) => s.rules.includes('freefall'),
+  'depth-20': (s) => s.log.some((e) => e.mode === 'free' && e.level === 2 && e.depth >= 19.5),
+  'big-blue': (s) => ['manta', 'trevally', 'bangeo'].some((id) => s.fish.includes(id)),
   'clean-5': (s) => s.log.filter((e) => e.result === 'clean').length >= 5,
   'fun-first': (s) => s.log.some((e) => e.mode === 'fun'),
   'haenyeo-first': (s) => s.log.some((e) => e.mode === 'haenyeo'),
@@ -27,4 +30,9 @@ export function checkBadges(): Badge[] {
   for (const b of got) save.badges[b.id] = today();
   persist();
   return got;
+}
+
+/** 레벨이 열렸는지. Lv.2는 10m 바닥에 닿으면 열려요 */
+export function levelOpen(level: 1 | 2) {
+  return level === 1 || !!save.badges['depth-10'] || WHEN['depth-10'](save);
 }

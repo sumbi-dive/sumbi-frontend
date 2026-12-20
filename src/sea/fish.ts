@@ -4,7 +4,7 @@ import { FISH, livesIn, type FishSpecies } from '../data';
 import { SEA, TIME } from '../seas';
 import type { DiverBody } from './diver';
 import { CHROMIS_HIDE, CORAL_SPOTS, PINNACLE, ROCKS, bedHeight, pushOut } from './reef';
-import { PILLAR, SEABED_DEPTH } from './scene';
+import { BLUE_HOLE, PILLAR, SEABED_DEPTH } from './scene';
 import { waterize } from './water';
 import { QUALITY } from '../quality';
 
@@ -77,6 +77,10 @@ const KIND: Record<string, Kind> = {
   cuttlefish: 'wander',
   lobster: 'walk',
   sora: 'still',
+  // 블루홀의 큰 친구들: 깊은 곳을 크게 맴돌아요
+  manta: 'cruise',
+  trevally: 'cruise',
+  bangeo: 'cruise',
 };
 
 /** 물질로 딸 수 있는 것 */
@@ -162,6 +166,10 @@ function spotsOf(id: string): Spot[] {
     case 'cuttlefish': return [spot(P.x, P.z, 3), onRock(1, 0, 1.2, 1, 2)];
     case 'sora': return [onTop(2), onTop(4), onTop(1), onTop(3), spot(-2, 1.5, 2)];
     case 'lobster': return [onRock(0, 0, 0, 1, 1.2), onRock(2, 0, 0, 1, 1.2)];
+    // 블루홀 한가운데 깊은 물 (줄을 사이에 두고 크게 돌아요)
+    case 'manta': return [spot(BLUE_HOLE.x, BLUE_HOLE.z, 4.5)];
+    case 'trevally': return [spot(BLUE_HOLE.x + 1, BLUE_HOLE.z - 1, 3.5)];
+    case 'bangeo': return [spot(BLUE_HOLE.x, BLUE_HOLE.z, 4)];
     default: return [spot(0, 0, 6)];
   }
 }
@@ -183,6 +191,8 @@ interface Form {
 function bodyShape(sp: FishSpecies): Form {
   const f = (w: number, h: number, tail = 0.62, head = 0.18, square = 0): Form => ({ w, h, tail, head, square });
   if (sp.crawler) return f(0.42, 0.2);
+  // 만타: 몸길이보다 훨씬 넓은 삼각 날개
+  if (sp.id === 'manta') return f(2.1, 0.09, 0.2, 0.1);
   switch (sp.shape) {
     case 'disc': return f(0.13, 0.86, 0.5, 0.3);
     case 'round': return f(0.5, 0.48, 0.45, 0.12);
@@ -296,6 +306,11 @@ function bodyColor(sp: FishSpecies, x: number, y: number, z: number, out: THREE.
     case 'ray': {
       // 등 위에 파란 점이 흩어져 있어요
       if (y > 0 && Math.sin(x * 15 + z * 3) * Math.sin(z * 16 - x * 2) > 0.5) out.copy(col(L.spots));
+      break;
+    }
+    case 'manta': {
+      // 등의 어깨쯤에 하얀 무늬 (개체마다 달라서 사진으로 누군지 알아봐요)
+      if (y > 0 && z > -0.05 && z < 0.3 && Math.abs(x) > 0.12 && Math.abs(x) < 0.4) out.lerp(col(L.mark), 0.65);
       break;
     }
     case 'moray': {

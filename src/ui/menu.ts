@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
 import { persist, save, type LogEntry } from '../save';
 import { SEA, TIME } from '../seas';
+import { levelOpen } from '../badges';
 import { openFeedback } from './feedback';
 import { fishIcon } from './fishIcon';
 
@@ -22,6 +23,9 @@ export interface MenuHandlers {
   /** 지금 하고 있는 모드 (아직 시작 전이면 null) */
   current(): DiveMode | null;
 }
+
+/** 지금 고른 레벨 (열리지 않았으면 Lv.1) */
+const pickedLevel = (): 1 | 2 => (save.level === 2 && levelOpen(2) ? 2 : 1);
 
 const mmss = (s: number) => {
   const v = Math.floor(s);
@@ -113,6 +117,15 @@ export class Menu {
       }
       return;
     }
+    if (action === 'level') {
+      const n = Number(id) as 1 | 2;
+      if ((n === 1 || n === 2) && levelOpen(n) && n !== save.level) {
+        save.level = n;
+        persist();
+        this.render();
+      }
+      return;
+    }
     if (action === 'time') {
       if (id && id !== save.time) {
         save.time = id as TimeId;
@@ -158,7 +171,7 @@ export class Menu {
   }
 
   private home() {
-    const lv = LEVELS[0];
+    const lv = LEVELS[pickedLevel() - 1];
     const controls = this.touch
       ? '<li><b>둘러보기</b> 폰을 기울이거나 화면을 한 손가락으로 끌기</li><li><b>숨·핀킥</b> 화면 오른쪽 절반 아무 데나 누르고 있기</li><li><b>멈추기</b> 오른쪽 위 Ⅱ</li>'
       : '<li><b>둘러보기</b> 마우스 움직이기</li><li><b>숨·핀킥</b> 스페이스를 누르고 있기</li><li><b>입수</b> Enter · <b>이퀄라이징</b> E · <b>손목 보기</b> Q · <b>멈추기</b> Esc</li>';
@@ -171,7 +184,7 @@ export class Menu {
         </div>`
       : '';
     return `
-      <p class="kicker">Lv.${lv.level} ${esc(lv.name)} · ${esc(SEA.levelSea)} · 최대 ${lv.maxDepth}m</p>
+      <p class="kicker">Lv.${lv.level} ${esc(lv.name)} · ${esc(lv.level === 1 ? SEA.levelSea : lv.sea)} · 최대 ${lv.maxDepth}m</p>
       <h1 class="title">${t('app.name')}</h1>
       <p class="lead">${t('app.tagline')}. 버디 <b>해솔</b>과 함께 천천히 숨 쉬고, ${esc(SEA.name)} 바닥까지 다녀와요.</p>
       ${stats}
@@ -244,12 +257,24 @@ export class Menu {
         ${cur === 'haenyeo' ? '<button class="start soft" data-go="end-haenyeo">물질 마치기 · 오늘 망사리</button>' : ''}
         <button class="mode-switch" data-go="start" data-id="${other}">${other === 'fun' ? '펀다이빙으로 바꾸기' : '프리다이빙으로 바꾸기'}</button>`;
     }
-    const lv = LEVELS[0];
+    const lv = LEVELS[pickedLevel() - 1];
     const card = (mode: DiveMode, title: string, sub: string) =>
       `<button class="mode-card ${save.lastMode === mode ? 'last' : ''}" data-go="start" data-id="${mode}"><b>${title}</b><span>${sub}</span></button>`;
+    const levels = ([1, 2] as const)
+      .map((n) => {
+        const l = LEVELS[n - 1];
+        const open = levelOpen(n);
+        const on = pickedLevel() === n;
+        return `<button class="level-card ${on ? 'on' : ''}" data-go="level" data-id="${n}" ${open ? '' : 'disabled'} aria-pressed="${on}">
+          <b>${open ? '' : '🔒 '}Lv.${n} ${esc(l.name)}</b><span>${open ? `${l.maxDepth}m · ${esc(l.learn)}` : '10m 바닥에 닿으면 열려요'}</span>
+        </button>`;
+      })
+      .join('');
     return `
+      <p class="pick-label">프리다이빙 레벨</p>
+      <div class="levels">${levels}</div>
       <div class="modes">
-        ${card('free', `프리다이빙 Lv.${lv.level}`, `숨 고르고 줄 따라 ${lv.maxDepth}m 바닥까지`)}
+        ${card('free', `프리다이빙 Lv.${lv.level}`, lv.level === 1 ? `숨 고르고 줄 따라 ${lv.maxDepth}m 바닥까지` : `블루홀 줄 따라 ${lv.maxDepth}m까지 · 프리폴`)}
         ${card('fun', '펀다이빙', '규칙 없이 자유롭게 헤엄치며 구경')}
         ${SEA.id === 'jeju' ? this.haenyeoCard() : ''}
       </div>
@@ -358,14 +383,14 @@ function depthGraph() {
   const y = (d: number) => pad.t + (d / max) * (H - pad.t - pad.b);
   const pts = dives.map((e, i) => `${x(i).toFixed(1)},${y(e.depth).toFixed(1)}`);
   const best = Math.max(...dives.map((e) => e.depth));
-  const ticks = [0, 5, 10].filter((d) => d <= max);
+  const ticks = [0, 5, 10, 15, 20].filter((d) => d <= max + 0.01);
   const color = { clean: '#2ec4b6', late: '#f4a300', blackout: '#e05a47' };
   return `
     <p class="sec-title">프리다이빙 깊이 <em>최근 ${dives.length}번 · 최고 ${best.toFixed(1)}m</em></p>
     <svg class="depth-graph" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 프리다이빙 깊이 그래프">
       <rect x="${pad.l}" y="${pad.t}" width="${W - pad.l - pad.r}" height="${H - pad.t - pad.b}" rx="6" fill="url(#sea)"/>
       <defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8f3f5"/><stop offset="1" stop-color="#8fd0da"/></linearGradient></defs>
-      ${ticks.map((d) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(d)}" y2="${y(d)}" stroke="#ffffff" stroke-dasharray="${d === 10 ? '4 3' : '0'}" stroke-width="${d === 10 ? 1.2 : 0.8}"/><text x="${pad.l - 4}" y="${y(d) + 3.5}" text-anchor="end">${d}m</text>`).join('')}
+      ${ticks.map((d) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(d)}" y2="${y(d)}" stroke="#ffffff" stroke-dasharray="${d === 10 || d === 20 ? '4 3' : '0'}" stroke-width="${d === 10 || d === 20 ? 1.2 : 0.8}"/><text x="${pad.l - 4}" y="${y(d) + 3.5}" text-anchor="end">${d}m</text>`).join('')}
       <polyline points="${pts.join(' ')}" fill="none" stroke="#1b4d5c" stroke-width="1.6" stroke-linejoin="round"/>
       ${dives.map((e, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(e.depth).toFixed(1)}" r="3.4" fill="${color[e.result ?? 'clean']}" stroke="#fff" stroke-width="1.2"><title>${e.depth.toFixed(1)}m · ${mmss(e.sec)}</title></circle>`).join('')}
     </svg>
@@ -400,7 +425,7 @@ function logCard(e: LogEntry, no: number) {
     <li class="log-card ${e.mode}">
       <header>
         <span class="log-no">#${no}</span>
-        <b>${MODE_ICON[e.mode]} ${MODE_NAME[e.mode]}</b>
+        <b>${MODE_ICON[e.mode]} ${MODE_NAME[e.mode]}${e.mode === 'free' && e.level === 2 ? ' Lv.2' : ''}</b>
         <time>${when}</time>
       </header>
       <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}</p>

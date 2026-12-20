@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SoundEngine } from './audio/sound';
+import { levelOpen } from './badges';
 import { DiveFlow, type DiveMode } from './dive/flow';
 import { FISH } from './data';
 import { meetFish, persist, save } from './save';
@@ -8,7 +9,7 @@ import { DiverBody } from './sea/diver';
 import { Buddy } from './sea/buddy';
 import { Fishes } from './sea/fish';
 import { Hands } from './sea/hands';
-import { createReef } from './sea/reef';
+import { bedHeight, createReef } from './sea/reef';
 import { Hud } from './sea/hud';
 import { BUBBLE_VENT, SEABED_DEPTH, SeaScene } from './sea/scene';
 import { Splash } from './sea/splash';
@@ -92,7 +93,9 @@ hud.setMuted(save.muted);
 /** 바다로 가기. 처음이거나 모드를 바꾸면 새로 시작하고, 같은 모드면 이어서 해요 */
 function startDive(mode: DiveMode) {
   sound.start();
-  if (flow.phase === 'intro' || flow.mode !== mode) {
+  // 멈췄다가 다른 레벨을 골랐으면 그 레벨 줄에서 새로 시작해요
+  const levelChanged = mode === 'free' && flow.level !== (save.level === 2 && levelOpen(2) ? 2 : 1);
+  if (flow.phase === 'intro' || flow.mode !== mode || levelChanged) {
     flow.begin(mode);
     if (mode === 'haenyeo') {
       tewak.show(body);
@@ -335,7 +338,7 @@ renderer.setAnimationLoop((now: number) => {
     camera,
     depth: -camera.position.y,
     under,
-    aboveBed: camera.position.y + SEABED_DEPTH,
+    aboveBed: camera.position.y + SEABED_DEPTH - bedHeight(camera.position.x, camera.position.z),
     speed: body.speed,
     strokes: body.strokes,
     underTime: body.underwaterTime,

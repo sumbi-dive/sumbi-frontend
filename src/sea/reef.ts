@@ -3,7 +3,7 @@ import type { CoralKind } from '../data';
 import { SEA } from '../seas';
 import { QUALITY } from '../quality';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { PILLAR, SEABED_DEPTH } from './scene';
+import { BLUE_HOLE, PILLAR, SEABED_DEPTH } from './scene';
 import { waterize } from './water';
 
 /**
@@ -45,8 +45,14 @@ export function bedHeight(x: number, z: number) {
   const d = Math.hypot(x, z);
   const ripple = 0.035 * Math.sin(x * 2.2 + Math.sin(z * 0.7) * 1.5 + z * 0.4);
   const dunes = 0.16 * Math.sin(x * 0.33 + 1.2) * Math.sin(z * 0.27 + 0.5) + 0.08 * Math.sin((x + z) * 0.6);
-  return ripple * (1 - smooth(34, 46, d)) + dunes * smooth(3, 9, d) * (1 - smooth(34, 46, d)) - 0.15 * smooth(34, 46, d);
+  // 블루홀: 둘레에서 안쪽으로 가파르게 꺼져요
+  const hd = Math.hypot(x - BLUE_HOLE.x, z - BLUE_HOLE.z);
+  const hole = -(BLUE_HOLE.depth - SEABED_DEPTH) * smooth(BLUE_HOLE.outer, BLUE_HOLE.inner, hd);
+  return ripple * (1 - smooth(34, 46, d)) + dunes * smooth(3, 9, d) * (1 - smooth(34, 46, d)) - 0.15 * smooth(34, 46, d) + hole;
 }
+
+/** 블루홀 안쪽인지 (바위·산호를 두지 않아요) */
+const inHole = (x: number, z: number, margin = 0) => Math.hypot(x - BLUE_HOLE.x, z - BLUE_HOLE.z) < BLUE_HOLE.outer + margin;
 
 // ── 부딪힘 ─────────────────────────────────────────────
 interface Blob {
@@ -500,6 +506,7 @@ export function createReef() {
     const rz = rx * rand(0.6, 1.1);
     const ry = rand(0.9, 2.0);
     const free =
+      !inHole(x, z, rx + 0.8) &&
       keepClear.every(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) > cr + rx) &&
       bommies.every((b) => Math.hypot(x - b.x, z - b.z) > b.rx + rx + 0.5);
     if (free) bommies.push({ x, z, rx, ry, rz });
@@ -528,13 +535,37 @@ export function createReef() {
     }
   }
 
+  // 블루홀 비탈: 바위가 층층이 박혀 있고, 안쪽을 보고 부채 산호가 자라요
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 26) * Math.PI * 2 + rand(-0.12, 0.12);
+    const r = rand(BLUE_HOLE.inner + 0.4, BLUE_HOLE.outer - 0.6);
+    const x = BLUE_HOLE.x + Math.cos(a) * r;
+    const z = BLUE_HOLE.z + Math.sin(a) * r;
+    const rx = rand(1.2, 2.2);
+    const ry = rand(1.0, 1.8);
+    const rz = rx * rand(0.7, 1.0);
+    const phase = rand(0, 10);
+    const rock = new THREE.Mesh(rockGeometry(rx, ry, rz, phase), rockMat);
+    const cy = BED_Y + bedHeight(x, z);
+    rock.position.set(x, cy, z);
+    rock.rotation.y = rand(0, Math.PI);
+    group.add(rock);
+    OBSTACLES.push({ c: new THREE.Vector3(x, cy, z), r: new THREE.Vector3(Math.max(rx, rz) * 0.9, ry * 0.95, Math.max(rx, rz) * 0.9) });
+    // 안쪽(구멍 가운데)을 보는 면에 부채 산호
+    const inward = new THREE.Vector3(-Math.cos(a), 0.15, -Math.sin(a)).normalize();
+    for (let k = 0; k < 2; k++) {
+      const at = new THREE.Vector3(x, cy + rand(-0.3, ry * 0.6), z).addScaledVector(inward, rx * 0.8);
+      place(k === 0 ? 'fan' : pick<CoralKind>(['fan', 'finger', 'table']), at, inward.clone(), rand(0.9, 1.5), (i + k) % 3);
+    }
+  }
+
   // 모래 위의 작은 산호들 (줄 근처에서도 보이게)
   for (let i = 0; i < 45; i++) {
     const a = rand(0, Math.PI * 2);
     const d = rand(3.6, 18);
     const x = Math.cos(a) * d;
     const z = Math.sin(a) * d;
-    if (keepClear.slice(1).some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr)) continue;
+    if (keepClear.slice(1).some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) < cr) || inHole(x, z, 0.5)) continue;
     const kind = pick<CoralKind>(['brain', 'finger', 'brain', 'branch']);
     place(kind, new THREE.Vector3(x, BED_Y + bedHeight(x, z) - 0.02, z), UP.clone(), scaleOf(kind) * 0.8, i % 3);
   }

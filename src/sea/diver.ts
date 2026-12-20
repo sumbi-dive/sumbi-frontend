@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { pushOut } from './reef';
+import { bedHeight, pushOut } from './reef';
 import { LINE_POS, SEABED_DEPTH, WORLD_RADIUS } from './scene';
 import type { Tuning } from './tuning';
 
@@ -7,6 +7,8 @@ import type { Tuning } from './tuning';
 export const FLOAT_EYE = 0.25;
 /** 바닥에 너무 붙지 않게 */
 const BED_GAP = 0.5;
+/** 프리폴로 가라앉는 힘 (m/s²). 물 저항과 맞서 1초에 약 0.7m씩 내려가요 */
+const FREEFALL = 0.95;
 
 /**
  * 1인칭 다이버의 몸: 위치, 속도, 바라보는 방향.
@@ -26,6 +28,11 @@ export class DiverBody {
   pitch = -0.35;
   kicking = false;
   mode: 'float' | 'swim' | 'carried' = 'float';
+  /**
+   * 프리폴 (Lv.2): 이 수심(m)보다 깊으면 킥을 멈춰도 저절로 가라앉아요.
+   * 물이 누르는 힘에 폐가 작아져 몸이 무거워지는 걸 흉내 내요. null이면 꺼져요
+   */
+  sinkBelow: number | null = null;
   /** 펀다이빙: 부력이 0이라 가만히 있으면 그 자리에 떠 있어요 */
   neutral = false;
   /** 귀가 아파서 더 내려갈 수 없어요 */
@@ -51,8 +58,8 @@ export class DiverBody {
   }
 
   /** 다이빙 줄 쪽을 바라봐요 */
-  faceLine() {
-    this.yaw = Math.atan2(-(LINE_POS.x - this.position.x), -(LINE_POS.y - this.position.z));
+  faceLine(line = LINE_POS) {
+    this.yaw = Math.atan2(-(line.x - this.position.x), -(line.y - this.position.z));
   }
 
   get depth() {
@@ -129,6 +136,11 @@ export class DiverBody {
         v.y += b * dt;
         // 귀가 아플 때 힘을 빼면 몸이 조금 떠올라요
         if (this.blockDown && !this.kicking) v.y += 0.3 * dt;
+        // 프리폴: 깊이 들어가면 힘을 빼도 가라앉아요 (1m에 걸쳐 서서히 시작)
+        else if (this.sinkBelow !== null && !this.kicking) {
+          const k = THREE.MathUtils.clamp((this.depth - this.sinkBelow + 1) / 2, 0, 1);
+          v.y -= FREEFALL * k * dt;
+        }
       } else if (!this.kicking) {
         v.y += (FLOAT_EYE - p.y) * 3 * dt;
         v.y *= 1 - Math.min(1, 3 * dt);
@@ -145,7 +157,7 @@ export class DiverBody {
       p.y = top;
       if (v.y > 0) v.y = 0;
     }
-    const floor = -SEABED_DEPTH + BED_GAP;
+    const floor = -SEABED_DEPTH + bedHeight(p.x, p.z) + BED_GAP;
     if (p.y < floor) {
       p.y = floor;
       if (v.y < 0) v.y = 0;

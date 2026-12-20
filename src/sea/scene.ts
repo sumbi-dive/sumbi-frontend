@@ -10,6 +10,22 @@ export const PLATE_DEPTH = 10;
 export const SEABED_DEPTH = 10.6;
 /** 다이빙 줄은 원점에 있어요 */
 export const LINE_POS = new THREE.Vector2(0, 0);
+/**
+ * 블루홀: 산호초 동쪽 끝에 움푹 꺼진 깊은 구멍. 둘레(outer)에서 안쪽(inner)까지 비탈로 떨어져 바닥이 depth(m)예요.
+ * Lv.2 줄이 한가운데에 내려가요
+ */
+export const BLUE_HOLE = { x: 25, z: -4, inner: 6, outer: 9.5, depth: 22 };
+
+/** 레벨마다 다이빙 줄: 위치와 끝 플레이트 수심 */
+export interface DiveLine {
+  level: 1 | 2;
+  pos: THREE.Vector2;
+  plate: number;
+}
+export const LINES: DiveLine[] = [
+  { level: 1, pos: LINE_POS, plate: 10 },
+  { level: 2, pos: new THREE.Vector2(BLUE_HOLE.x, BLUE_HOLE.z), plate: 20 },
+];
 /** 이만큼 넘어서는 못 가요 (m) */
 export const WORLD_RADIUS = 40;
 /** 공기방울 줄기가 올라오는 곳: 줄 옆 바위 기둥 꼭대기 */
@@ -71,14 +87,14 @@ export class SeaScene {
     this.surfaceBottom = createSurfaceBottom(size);
     s.add(this.surfaceTop.mesh, this.surfaceBottom.mesh);
 
-    // 모래 바닥
-    const bed = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 1, 1), lambert(SEA.sand, true));
+    // 모래 바닥: 가운데는 비워 둬요 (블루홀이 파여 있어서). 가까운 바닥은 reef.ts가 덮어요
+    const bed = new THREE.Mesh(new THREE.RingGeometry(44, size * 0.72, 48, 1), lambert(SEA.sand, true));
     bed.rotation.x = -Math.PI / 2;
     // 가까운 바닥은 reef.ts의 물결 모래가 덮어요. 이건 멀리 보이는 바닥이에요
     bed.position.y = -SEABED_DEPTH - 0.2;
     s.add(bed);
 
-    this.buildLine();
+    for (const line of LINES) this.buildLine(line);
     this.buildRocks();
 
     s.add(this.shafts.group);
@@ -93,33 +109,42 @@ export class SeaScene {
     }
   }
 
-  private buildLine() {
+  private buildLine(line: DiveLine) {
     const s = this.scene;
-    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, PLATE_DEPTH + 0.3, 6), lambert(0xf7f4ea));
-    rope.position.set(LINE_POS.x, -(PLATE_DEPTH - 0.3) / 2, LINE_POS.y);
+    const { pos, plate: depth } = line;
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, depth + 0.3, 6), lambert(0xf7f4ea));
+    rope.position.set(pos.x, -(depth - 0.3) / 2, pos.y);
     s.add(rope);
 
-    // 2m마다 표시
+    // 2m마다 표시. 10m 표시는 크고 주황이라 깊은 줄에서도 알아봐요
     const markMat = lambert(0x2b2b2b);
-    for (let d = 2; d < PLATE_DEPTH; d += 2) {
-      const mark = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.12, 10), markMat);
-      mark.position.set(LINE_POS.x, -d, LINE_POS.y);
+    const tenMat = lambert(0xff6a2b);
+    for (let d = 2; d < depth; d += 2) {
+      const ten = d % 10 === 0;
+      const mark = new THREE.Mesh(new THREE.CylinderGeometry(ten ? 0.07 : 0.04, ten ? 0.07 : 0.04, ten ? 0.2 : 0.12, 10), ten ? tenMat : markMat);
+      mark.position.set(pos.x, -d, pos.y);
       s.add(mark);
     }
 
-    // 바닥 플레이트 (노랑)
+    // 끝 플레이트 (노랑)
     const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 0.04, 20), lambert(0xffd23f));
-    plate.position.set(LINE_POS.x, -PLATE_DEPTH, LINE_POS.y);
+    plate.position.set(pos.x, -depth, pos.y);
     s.add(plate);
     const weight = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.2), markMat);
-    weight.position.set(LINE_POS.x, -PLATE_DEPTH - 0.3, LINE_POS.y);
+    weight.position.set(pos.x, -depth - 0.3, pos.y);
     s.add(weight);
 
-    // 수면 부이 (주황)
+    // 수면 부이 (주황). Lv.2 부이는 흰 줄무늬가 있어요
     const buoy = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 16), lambert(0xff6a2b));
-    buoy.position.set(LINE_POS.x, 0.05, LINE_POS.y);
+    buoy.position.set(pos.x, 0.05, pos.y);
     buoy.scale.y = 0.6;
     s.add(buoy);
+    if (line.level === 2) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.045, 8, 24), lambert(0xffffff));
+      band.rotation.x = Math.PI / 2;
+      band.position.set(pos.x, 0.07, pos.y);
+      s.add(band);
+    }
   }
 
   /** 공기방울이 올라오는 바위 기둥. 나머지 암초와 산호는 reef.ts에 있어요 */

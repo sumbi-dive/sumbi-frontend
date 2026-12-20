@@ -460,5 +460,48 @@
     "shape": "shell",
     "look": { "body": "#9a7f5c", "belly": "#f0dcb4", "fin": "#b89a6e" },
     "note": "제주 해녀가 따는 대표 해산물이에요. 껍데기에 뿔이 돋아 있는데, 파도가 센 곳에 사는 소라일수록 뿔이 길어요."
+  },
+  {
+    "id": "manta",
+    "name": "만타가오리",
+    "scientific": "Mobula alfredi",
+    "depth": [9, 16],
+    "count": 2,
+    "size": 7,
+    "speed": 0.5,
+    "shyness": 0.4,
+    "shape": "ray",
+    "tailShape": "none",
+    "rule": "big-animals",
+    "look": { "body": "#26303a", "belly": "#eef2f4", "fin": "#26303a", "tail": "#1b232b", "mark": "#dfe6ea" },
+    "note": "날개를 펴면 3~5m나 되는 커다란 가오리예요. 입을 크게 벌린 채 천천히 날며 플랑크톤을 걸러 먹어요. 독가시가 없어 순하지만, 쫓아가지 말고 지나가게 두어요."
+  },
+  {
+    "id": "trevally",
+    "name": "무태방어",
+    "scientific": "Caranx sexfasciatus",
+    "depth": [11, 18],
+    "count": 36,
+    "size": 1.5,
+    "speed": 0.9,
+    "shyness": 0.5,
+    "school": true,
+    "look": { "body": "#a9b6bf", "belly": "#e4eaee", "fin": "#6d7c87", "tail": "#3b4650", "edge": "#f2d34b" },
+    "note": "빅아이 트레발리라고도 해요. 깊은 곳에서 수십, 수백 마리가 커다란 소용돌이를 그리며 돌아요. 눈이 커서 해 질 녘과 밤에 사냥해요."
+  },
+  {
+    "id": "bangeo",
+    "name": "방어",
+    "scientific": "Seriola quinqueradiata",
+    "seas": ["jeju"],
+    "depth": [10, 18],
+    "count": 14,
+    "size": 2.2,
+    "speed": 1.0,
+    "shyness": 0.6,
+    "school": true,
+    "shape": "slim",
+    "look": { "body": "#4f6f86", "belly": "#e6ebee", "fin": "#c9a93a", "tail": "#c9a93a", "band": "#e3c64a" },
+    "note": "겨울이면 제주 모슬포 앞바다로 몰려와요. 몸 옆으로 노란 줄이 지나가는 힘센 물고기라, 떼 지어 깊은 곳을 빠르게 돌아요."
   }
 ]
