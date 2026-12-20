@@ -91,8 +91,8 @@ export interface Sea {
   tagline: string;
   /** 레벨 카드에 보이는 바다 이름 */
   levelSea: string;
-  /** 배경 소리: 딱총새우 세기, 파도 세기, 자갈 구르는 소리, 수면 위 바닷새 */
-  sound: { shrimp: number; waves: number; pebbles: number; bird: 'tern' | 'gull' };
+  /** 배경 소리: 딱총새우 세기, 파도 세기, 자갈 구르는 소리, 수면 위 바닷새, 블루홀에서 멀리 들리는 소리 */
+  sound: { shrimp: number; waves: number; pebbles: number; bird: 'tern' | 'gull'; deep: 'whale' | 'dolphin' };
   /** 깊이 0·4·9·16·30m의 물빛 */
   water: string[];
   /** 1m당 빛을 먹는 정도 (빨강, 초록, 파랑) */
