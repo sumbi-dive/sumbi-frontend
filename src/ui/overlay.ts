@@ -112,7 +112,7 @@ export class Overlay {
     this.show('pick', on);
   }
 
-  setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi') {
+  setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi' | 'watch') {
     document.body.dataset.phase = phase;
     this.show('breath', phase === 'breathe');
     // 펀다이빙엔 이퀄라이징이 없어서 손목 보기만 남겨요
