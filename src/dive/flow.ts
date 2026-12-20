@@ -416,6 +416,8 @@ export class DiveFlow {
     }
     this.sound.pop();
     if (ear >= 0.5) this.learn('equalize-early');
+    // Lv.2: 깊은 곳에서 처음 이퀄라이징하면 방법을 알려줘요
+    if (this.level === 2 && !this.haenyeo && this.body.depth > 12) this.learn('deep-eq');
     this.eqBase = this.body.depth;
     if (this.pain) this.say({ text: '귀가 편해졌어요' }, 1.5);
     this.pain = false;
@@ -632,11 +634,12 @@ export class DiveFlow {
 
     // 깊이 다녀오면 해솔이 마지막 구간을 마중 나와요.
     // 돌아서 올라오기 시작하면 바로 출발해서, 5m 근처에서 만나요
-    // Lv.2는 깊이 내려가 있는 동안 기다렸다가, 10m 위로 올라오면 마중 나와요
-    if (!this.met && this.maxDepth > 5.5 && b.velocity.y > 0.05 && depth < (this.level === 2 ? 11 : 99)) {
+    // Lv.2는 깊이 내려가 있는 동안 수면에서 기다렸다가, 10m 위로 올라오면 내려가 1/3 지점(6m쯤)에서 만나요
+    if (!this.met && this.maxDepth > 5.5 && b.velocity.y > 0.05 && depth < (this.level === 2 ? 10 : 99)) {
       this.met = true;
       this.buddy.mode = 'meet';
       this.say({ text: '해솔이 마중 나와요' }, 2.5);
+      if (this.level === 2) this.learn('buddy-third');
     }
 
     // 마지막 5m

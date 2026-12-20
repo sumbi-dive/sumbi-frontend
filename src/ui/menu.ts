@@ -383,14 +383,14 @@ function depthGraph() {
   const y = (d: number) => pad.t + (d / max) * (H - pad.t - pad.b);
   const pts = dives.map((e, i) => `${x(i).toFixed(1)},${y(e.depth).toFixed(1)}`);
   const best = Math.max(...dives.map((e) => e.depth));
-  const ticks = [0, 5, 10].filter((d) => d <= max);
+  const ticks = [0, 5, 10, 15, 20].filter((d) => d <= max + 0.01);
   const color = { clean: '#2ec4b6', late: '#f4a300', blackout: '#e05a47' };
   return `
     <p class="sec-title">프리다이빙 깊이 <em>최근 ${dives.length}번 · 최고 ${best.toFixed(1)}m</em></p>
     <svg class="depth-graph" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 프리다이빙 깊이 그래프">
       <rect x="${pad.l}" y="${pad.t}" width="${W - pad.l - pad.r}" height="${H - pad.t - pad.b}" rx="6" fill="url(#sea)"/>
       <defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8f3f5"/><stop offset="1" stop-color="#8fd0da"/></linearGradient></defs>
-      ${ticks.map((d) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(d)}" y2="${y(d)}" stroke="#ffffff" stroke-dasharray="${d === 10 ? '4 3' : '0'}" stroke-width="${d === 10 ? 1.2 : 0.8}"/><text x="${pad.l - 4}" y="${y(d) + 3.5}" text-anchor="end">${d}m</text>`).join('')}
+      ${ticks.map((d) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(d)}" y2="${y(d)}" stroke="#ffffff" stroke-dasharray="${d === 10 || d === 20 ? '4 3' : '0'}" stroke-width="${d === 10 || d === 20 ? 1.2 : 0.8}"/><text x="${pad.l - 4}" y="${y(d) + 3.5}" text-anchor="end">${d}m</text>`).join('')}
       <polyline points="${pts.join(' ')}" fill="none" stroke="#1b4d5c" stroke-width="1.6" stroke-linejoin="round"/>
       ${dives.map((e, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(e.depth).toFixed(1)}" r="3.4" fill="${color[e.result ?? 'clean']}" stroke="#fff" stroke-width="1.2"><title>${e.depth.toFixed(1)}m · ${mmss(e.sec)}</title></circle>`).join('')}
     </svg>
