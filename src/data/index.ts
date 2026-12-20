@@ -3,6 +3,7 @@ import rulesData from './rules.json';
 import levelsData from './levels.json';
 import seasData from './seas.json';
 import timesData from './times.json';
+import badgesData from './badges.json';
 
 export interface FishLook {
   body: string;
@@ -52,6 +53,16 @@ export interface FishSpecies {
   look: FishLook;
   note: string;
 }
+
+/** 이정표 배지. 얻는 조건은 src/badges.ts */
+export interface Badge {
+  id: string;
+  icon: string;
+  title: string;
+  /** 어떻게 얻는지 */
+  how: string;
+}
+export const BADGES: Badge[] = badgesData;
 
 export interface Rule {
   id: string;

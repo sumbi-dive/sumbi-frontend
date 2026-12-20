@@ -62,5 +62,6 @@
   "dex.count": "{n} / {m}",
   "rules.empty": "아직 배우지 않았어요",
   "sound.on": "소리 켜짐",
-  "sound.off": "소리 꺼짐"
+  "sound.off": "소리 꺼짐",
+  "menu.log": "다이빙 일지"
 }
