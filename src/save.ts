@@ -76,6 +76,8 @@ export interface SaveData {
   level: 1 | 2;
   /** 고른 날씨 */
   weather: 'clear' | 'cloudy' | 'rain' | 'rough';
+  /** 오늘의 목표 (날짜, 고른 목표, 해낸 목표) */
+  goals?: { day: string; ids: string[]; done: string[] };
 }
 
 const empty: SaveData = {
@@ -146,7 +148,11 @@ export function meetFish(id: string, atNight = false): boolean {
 }
 
 export function today() {
-  const d = new Date();
+  return dayKey(new Date());
+}
+
+/** 날짜 이름 (예: 2026-12-20) */
+export function dayKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 

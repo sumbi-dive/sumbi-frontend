@@ -1,8 +1,9 @@
+import { todayGoals } from '../goals';
 import { BADGES, FISH, LEVELS, RULES, SEAS, TIMES, WEATHERS, fishById, livesIn, ruleById, type SeaId, type TimeId, type WeatherId } from '../data';
 import type { DiveMode, DiveSummary, FunSummary, HaenyeoSummary } from '../dive/flow';
 import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
-import { persist, save, type LogEntry } from '../save';
+import { dayKey, persist, save, type LogEntry } from '../save';
 import { SEA, TIME, WEATHER } from '../seas';
 import { levelOpen } from '../badges';
 import { openFeedback } from './feedback';
@@ -199,6 +200,7 @@ export class Menu {
       <h1 class="title">${t('app.name')}</h1>
       <p class="lead">${t('app.tagline')}. 버디 <b>해솔</b>과 함께 천천히 숨 쉬고, ${esc(SEA.name)} 바닥까지 다녀와요.</p>
       ${stats}
+      ${first ? '' : this.goalsBox()}
       ${first ? this.firstStart() : this.startButtons()}
       ${WEATHER.id === 'rough' ? '<p class="fun-note">🌊 너울 날이에요. 어떤 다이빙을 골라도 오늘은 수면에서 바다만 바라봐요.</p>' : ''}
       <details class="pick">
@@ -307,6 +309,24 @@ export class Menu {
       <p class="fun-note">펀다이빙은 게임 속 상상 바다예요. 실제 바다에선 이퀄라이징·버디·숨 관리가 꼭 필요해요.</p>`;
   }
 
+  /** 오늘의 작은 목표 셋 */
+  private goalsBox() {
+    const goals = todayGoals();
+    if (!goals.length) return '';
+    const done = save.goals?.done ?? [];
+    const n = goals.filter((g) => done.includes(g.id)).length;
+    const rows = goals
+      .map((g) => {
+        const ok = done.includes(g.id);
+        return `<li class="${ok ? 'done' : ''}"><i aria-hidden="true">${ok ? '✓' : g.icon}</i><div><b>${esc(g.title)}</b><span>${esc(g.how)}</span></div></li>`;
+      })
+      .join('');
+    return `<section class="goals ${n === goals.length ? 'all' : ''}" aria-label="오늘의 목표">
+        <p class="goals-head">오늘의 목표 <em>${n === goals.length ? '다 해냈어요 🎉' : `${n}/${goals.length}`}</em></p>
+        <ul>${rows}</ul>
+      </section>`;
+  }
+
   /** 버디 되기: 프리다이빙을 한 번 해 보면 열려요 */
   private buddyCard() {
     if (!save.dives) return `<button class="mode-card wide" disabled><b>🤝 버디 되기</b><span>프리다이빙을 한 번 해 보면 열려요</span></button>`;
@@ -396,8 +416,69 @@ export class Menu {
           .map(([e, n]) => logCard(e, n))
           .join('')}</ol>`
       : '<p class="none">아직 일지가 비어 있어요. 프리다이빙 한 번, 펀다이빙이나 물질을 마치면 한 장씩 남아요.</p>';
-    return `${this.back(t('menu.log'), `${log.length}장`)}${badgeShelf()}${depthGraph()}<p class="sec-title">일지</p>${body}`;
+    return `${this.back(t('menu.log'), `${log.length}장`)}${weekView()}${badgeShelf()}${depthGraph()}<p class="sec-title">일지</p>${body}`;
   }
+}
+
+/** 이번 주 바다: 최근 7일 중 들어간 날, 이어서 들어간 날, 새 친구, 가장 깊이 간 곳 */
+function weekView() {
+  if (!save.log.length) return '';
+  const now = new Date();
+  const days = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6 + i);
+    return { d, key: dayKey(d) };
+  });
+  const from = days[0].d.getTime();
+  const week = save.log.filter((e) => e.at >= from);
+  const dived = new Set(save.log.map((e) => dayKey(new Date(e.at))));
+  // 이어서 들어간 날: 오늘부터 (오늘 아직이면 어제부터) 거꾸로 세요
+  let streak = 0;
+  const todayIn = dived.has(dayKey(now));
+  for (let i = todayIn ? 0 : 1; ; i++) {
+    if (!dived.has(dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - i)))) break;
+    streak++;
+  }
+  const streakNote =
+    streak >= 2
+      ? todayIn
+        ? `🌊 ${streak}일째 이어서 바다에 왔어요`
+        : `🌊 어제까지 ${streak}일 이어서 왔어요 · 오늘도 오면 ${streak + 1}일`
+      : todayIn
+        ? '🌊 오늘도 바다에 왔어요'
+        : '🌙 쉬어 가는 날도 바다는 기다려요';
+  const names = ['일', '월', '화', '수', '목', '금', '토'];
+  const strip = days
+    .map(({ d, key }) => {
+      const n = week.filter((e) => dayKey(new Date(e.at)) === key).length;
+      const isToday = key === dayKey(now);
+      return `<li class="${n ? 'in' : ''} ${isToday ? 'today' : ''}" title="${d.getMonth() + 1}월 ${d.getDate()}일 · ${n ? `${n}장` : '쉼'}"><span>${isToday ? '오늘' : names[d.getDay()]}</span><i>${n ? '●' : ''}</i></li>`;
+    })
+    .join('');
+  const daysIn = days.filter(({ key }) => dived.has(key)).length;
+  const friends = [...new Set(week.flatMap((e) => e.fish))];
+  const deepest = week.reduce((m, e) => Math.max(m, e.depth), 0);
+  const minutes = Math.round(week.reduce((t, e) => t + e.sec, 0) / 60);
+  const friendNames = friends
+    .map((id) => FISH.find((f) => f.id === id)?.name)
+    .filter(Boolean)
+    .slice(0, 4)
+    .join(', ');
+  return `<p class="sec-title">이번 주 바다 <em>최근 7일</em></p>
+    <section class="week">
+      <ol class="week-strip">${strip}</ol>
+      <p class="week-streak">${streakNote}</p>
+      <div class="log-stats">
+        <div><b>${daysIn}<small>/7</small></b><span>들어간 날</span></div>
+        <div><b>${week.length}</b><span>일지</span></div>
+        <div><b>${deepest.toFixed(1)}<small>m</small></b><span>가장 깊이</span></div>
+        <div><b>${friends.length}</b><span>새 친구</span></div>
+      </div>
+      ${
+        week.length
+          ? `<p class="week-note">${minutes ? `바다에 ${minutes}분 머물렀어요.` : ''}${friends.length ? ` 새로 만난 친구: ${esc(friendNames)}${friends.length > 4 ? ` 외 ${friends.length - 4}` : ''}` : ''}</p>`
+          : '<p class="week-note">이번 주엔 아직 들어가지 않았어요.</p>'
+      }
+    </section>`;
 }
 
 /** 배지 모음: 얻은 건 색으로, 아직인 건 흐리게 (누르면 얻는 법) */
