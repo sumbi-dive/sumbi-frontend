@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SEA, TIME } from '../seas';
 
 /**
  * 숨비의 소리. 파일 없이 Web Audio로 만들어요.
@@ -10,6 +11,11 @@ import * as THREE from 'three';
  *   심장 (물속, 깊을수록 느리게)                       → heart   ─┤
  *   후크 호흡 (수면에 나올 때)                          ─────────┘
  * 수면을 지나는 순간 수면 층과 물속 층을 한 번에 바꿔 끼워요.
+ *
+ * 바다와 시간대마다 소리가 달라요 (seas.json, times.json의 sound)
+ * - 제주: 파도가 세고, 물러가는 파도에 자갈이 자글자글 굴러요. 갈매기가 울어요
+ * - 열대: 딱총새우가 더 많고, 제비갈매기가 높게 울어요
+ * - 해 질 녘과 밤: 딱총새우가 더 시끄러워지고, 물고기들이 꾸르륵 하고 불러요. 밤엔 새가 없어요
  */
 
 export interface SoundFrame {
@@ -66,9 +72,16 @@ export class SoundEngine {
   private bpm = 72;
   private reefLevel = 0;
   private lastUpdate = 0;
+  // 바다·시간대 소리
+  private readonly shrimpK = SEA.sound.shrimp * TIME.sound.shrimp;
+  private pebbleBus!: GainNode;
+  private lastSwell = 0;
+  private swellRising = false;
+  private nextBird = 0;
+  private nextGrunt = 0;
 
   /** 확인용 숫자 (개발 중 콘솔에서 봐요) */
-  readonly stats = { clicks: 0, beats: 0, bubbles: 0, swishes: 0, bpm: 72, muffleHz: 0, rumbleHz: 0, reef: 0 };
+  readonly stats = { clicks: 0, beats: 0, bubbles: 0, swishes: 0, bpm: 72, muffleHz: 0, rumbleHz: 0, reef: 0, pebbles: 0, birds: 0, grunts: 0 };
 
   constructor(private ventPosition: THREE.Vector3) {}
 
@@ -164,8 +177,17 @@ export class SoundEngine {
     this.ventGain = this.gain(0.9, this.ventPanner);
     this.ventPanner.connect(this.under);
 
+    // 자갈 구르는 소리: 수면에선 그대로, 물속에선 얕을 때만 작게
+    const pebbleLp = ctx.createBiquadFilter();
+    pebbleLp.type = 'lowpass';
+    pebbleLp.frequency.value = 3200;
+    this.pebbleBus = this.gain(0, pebbleLp);
+    pebbleLp.connect(this.master);
+
     const now = ctx.currentTime;
     this.nextClick = this.nextBeat = this.nextBubble = now + 0.1;
+    this.nextBird = now + rand(3, 8);
+    this.nextGrunt = now + rand(2, 5);
   }
 
   private reefInput!: AudioNode;
@@ -390,10 +412,31 @@ export class SoundEngine {
     if (!f.under) {
       // 파도: 천천히 부풀었다 빠져요
       const swell = 0.5 + 0.5 * Math.sin(f.time * 0.55) * Math.sin(f.time * 0.21 + 1.3);
-      this.waveGain.gain.setTargetAtTime(0.18 + 0.4 * swell, now, 0.25);
-      this.foamGain.gain.setTargetAtTime(0.02 + 0.16 * Math.max(0, swell - 0.6) / 0.4, now, 0.15);
-      this.windGain.gain.setTargetAtTime(0.1 + 0.06 * Math.sin(f.time * 0.13) * Math.sin(f.time * 0.37), now, 0.5);
+      const W = SEA.sound.waves;
+      this.waveGain.gain.setTargetAtTime((0.18 + 0.4 * swell) * W, now, 0.25);
+      this.foamGain.gain.setTargetAtTime((0.02 + 0.16 * Math.max(0, swell - 0.6) / 0.4) * W, now, 0.15);
+      this.windGain.gain.setTargetAtTime((0.1 + 0.06 * Math.sin(f.time * 0.13) * Math.sin(f.time * 0.37)) * TIME.sound.wind, now, 0.5);
     }
+    // 파도가 꼭대기를 지나 물러갈 때 자갈이 굴러요 (수면에서 크게, 물속은 얕을 때만)
+    {
+      const swell = 0.5 + 0.5 * Math.sin(f.time * 0.55) * Math.sin(f.time * 0.21 + 1.3);
+      const rising = swell > this.lastSwell;
+      if (this.swellRising && !rising && swell > 0.62 && SEA.sound.pebbles > 0) this.pebbles(now, swell);
+      this.swellRising = rising;
+      this.lastSwell = swell;
+      const pebbleVol = SEA.sound.pebbles * (f.under ? 0.35 * Math.exp(-d / 2.5) : 1);
+      this.pebbleBus.gain.setTargetAtTime(pebbleVol, now, 0.2);
+    }
+    // 바닷새는 수면에 있을 때만 들려요
+    if (!f.under && TIME.sound.birds > 0 && now > this.nextBird) {
+      this.bird(now);
+      this.nextBird = now + rand(7, 18) / TIME.sound.birds;
+    }
+    // 해 질 녘과 밤: 물고기들이 꾸르륵 불러요
+    if (f.under && TIME.sound.chorus > 0 && now > this.nextGrunt) {
+      this.grunt(now, TIME.sound.chorus);
+      this.nextGrunt = now + rand(1.5, 6) / TIME.sound.chorus;
+    } else if (!f.under) this.nextGrunt = Math.max(this.nextGrunt, now + 1);
 
     // 물속: 깊을수록 낮고 먹먹하게
     const rumbleHz = Math.max(110, 340 - d * 20);
@@ -406,7 +449,7 @@ export class SoundEngine {
 
     // 산호초 탁탁: 바닥에 가까울수록 커져요
     this.reefLevel = f.under ? Math.exp(-Math.max(0, f.aboveBed - 0.5) / 3.2) : 0;
-    this.reef.gain.setTargetAtTime(this.reefLevel, now, 0.3);
+    this.reef.gain.setTargetAtTime(this.reefLevel * Math.min(1.5, Math.sqrt(this.shrimpK)), now, 0.3);
     this.stats.reef = Number(this.reefLevel.toFixed(2));
     if (f.under) this.scheduleClicks(now);
     else this.nextClick = now + 0.1;
@@ -483,7 +526,7 @@ export class SoundEngine {
   // ── 소리 조각들 ───────────────────────────────────
   private scheduleClicks(now: number) {
     // 바닥 가까이일수록 더 자주
-    const perSec = 14 + 46 * this.reefLevel;
+    const perSec = (14 + 46 * this.reefLevel) * this.shrimpK;
     while (this.nextClick < now + LOOKAHEAD) {
       const t = Math.max(this.nextClick, now);
       const src = this.ctx!.createBufferSource();
@@ -534,6 +577,88 @@ export class SoundEngine {
     osc.connect(g).connect(this.heart);
     osc.start(t);
     osc.stop(t + 0.22);
+  }
+
+  /** 물러가는 파도에 자갈이 자글자글 굴러요: 작은 딸깍 소리를 1.6초에 걸쳐 흩뿌려요 */
+  private pebbles(now: number, swell: number) {
+    const ctx = this.ctx!;
+    const n = Math.round(26 + 30 * swell);
+    for (let i = 0; i < n; i++) {
+      // 처음에 몰려 있다가 점점 드문드문
+      const t = now + 1.6 * Math.pow(Math.random(), 1.6);
+      const src = ctx.createBufferSource();
+      src.buffer = this.click;
+      src.playbackRate.value = rand(0.35, 0.8);
+      const g = this.gain(rand(0.03, 0.13) * (1 - (t - now) / 2));
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = rand(-0.9, 0.9);
+      src.connect(g).connect(pan).connect(this.pebbleBus);
+      src.start(t);
+      src.onended = () => pan.disconnect();
+    }
+    this.stats.pebbles++;
+  }
+
+  /** 바닷새 한 마리가 두세 번 울어요. 제주는 갈매기(끼우우), 열대는 제비갈매기(키이익) */
+  private bird(now: number) {
+    const ctx = this.ctx!;
+    const gull = SEA.sound.bird === 'gull';
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = rand(-0.85, 0.85);
+    pan.connect(this.surface);
+    const calls = Math.floor(rand(2, gull ? 5 : 3));
+    const far = rand(0.45, 1);
+    for (let i = 0; i < calls; i++) {
+      const t = now + i * (gull ? rand(0.42, 0.55) : rand(0.3, 0.4));
+      const len = gull ? rand(0.3, 0.42) : rand(0.18, 0.26);
+      const base = (gull ? 1250 : 2500) * rand(0.94, 1.06);
+      const osc = ctx.createOscillator();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(base, t);
+      osc.frequency.linearRampToValueAtTime(base * (gull ? 1.45 : 1.25), t + len * 0.25);
+      osc.frequency.exponentialRampToValueAtTime(base * (gull ? 0.82 : 0.75), t + len);
+      // 목소리처럼 좁은 대역만 남겨요
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = base * 1.3;
+      bp.Q.value = 3.5;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.09 * far, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+      osc.connect(bp).connect(g).connect(pan);
+      osc.start(t);
+      osc.stop(t + len + 0.02);
+      if (i === calls - 1) osc.onended = () => pan.disconnect();
+    }
+    this.stats.birds++;
+  }
+
+  /** 물고기 소리: 낮게 두드리는 '꾸르륵' (부레를 떨어 내는 소리) */
+  private grunt(now: number, chorus: number) {
+    const ctx = this.ctx!;
+    const pan = ctx.createStereoPanner();
+    pan.pan.value = rand(-1, 1);
+    pan.connect(this.under);
+    const pulses = Math.floor(rand(4, 11));
+    const hz = rand(85, 160);
+    const gap = rand(0.035, 0.06);
+    const vol = rand(0.12, 0.3) * Math.min(1, chorus);
+    for (let i = 0; i < pulses; i++) {
+      const t = now + i * gap;
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(hz * (1 + 0.04 * Math.sin(i)), t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(vol * (1 - (i / pulses) * 0.5), t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + gap * 0.9);
+      osc.connect(g).connect(pan);
+      osc.start(t);
+      osc.stop(t + gap);
+      if (i === pulses - 1) osc.onended = () => pan.disconnect();
+    }
+    this.stats.grunts++;
   }
 
   /** 공기방울 하나: 짧게 위로 미끄러지는 '뽀' 소리 */
