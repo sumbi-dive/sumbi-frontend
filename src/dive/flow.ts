@@ -1,3 +1,4 @@
+import { checkGoals, todayGoals } from '../goals';
 import * as THREE from 'three';
 import { SoundEngine } from '../audio/sound';
 import { ruleById } from '../data';
@@ -881,6 +882,12 @@ export class DiveFlow {
     // 알림은 세 개까지만 보여서, 한꺼번에 많이 얻으면 하나로 모아요
     if (got.length >= 3) this.ui.toast('새 배지', `배지 ${got.length}개를 얻었어요`, got.map((b) => `${b.icon} ${b.title}`).join(' · '), 'badge');
     else for (const b of got) this.ui.toast('새 배지', `${b.icon} ${b.title}`, b.how, 'badge');
+    const goals = checkGoals();
+    if (goals.length) {
+      const left = todayGoals().length - save.goals!.done.length;
+      const title = goals.map((g) => `${g.icon} ${g.title}`).join(' · ');
+      this.ui.toast('오늘의 목표', title, left ? `해냈어요! 남은 목표 ${left}개` : '오늘의 목표를 다 해냈어요. 오늘 바다 고마웠어요', 'badge');
+    }
   }
 
   // ── 수칙과 안내 ─────────────────────────────────────

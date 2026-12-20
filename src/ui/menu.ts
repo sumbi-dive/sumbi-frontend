@@ -1,3 +1,4 @@
+import { todayGoals } from '../goals';
 import { BADGES, FISH, LEVELS, RULES, SEAS, TIMES, WEATHERS, fishById, livesIn, ruleById, type SeaId, type TimeId, type WeatherId } from '../data';
 import type { DiveMode, DiveSummary, FunSummary, HaenyeoSummary } from '../dive/flow';
 import { t } from '../i18n';
@@ -199,6 +200,7 @@ export class Menu {
       <h1 class="title">${t('app.name')}</h1>
       <p class="lead">${t('app.tagline')}. 버디 <b>해솔</b>과 함께 천천히 숨 쉬고, ${esc(SEA.name)} 바닥까지 다녀와요.</p>
       ${stats}
+      ${first ? '' : this.goalsBox()}
       ${first ? this.firstStart() : this.startButtons()}
       ${WEATHER.id === 'rough' ? '<p class="fun-note">🌊 너울 날이에요. 어떤 다이빙을 골라도 오늘은 수면에서 바다만 바라봐요.</p>' : ''}
       <details class="pick">
@@ -305,6 +307,24 @@ export class Menu {
         ${this.buddyCard()}
       </div>
       <p class="fun-note">펀다이빙은 게임 속 상상 바다예요. 실제 바다에선 이퀄라이징·버디·숨 관리가 꼭 필요해요.</p>`;
+  }
+
+  /** 오늘의 작은 목표 셋 */
+  private goalsBox() {
+    const goals = todayGoals();
+    if (!goals.length) return '';
+    const done = save.goals?.done ?? [];
+    const n = goals.filter((g) => done.includes(g.id)).length;
+    const rows = goals
+      .map((g) => {
+        const ok = done.includes(g.id);
+        return `<li class="${ok ? 'done' : ''}"><i aria-hidden="true">${ok ? '✓' : g.icon}</i><div><b>${esc(g.title)}</b><span>${esc(g.how)}</span></div></li>`;
+      })
+      .join('');
+    return `<section class="goals ${n === goals.length ? 'all' : ''}" aria-label="오늘의 목표">
+        <p class="goals-head">오늘의 목표 <em>${n === goals.length ? '다 해냈어요 🎉' : `${n}/${goals.length}`}</em></p>
+        <ul>${rows}</ul>
+      </section>`;
   }
 
   /** 버디 되기: 프리다이빙을 한 번 해 보면 열려요 */
