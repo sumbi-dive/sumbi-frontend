@@ -1,9 +1,9 @@
-import { BADGES, FISH, LEVELS, RULES, SEAS, TIMES, fishById, livesIn, ruleById, type SeaId, type TimeId } from '../data';
+import { BADGES, FISH, LEVELS, RULES, SEAS, TIMES, WEATHERS, fishById, livesIn, ruleById, type SeaId, type TimeId, type WeatherId } from '../data';
 import type { DiveMode, DiveSummary, FunSummary, HaenyeoSummary } from '../dive/flow';
 import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
 import { persist, save, type LogEntry } from '../save';
-import { SEA, TIME } from '../seas';
+import { SEA, TIME, WEATHER } from '../seas';
 import { levelOpen } from '../badges';
 import { openFeedback } from './feedback';
 import { fishIcon } from './fishIcon';
@@ -126,6 +126,14 @@ export class Menu {
       }
       return;
     }
+    if (action === 'weather') {
+      if (id && id !== save.weather) {
+        save.weather = id as WeatherId;
+        persist();
+        location.reload();
+      }
+      return;
+    }
     if (action === 'time') {
       if (id && id !== save.time) {
         save.time = id as TimeId;
@@ -240,9 +248,16 @@ export class Menu {
           <i aria-hidden="true">${t.icon}</i><b>${esc(t.name)}</b>
         </button>`,
     ).join('');
+    const weathers = WEATHERS.map(
+      (w) =>
+        `<button class="time-card ${w.id === WEATHER.id ? 'on' : ''}" data-go="weather" data-id="${w.id}" aria-pressed="${w.id === WEATHER.id}" title="${esc(w.tagline)}">
+          <i aria-hidden="true">${w.icon}</i><b>${esc(w.name)}</b>
+        </button>`,
+    ).join('');
     return `<p class="pick-label">어느 바다로 갈까요?</p><div class="seas">${cards}</div>
       <p class="pick-label">언제 들어갈까요? <span class="pick-hint">${esc(TIME.tagline)}</span></p><div class="times">${times}</div>
-      ${this.paused ? '<p class="fun-note">다른 바다나 시간을 고르면 처음부터 다시 시작해요.</p>' : ''}`;
+      <p class="pick-label">날씨는요? <span class="pick-hint">${esc(WEATHER.tagline)}</span></p><div class="times">${weathers}</div>
+      ${this.paused ? '<p class="fun-note">다른 바다나 시간, 날씨를 고르면 처음부터 다시 시작해요.</p>' : ''}`;
   }
 
   /** 시작 버튼: 처음엔 두 모드 중에 고르고, 멈췄을 때는 이어서 하기와 모드 바꾸기 */
@@ -408,6 +423,7 @@ function logCard(e: LogEntry, no: number) {
   const when = `${d.getMonth() + 1}월 ${d.getDate()}일 ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
   const sea = SEAS.find((s) => s.id === e.sea);
   const tod = TIMES.find((x) => x.id === e.time);
+  const wx = WEATHERS.find((x) => x.id === e.weather);
   const chips = (ids: string[]) =>
     ids
       .map((id) => fishById(id))
@@ -428,7 +444,7 @@ function logCard(e: LogEntry, no: number) {
         <b>${MODE_ICON[e.mode]} ${MODE_NAME[e.mode]}${e.mode === 'free' && e.level === 2 ? ' Lv.2' : ''}</b>
         <time>${when}</time>
       </header>
-      <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}</p>
+      <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}${wx && wx.id !== 'clear' ? ` · ${wx.icon} ${esc(wx.name)}` : ''}</p>
       <div class="log-stats">
         <div><b>${e.depth.toFixed(1)}<small>m</small></b><span>가장 깊이</span></div>
         <div><b>${mmss(e.sec)}</b><span>${e.mode === 'free' ? '숨 참은 시간' : e.mode === 'fun' ? '논 시간' : '물질한 시간'}</span></div>

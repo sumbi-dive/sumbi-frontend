@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { QUALITY } from '../quality';
-import { SEA, TIME } from '../seas';
+import { SEA, TIME, WEATHER } from '../seas';
+import { Rain } from './rain';
 import { BubbleColumn, LightShafts, Particles, SUN_DIR, createSky, createSurfaceBottom, createSurfaceTop } from './atmosphere';
 import type { Tuning } from './tuning';
 import { BASE_ABSORB, waterColorAt, waterUniforms, waterize } from './water';
@@ -60,6 +61,9 @@ export class SeaScene {
   private lastCam = new THREE.Vector3();
   private lastTime = 0;
   private glow = 0;
+  /** 비 오는 날 내 둘레의 빗줄기 */
+  private rain?: Rain;
+  private lastUpdate = 0;
 
   constructor() {
     const s = this.scene;
@@ -100,6 +104,11 @@ export class SeaScene {
     s.add(this.shafts.group);
     s.add(this.particles.points);
     s.add(this.bubbles.points);
+
+    if (WEATHER.rain > 0) {
+      this.rain = new Rain(WEATHER.rain);
+      s.add(this.rain.group);
+    }
 
     if (TIME.glow) {
       this.plankton = new Particles(QUALITY.particles);
@@ -220,6 +229,8 @@ export class SeaScene {
     this.shafts.update(camera, time);
     this.particles.update(camera, time);
     this.bubbles.update(time);
+    if (this.rain) this.rain.update(Math.min(0.1, Math.max(0, time - this.lastUpdate)), camera);
+    this.lastUpdate = time;
   }
 
   setViewport(heightPx: number, fovDeg: number) {

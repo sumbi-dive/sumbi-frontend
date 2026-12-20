@@ -4,6 +4,7 @@ import levelsData from './levels.json';
 import seasData from './seas.json';
 import timesData from './times.json';
 import badgesData from './badges.json';
+import weathersData from './weathers.json';
 
 export interface FishLook {
   body: string;
@@ -53,6 +54,29 @@ export interface FishSpecies {
   look: FishLook;
   note: string;
 }
+
+/** 날씨. 고른 시간대의 빛·하늘·물빛에 곱하거나 섞어요 (seas.ts) */
+export type WeatherId = 'clear' | 'cloudy' | 'rain';
+export interface Weather {
+  id: WeatherId;
+  name: string;
+  icon: string;
+  tagline: string;
+  /** 빛 세기, 물빛 밝기에 곱해요 */
+  light: number;
+  water: number;
+  /** 하늘을 이 회색 쪽으로 섞어요 (밤엔 회색도 어두워요) */
+  sky: { grey: string; mix: number };
+  /** 해·달이 보이는 정도 */
+  disc: number;
+  shafts: number;
+  caustics: number;
+  visibility: number;
+  sound: { wind: number; birds: number };
+  /** 비 (0~1): 빗줄기, 수면 빗방울, 빗소리 */
+  rain: number;
+}
+export const WEATHERS = weathersData as Weather[];
 
 /** 이정표 배지. 얻는 조건은 src/badges.ts */
 export interface Badge {

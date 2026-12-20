@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SEA, TIME } from '../seas';
+import { SEA, TIME, WEATHER } from '../seas';
 import { BLUE_HOLE } from '../sea/scene';
 
 /**
@@ -19,6 +19,7 @@ import { BLUE_HOLE } from '../sea/scene';
  * - 해 질 녘과 밤: 딱총새우가 더 시끄러워지고, 물고기들이 꾸르륵 하고 불러요. 밤엔 새가 없어요
  * - 블루홀: 깊고 넓은 물이라 먼 소리가 울려요. 열대는 혹등고래 노래, 제주는 남방큰돌고래 휘파람과 딸깍 소리
  * - 깊을수록 웅웅거림이 잦아들어 고요해지고, 아주 낮은 울림만 남아요
+ * - 비: 수면에선 쏴아 소리와 톡톡 빗방울, 물속에선 수면을 두드리는 먹먹한 소리 (얕을수록 커요)
  */
 
 export interface SoundFrame {
@@ -86,6 +87,8 @@ export class SoundEngine {
   private nextGrunt = 0;
   // 블루홀: 먼 소리가 울리는 층과 깊은 곳의 낮은 울림
   private deepBus!: GainNode;
+  private rainUnder?: GainNode;
+  private nextDrop = 0;
   private droneGain!: GainNode;
   private nextDeep = 0;
 
@@ -216,6 +219,24 @@ export class SoundEngine {
       o.connect(this.gain(v * 0.5, this.droneGain));
       o.start();
       lfo.start();
+    }
+
+    if (WEATHER.rain > 0) {
+      // 수면: 넓게 쏴아 (높은 잡음)
+      const hiss = ctx.createBiquadFilter();
+      hiss.type = 'highpass';
+      hiss.frequency.value = 2200;
+      const hissLp = ctx.createBiquadFilter();
+      hissLp.type = 'lowpass';
+      hissLp.frequency.value = 9000;
+      this.loop(this.noise('pink', 3), hiss).connect(hissLp).connect(this.gain(0.32 * WEATHER.rain, this.surface));
+      // 물속: 수면을 두드리는 먹먹한 소리
+      const thud = ctx.createBiquadFilter();
+      thud.type = 'bandpass';
+      thud.frequency.value = 700;
+      thud.Q.value = 0.5;
+      this.rainUnder = this.gain(0, this.under);
+      this.loop(this.noise('pink', 3), thud).connect(this.rainUnder);
     }
 
     const now = ctx.currentTime;
@@ -462,6 +483,12 @@ export class SoundEngine {
       const pebbleVol = SEA.sound.pebbles * (f.under ? 0.35 * Math.exp(-d / 2.5) : 1);
       this.pebbleBus.gain.setTargetAtTime(pebbleVol, now, 0.2);
     }
+    // 비: 물속에선 얕을수록 크게, 수면에선 가까운 빗방울이 톡톡
+    if (this.rainUnder) {
+      this.rainUnder.gain.setTargetAtTime(f.under ? 0.5 * WEATHER.rain * Math.exp(-d / 4) : 0, now, 0.3);
+      if (!f.under) this.scheduleDrops(now);
+      else this.nextDrop = now + 0.1;
+    }
     // 바닷새는 수면에 있을 때만 들려요
     if (!f.under && TIME.sound.birds > 0 && now > this.nextBird) {
       this.bird(now);
@@ -655,6 +682,30 @@ export class SoundEngine {
       src.onended = () => pan.disconnect();
     }
     this.stats.pebbles++;
+  }
+
+  /** 가까이 떨어지는 빗방울: 짧고 높은 톡 소리 */
+  private scheduleDrops(now: number) {
+    const ctx = this.ctx!;
+    const perSec = 22 * WEATHER.rain;
+    while (this.nextDrop < now + LOOKAHEAD) {
+      const t = Math.max(this.nextDrop, now);
+      const o = ctx.createOscillator();
+      const f0 = rand(1400, 4200);
+      o.frequency.setValueAtTime(f0, t);
+      o.frequency.exponentialRampToValueAtTime(f0 * 1.6, t + 0.02);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(rand(0.01, 0.05), t + 0.003);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.03);
+      const pan = ctx.createStereoPanner();
+      pan.pan.value = rand(-1, 1);
+      o.connect(g).connect(pan).connect(this.surface);
+      o.start(t);
+      o.stop(t + 0.04);
+      o.onended = () => pan.disconnect();
+      this.nextDrop += -Math.log(1 - Math.random()) / perSec;
+    }
   }
 
   /** 바닷새 한 마리가 두세 번 울어요. 제주는 갈매기(끼우우), 열대는 제비갈매기(키이익) */

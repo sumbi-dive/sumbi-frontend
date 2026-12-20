@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SEA, TIME } from '../seas';
+import { SEA, TIME, WEATHER } from '../seas';
 
 /** 해(밤엔 달)가 있는 방향. 시간대마다 달라요 */
 export const SUN_DIR = new THREE.Vector3(...TIME.sun).normalize();
@@ -139,13 +139,14 @@ export function createSurfaceBottom(size: number) {
     uFog: { value: new THREE.Color(SEA.water[0]) },
     uFogFar: { value: 28 },
     uSun: { value: SUN_DIR },
+    uRain: { value: WEATHER.rain },
   };
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     uniforms,
     vertexShader: WORLD_VERT,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uSky; uniform vec3 uDeep; uniform vec3 uFog; uniform float uFogFar; uniform vec3 uSun; uniform vec3 uDisc;
+      uniform float uTime; uniform vec3 uSky; uniform vec3 uDeep; uniform vec3 uFog; uniform float uFogFar; uniform vec3 uSun; uniform vec3 uDisc; uniform float uRain;
       varying vec3 vW;
       ${RIPPLE_GLSL}
       void main() {
@@ -159,6 +160,18 @@ export function createSurfaceBottom(size: number) {
         // 해가 있는 쪽은 눈부시게
         vec3 sunUnder = normalize(vec3(uSun.x * 0.75, 1.0, uSun.z * 0.75));
         sky += uDisc * pow(max(dot(v, sunUnder), 0.0), 60.0 + wobble * 40.0) * 2.5 * (0.3 + 0.7 * uSun.y);
+        // 비: 칸마다 가끔 빗방울이 떨어져 반짝 퍼졌다 사라져요
+        if (uRain > 0.0) {
+          vec2 q = vW.xz * 2.5;
+          vec2 cell = floor(q);
+          float r = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
+          float tt = uTime * 1.6 + r * 17.0;
+          float on = step(0.88, fract(sin(floor(tt) * 91.7 + r * 311.0) * 4373.1));
+          float age = fract(tt);
+          float ring = smoothstep(0.04, 0.0, abs(length(fract(q) - 0.5) - age * 0.4)) * (1.0 - age) * (1.0 - age);
+          sky += vec3(0.8) * ring * on * uRain * 0.55;
+          sky *= 1.0 + 0.07 * uRain * sin(vW.x * 23.0 + g.y * 5.0 + uTime * 7.0) * sin(vW.z * 19.0 + g.x * 5.0 - uTime * 6.0);
+        }
         vec3 col = mix(uDeep * (0.8 + 0.2 * shimmer), sky, win);
         float dist = distance(vW, cameraPosition);
         col = mix(col, uFog, clamp(dist / uFogFar, 0.0, 1.0) * (1.0 - win * 0.7));
