@@ -8,7 +8,31 @@
     "open": true,
     "learn": "호흡 · 덕다이브 · 이퀄라이징 · 버디 수칙"
   },
-  { "level": 2, "name": "기초", "sea": "거북이 바다", "maxDepth": 20, "guide": "less", "open": false, "learn": "핀킥 · 수면 프로토콜 · 세이프티" },
-  { "level": 3, "name": "중급", "sea": "켈프 숲", "maxDepth": 30, "guide": "body", "open": false, "learn": "프리폴 · 부력 맞추기" },
-  { "level": 4, "name": "상급", "sea": "블루홀", "maxDepth": 40, "guide": "none", "open": false, "learn": "마우스필 · 깊은 수심 적응" }
+  {
+    "level": 2,
+    "name": "기초",
+    "sea": "블루홀",
+    "maxDepth": 20,
+    "guide": "less",
+    "open": true,
+    "learn": "프리폴 · 깊은 곳 이퀄라이징 · 마지막 구간"
+  },
+  {
+    "level": 3,
+    "name": "중급",
+    "sea": "켈프 숲",
+    "maxDepth": 30,
+    "guide": "body",
+    "open": false,
+    "learn": "부력 맞추기 · 켈프 숲 헤엄"
+  },
+  {
+    "level": 4,
+    "name": "상급",
+    "sea": "블루홀",
+    "maxDepth": 40,
+    "guide": "none",
+    "open": false,
+    "learn": "마우스필 · 깊은 수심 적응"
+  }
 ]

@@ -15,6 +15,8 @@ export interface LogEntry {
   /** 처음 만난 친구, 처음 배운 수칙 */
   fish: string[];
   rules: string[];
+  /** 프리다이빙 레벨 */
+  level?: 1 | 2;
   /** 프리다이빙: 어떻게 올라왔는지 */
   result?: 'clean' | 'late' | 'blackout';
   /** 물질: 들어간 횟수와 망사리 */
@@ -64,6 +66,8 @@ export interface SaveData {
   log: LogEntry[];
   /** 얻은 배지 (id → 얻은 날) */
   badges: Record<string, string>;
+  /** 고른 프리다이빙 레벨 */
+  level: 1 | 2;
 }
 
 const empty: SaveData = {
@@ -90,6 +94,7 @@ const empty: SaveData = {
   minutes: 5,
   log: [],
   badges: {},
+  level: 1,
 };
 
 function load(): SaveData {

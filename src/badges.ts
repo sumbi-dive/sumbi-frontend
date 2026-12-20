@@ -28,3 +28,8 @@ export function checkBadges(): Badge[] {
   persist();
   return got;
 }
+
+/** 레벨이 열렸는지. Lv.2는 10m 바닥에 닿으면 열려요 */
+export function levelOpen(level: 1 | 2) {
+  return level === 1 || !!save.badges['depth-10'] || WHEN['depth-10'](save);
+}
