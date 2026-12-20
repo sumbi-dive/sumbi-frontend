@@ -126,12 +126,16 @@ function clean(g: THREE.BufferGeometry) {
   return n;
 }
 
-/** 가지 산호: 가지가 계속 둘로 갈라져요. 끝으로 갈수록 밝아요 */
+/**
+ * 가지 산호: 가지가 계속 둘로 갈라져요. 끝으로 갈수록 밝아요.
+ * 가벼움 화질에선 한 번 덜 갈라지고 가지를 조금 굵고 길게 해서, 삼각형은 1/4쯤이고 크기는 비슷해요
+ */
 function branchingCoral(seed: number) {
   const r = rng(seed);
   const parts: THREE.BufferGeometry[] = [];
   const q = new THREE.Quaternion();
-  const LEVELS = 4;
+  const LEVELS = QUALITY.coralDetail ? 4 : 3;
+  const stretch = QUALITY.coralDetail ? 1 : 1.3;
   const grow = (start: THREE.Vector3, dir: THREE.Vector3, len: number, rad: number, level: number) => {
     const end = start.clone().addScaledVector(dir, len);
     // 마디는 앞뒤로 이어져서 뚜껑은 필요 없어요 (보이지 않는 삼각형 아끼기)
@@ -141,7 +145,8 @@ function branchingCoral(seed: number) {
     const t0 = 0.45 + 0.55 * (level / LEVELS);
     parts.push(shade(clean(g), () => t0));
     if (level >= LEVELS) {
-      parts.push(shade(clean(new THREE.IcosahedronGeometry(rad * 0.85, 0).translate(end.x, end.y, end.z)), () => 1.15));
+      const tip = QUALITY.coralDetail ? new THREE.IcosahedronGeometry(rad * 0.85, 0) : new THREE.OctahedronGeometry(rad * 0.95, 0);
+      parts.push(shade(clean(tip.translate(end.x, end.y, end.z)), () => 1.15));
       return;
     }
     const kids = r() < 0.3 ? 3 : 2;
@@ -150,14 +155,14 @@ function branchingCoral(seed: number) {
       const nd = dir.clone().applyAxisAngle(axis, 0.35 + r() * 0.4);
       nd.y += 0.35;
       nd.normalize();
-      grow(end, nd, len * (0.7 + r() * 0.15), rad * 0.72, level + 1);
+      grow(end, nd, len * (0.7 + r() * 0.15), rad * (QUALITY.coralDetail ? 0.72 : 0.78), level + 1);
     }
   };
   const trunks = 3;
   for (let i = 0; i < trunks; i++) {
     const a = (i / trunks) * Math.PI * 2 + r();
     const dir = new THREE.Vector3(Math.cos(a) * 0.5, 1, Math.sin(a) * 0.5).normalize();
-    grow(new THREE.Vector3(0, -0.02, 0), dir, 0.13, 0.03, 1);
+    grow(new THREE.Vector3(0, -0.02, 0), dir, 0.13 * stretch, 0.03, 1);
   }
   return mergeGeometries(parts)!;
 }
