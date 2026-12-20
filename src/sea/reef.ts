@@ -3,7 +3,8 @@ import type { CoralKind } from '../data';
 import { SEA } from '../seas';
 import { QUALITY } from '../quality';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BLUE_HOLE, PILLAR, SEABED_DEPTH } from './scene';
+import { BLUE_HOLE, PILLAR, SEABED_DEPTH, WRECK } from './scene';
+import { wreckCoralSpots, wreckGeometry, wreckObstacles, wreckOpenings, wreckTransform } from './wreck';
 import { waterize } from './water';
 
 /**
@@ -84,6 +85,9 @@ export const ROCKS: THREE.Mesh[] = [];
 
 /** 산호가 자란 자리 (비늘돔이 쪼아 먹으러 가요) */
 export const CORAL_SPOTS: THREE.Vector3[] = [];
+
+/** 난파선의 어두운 입구들 (조타실 문, 갑판 해치). 가까이 가면 수칙을 알려줘요 */
+export const WRECK_OPENINGS: THREE.Vector3[] = [];
 
 /** 산호 기둥: 줄 옆 5m 수심까지 솟아 있어요 */
 export const PINNACLE = { x: 3.2, z: -3.0, top: -5.2, rTop: 1.0, rBottom: 1.6 };
@@ -500,6 +504,7 @@ export function createReef() {
     [0, 0, 3.4],
     [PINNACLE.x, PINNACLE.z, 2.6],
     [PILLAR.x, PILLAR.z, 3.2],
+    [WRECK.x, WRECK.z, 7.5],
   ];
   const bommies: { x: number; z: number; rx: number; ry: number; rz: number }[] = [];
   for (let tries = 0; bommies.length < 32 && tries < 900; tries++) {
@@ -561,6 +566,23 @@ export function createReef() {
     for (let k = 0; k < 2; k++) {
       const at = new THREE.Vector3(x, cy + rand(-0.3, ry * 0.6), z).addScaledVector(inward, rx * 0.8);
       place(k === 0 ? 'fan' : pick<CoralKind>(['fan', 'finger', 'table']), at, inward.clone(), rand(0.9, 1.5), (i + k) % 3);
+    }
+  }
+
+  // 난파선: 녹슨 배 한 척. 뱃전과 조타실 지붕에 산호가 자랐어요
+  {
+    const wreck = new THREE.Mesh(
+      wreckGeometry(),
+      waterize(new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }), true),
+    );
+    wreckTransform(wreck);
+    group.add(wreck);
+    OBSTACLES.push(...wreckObstacles(wreck));
+    WRECK_OPENINGS.length = 0;
+    WRECK_OPENINGS.push(...wreckOpenings(wreck));
+    for (const { p, n } of wreckCoralSpots(wreck, R)) {
+      const kind = randomKind();
+      place(kind === 'fan' ? 'finger' : kind, p, n, scaleOf(kind) * 0.75, Math.floor(R() * 3));
     }
   }
 

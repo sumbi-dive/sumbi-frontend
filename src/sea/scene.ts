@@ -16,6 +16,11 @@ export const LINE_POS = new THREE.Vector2(0, 0);
  * Lv.2 줄이 한가운데에 내려가요
  */
 export const BLUE_HOLE = { x: 25, z: -4, inner: 6, outer: 9.5, depth: 22 };
+/**
+ * 난파선: 줄에서 18m쯤 떨어진 모래밭. 길이 10m 배가 0.6m 묻혀 옆으로 0.2 라디안 기울었어요.
+ * yaw는 뱃머리가 보는 방향, depth는 뱃전에서 용골까지
+ */
+export const WRECK = { x: -14, z: 12, yaw: 0.5, list: 0.2, len: 10, beam: 3.2, depth: 2.0, sink: 0.6 };
 
 /** 레벨마다 다이빙 줄: 위치와 끝 플레이트 수심 */
 export interface DiveLine {

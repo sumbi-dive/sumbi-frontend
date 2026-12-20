@@ -8,6 +8,8 @@ export interface LogEntry {
   mode: 'free' | 'fun' | 'haenyeo';
   sea: 'tropical' | 'jeju';
   time: 'day' | 'sunset' | 'night';
+  /** 난파선 둘레를 다녀왔는지 */
+  wreck?: boolean;
   /** 날씨 (예전 일지엔 없어요) */
   weather?: 'clear' | 'cloudy' | 'rain' | 'rough';
   /** 가장 깊이 간 곳 (m) */

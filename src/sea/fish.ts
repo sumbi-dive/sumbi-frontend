@@ -3,8 +3,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { FISH, livesIn, type FishSpecies } from '../data';
 import { SEA, TIME } from '../seas';
 import type { DiverBody } from './diver';
-import { CHROMIS_HIDE, CORAL_SPOTS, PINNACLE, ROCKS, bedHeight, pushOut } from './reef';
-import { BLUE_HOLE, PILLAR, SEABED_DEPTH } from './scene';
+import { CHROMIS_HIDE, CORAL_SPOTS, PINNACLE, ROCKS, WRECK_OPENINGS, bedHeight, pushOut } from './reef';
+import { BLUE_HOLE, PILLAR, SEABED_DEPTH, WRECK } from './scene';
 import { waterize } from './water';
 import { QUALITY } from '../quality';
 
@@ -100,6 +100,10 @@ interface Spot {
 
 let bommieCache: { x: number; z: number; top: number; rx: number }[] | null = null;
 
+/** 난파선 길이 방향으로 d만큼 간 곳 (뱃머리 +) */
+const WX = (d: number) => WRECK.x + Math.cos(WRECK.yaw) * d;
+const WZ = (d: number) => WRECK.z - Math.sin(WRECK.yaw) * d;
+
 /** 줄에서 가까운 순서로 k번째 암초 덩이 (암초는 늘 같은 자리에 만들어져요) */
 function bommie(k: number) {
   if (!bommieCache) {
@@ -166,6 +170,11 @@ function spotsOf(id: string): Spot[] {
     case 'cuttlefish': return [spot(P.x, P.z, 3), onRock(1, 0, 1.2, 1, 2)];
     case 'sora': return [onTop(2), onTop(4), onTop(1), onTop(3), spot(-2, 1.5, 2)];
     case 'lobster': return [onRock(0, 0, 0, 1, 1.2), onRock(2, 0, 0, 1, 1.2)];
+    // 난파선: 그늘 무리는 짐칸 위와 고물 그늘에서 놀라면 해치 안쪽으로, 제비활치는 갑판 위를 맴돌아요
+    case 'sweeper': return [spot(WX(1.5), WZ(1.5), 1.4, 2, { hide: WRECK_OPENINGS[1]?.clone() })];
+    case 'hwangan': return [spot(WX(1.5), WZ(1.5), 1.5, 2, { hide: WRECK_OPENINGS[1]?.clone() }), spot(WX(-4), WZ(-4), 1.6)];
+    case 'batfish': return [spot(WRECK.x, WRECK.z, 3.2, 1, { y: [-8.6, -6.8] })];
+    case 'ssombaengi': return [spot(WX(-1.9), WZ(-1.9), 0.5, 1, { y: [-9.2, -9.1] }), spot(WX(-3.3), WZ(-3.3), 0.4, 1, { y: [-7.7, -7.65] })];
     // 블루홀 한가운데 깊은 물 (줄을 사이에 두고 크게 돌아요)
     case 'manta': return [spot(BLUE_HOLE.x, BLUE_HOLE.z, 4.5)];
     case 'trevally': return [spot(BLUE_HOLE.x + 1, BLUE_HOLE.z - 1, 3.5)];
@@ -272,6 +281,29 @@ function bodyColor(sp: FishSpecies, x: number, y: number, z: number, out: THREE.
       // 등은 짙고, 비스듬한 줄무늬가 줄지어
       if (y > 0.45) out.lerp(col(L.fin), 0.55);
       else if (y > 0 && Math.sin(z * 24 - y * 5) > 0.45) out.lerp(col(L.band), 0.8);
+      break;
+    }
+    case 'batfish': {
+      // 은빛 바탕에 검은 세로 띠 셋: 눈, 아가미 뒤, 꼬리 앞
+      if (band(0.52, 0.07) || band(0.12, 0.08) || band(-0.6, 0.05)) out.lerp(col(L.band), 0.85);
+      break;
+    }
+    case 'sweeper': {
+      // 머리 쪽은 금빛, 꼬리로 갈수록 분홍빛으로 비쳐요
+      if (z > 0) out.lerp(col(L.mark), clamp(z * 1.6, 0, 0.9));
+      break;
+    }
+    case 'hwangan': {
+      // 구릿빛, 배 아래 뒷지느러미 쪽 끝은 까매요
+      if (y < -0.55 && z < 0.1) out.lerp(col(L.edge), 0.8);
+      if (y > 0.4) out.lerp(col(L.fin), 0.4);
+      break;
+    }
+    case 'ssombaengi': {
+      // 얼룩덜룩한 무늬와 흰 점
+      const blot = Math.sin(z * 11 + Math.sin(y * 7) * 1.5) * Math.sin(y * 9 + z * 3);
+      if (blot > 0.35) out.lerp(col(L.fin), 0.7);
+      if (Math.sin(z * 37) * Math.sin(y * 31) > 0.82) out.copy(col(L.spots));
       break;
     }
     case 'moorishidol': {
