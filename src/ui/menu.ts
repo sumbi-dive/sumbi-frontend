@@ -2,7 +2,7 @@ import { FISH, LEVELS, RULES, SEAS, TIMES, fishById, livesIn, ruleById, type Sea
 import type { DiveMode, DiveSummary, FunSummary, HaenyeoSummary } from '../dive/flow';
 import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
-import { persist, save } from '../save';
+import { persist, save, type LogEntry } from '../save';
 import { SEA, TIME } from '../seas';
 import { openFeedback } from './feedback';
 import { fishIcon } from './fishIcon';
@@ -11,7 +11,7 @@ import { fishIcon } from './fishIcon';
  * 첫 화면과 메뉴: 제목 · 안전 안내 · 도감 · 수칙 노트.
  * Esc로 멈췄을 때도 같은 화면이 떠요 (버튼만 "이어서 하기").
  */
-type Screen = 'home' | 'safety' | 'dex' | 'rules';
+type Screen = 'home' | 'safety' | 'dex' | 'rules' | 'log';
 
 export interface MenuHandlers {
   /** 바다로 가기 (모드를 골라서). 멈췄다가 같은 모드면 이어서 해요 */
@@ -151,7 +151,9 @@ export class Menu {
   }
 
   private render() {
-    const view = { home: () => this.home(), safety: () => this.safety(), dex: () => this.dex(), rules: () => this.rules() }[this.screen];
+    const view = { home: () => this.home(), safety: () => this.safety(), dex: () => this.dex(), rules: () => this.rules(), log: () => this.logbook() }[
+      this.screen
+    ];
     this.el.innerHTML = `<div class="card menu ${this.screen}">${view()}</div>`;
   }
 
@@ -178,6 +180,9 @@ export class Menu {
       <div class="menu-row">
         <button data-go="dex">${t('menu.dex')} <em>${save.fish.length}/${FISH.length}</em></button>
         <button data-go="rules">${t('menu.rules')} <em>${save.rules.length}/${RULES.length}</em></button>
+      </div>
+      <div class="menu-row">
+        <button data-go="log">📓 ${t('menu.log')} <em>${save.log.length}</em></button>
       </div>
       <label class="switch"><input type="checkbox" data-set="guide" ${save.guide ? 'checked' : ''} /><span></span>안내 자막<em>화면 아래 "지금 할 일" 한 줄 · 위험 신호는 꺼도 보여요</em></label>
       ${
@@ -315,6 +320,60 @@ export class Menu {
     }).join('');
     return `${this.back(t('menu.rules'), `${save.rules.length} / ${RULES.length}`)}<ol class="rule-list">${items}</ol>`;
   }
+
+  /** 다이빙 일지: 최근 것이 위로 */
+  private logbook() {
+    const log = save.log;
+    const body = log.length
+      ? `<ol class="log-list">${log
+          .map((e, i) => [e, i + 1] as const)
+          .reverse()
+          .map(([e, n]) => logCard(e, n))
+          .join('')}</ol>`
+      : '<p class="none">아직 일지가 비어 있어요. 프리다이빙 한 번, 펀다이빙이나 물질을 마치면 한 장씩 남아요.</p>';
+    return `${this.back(t('menu.log'), `${log.length}장`)}${body}`;
+  }
+}
+
+const MODE_NAME: Record<LogEntry['mode'], string> = { free: '프리다이빙', fun: '펀다이빙', haenyeo: '물질' };
+const MODE_ICON: Record<LogEntry['mode'], string> = { free: '🫧', fun: '🐠', haenyeo: '🤿' };
+const RESULT_NOTE = { clean: '잘 다녀왔어요', late: '수면 호흡이 조금 늦었어요', blackout: '해솔이 구해 줬어요' };
+
+/** 일지 한 장 */
+function logCard(e: LogEntry, no: number) {
+  const d = new Date(e.at);
+  const h = d.getHours();
+  const when = `${d.getMonth() + 1}월 ${d.getDate()}일 ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
+  const sea = SEAS.find((s) => s.id === e.sea);
+  const tod = TIMES.find((x) => x.id === e.time);
+  const chips = (ids: string[]) =>
+    ids
+      .map((id) => fishById(id))
+      .filter((sp) => !!sp)
+      .map((sp) => `<span class="chip">${fishIcon(sp!, true)}${esc(sp!.name)}</span>`)
+      .join('');
+  const net = Object.entries(e.net ?? {}).filter(([, n]) => n > 0);
+  const lines: string[] = [];
+  if (e.result) lines.push(`<p class="log-note ${e.result}">${RESULT_NOTE[e.result]}</p>`);
+  if (net.length) lines.push(`<p class="sec">망사리</p><div class="chips">${net.map(([id, n]) => `<span class="chip">${fishById(id) ? fishIcon(fishById(id)!, true) : ''}${esc(fishById(id)?.name ?? id)} <b>${n}</b></span>`).join('')}</div>`);
+  if (e.fish.length) lines.push(`<p class="sec">처음 만난 친구</p><div class="chips">${chips(e.fish)}</div>`);
+  if (e.rules.length)
+    lines.push(`<p class="sec">배운 수칙</p><ul class="log-rules">${e.rules.map((id) => `<li>${esc(ruleById(id)?.title ?? id)}</li>`).join('')}</ul>`);
+  return `
+    <li class="log-card ${e.mode}">
+      <header>
+        <span class="log-no">#${no}</span>
+        <b>${MODE_ICON[e.mode]} ${MODE_NAME[e.mode]}</b>
+        <time>${when}</time>
+      </header>
+      <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}</p>
+      <div class="log-stats">
+        <div><b>${e.depth.toFixed(1)}<small>m</small></b><span>가장 깊이</span></div>
+        <div><b>${mmss(e.sec)}</b><span>${e.mode === 'free' ? '숨 참은 시간' : e.mode === 'fun' ? '논 시간' : '물질한 시간'}</span></div>
+        ${e.mode === 'haenyeo' ? `<div><b>${e.dives ?? 0}</b><span>들어간 횟수</span></div>` : ''}
+      </div>
+      ${lines.join('')}
+    </li>`;
 }
 
 /** 물질을 마치고 보여주는 "오늘 망사리" */

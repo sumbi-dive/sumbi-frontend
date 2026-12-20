@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { SoundEngine } from '../audio/sound';
 import { ruleById } from '../data';
 import { journey, reach } from '../journey';
-import { learnRule, persist, recordDive, save } from '../save';
+import { addLog, learnRule, persist, recordDive, save } from '../save';
 import { DiverBody, FLOAT_EYE } from '../sea/diver';
 import type { Buddy } from '../sea/buddy';
 import { LINE_POS, PLATE_DEPTH } from '../sea/scene';
@@ -144,6 +144,8 @@ export class DiveFlow {
   // 이번 다이빙 기록
   private fishAtGo = 0;
   private rulesAtGo = 0;
+  /** 펀다이빙·물질 한 번 동안 가장 깊이 간 곳 (일지) */
+  private logDepth = 0;
   private summaryT = 0;
   private result: DiveSummary['result'] = 'clean';
   /** 다이빙이 끝나면 불러요 */
@@ -254,6 +256,8 @@ export class DiveFlow {
     this.funT = 0;
     this.diveTime = 0;
     this.fishAtGo = save.fish.length;
+    this.rulesAtGo = save.rules.length;
+    this.logDepth = 0;
     this.setPhase('fun');
     journey.funDives++;
     if (!save.funSeen) {
@@ -278,6 +282,8 @@ export class DiveFlow {
     this.mulT = 0;
     this.mulDives = 0;
     this.fishAtGo = save.fish.length;
+    this.rulesAtGo = save.rules.length;
+    this.logDepth = 0;
     // 해녀는 짧게 숨 고르고 자주 들어가요
     this.enterBreathe(1, 0);
     if (!save.haenyeoSeen) {
@@ -320,6 +326,15 @@ export class DiveFlow {
     save.mulgilDays++;
     persist();
     const summary: HaenyeoSummary = { time: this.mulT, dives: this.mulDives, net: { ...this.net }, fish: save.fish.slice(this.fishAtGo) };
+    addLog({
+      mode: 'haenyeo',
+      depth: this.logDepth,
+      sec: this.mulT,
+      fish: summary.fish,
+      rules: save.rules.slice(this.rulesAtGo),
+      dives: this.mulDives,
+      net: summary.net,
+    });
     this.clearDive();
     this.setPhase('intro');
     this.body.kicking = false;
@@ -333,6 +348,7 @@ export class DiveFlow {
     save.funTime += this.funT;
     persist();
     const summary: FunSummary = { time: this.funT, fish: save.fish.slice(this.fishAtGo) };
+    addLog({ mode: 'fun', depth: this.logDepth, sec: this.funT, fish: summary.fish, rules: save.rules.slice(this.rulesAtGo) });
     this.setPhase('intro');
     this.body.kicking = false;
     this.onFunEnd?.(summary);
@@ -456,12 +472,13 @@ export class DiveFlow {
     else if (this.phase === 'protocol') this.tickProtocol(dt);
     else if (this.phase === 'blackout') this.tickBlackout(dt);
     else if (this.phase === 'sumbi') this.tickSumbi(dt);
-    if (this.haenyeo) this.mulT += dt;
     else if (this.phase === 'fun') {
       this.funT += dt;
       // 손목 시계는 물속에 있는 동안만 시간이 가요
       this.diveTime = this.body.depth > 0.3 ? this.diveTime + dt : 0;
     }
+    if (this.haenyeo) this.mulT += dt;
+    if (this.phase !== 'intro') this.logDepth = Math.max(this.logDepth, this.body.depth);
 
     // 귀와 시야 효과
     const ear = this.phase === 'dive' ? this.ear : 0;
@@ -741,6 +758,7 @@ export class DiveFlow {
       rules: save.rules.slice(this.rulesAtGo),
       result: this.result,
     };
+    addLog({ mode: 'free', depth: this.maxDepth, sec: this.diveTime, fish: summary.fish, rules: summary.rules, result: this.result });
     this.onDiveEnd?.(summary);
   }
 

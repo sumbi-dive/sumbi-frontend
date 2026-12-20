@@ -1,6 +1,29 @@
 // 로그인 없이 이 브라우저에만 저장해요. 온라인 기능을 붙일 때 Supabase로 옮겨요.
 const KEY = 'sumbi.save.v1';
 
+/** 다이빙 일지 한 장 (모드를 마칠 때마다 하나) */
+export interface LogEntry {
+  /** 마친 때 (ms) */
+  at: number;
+  mode: 'free' | 'fun' | 'haenyeo';
+  sea: 'tropical' | 'jeju';
+  time: 'day' | 'sunset' | 'night';
+  /** 가장 깊이 간 곳 (m) */
+  depth: number;
+  /** 걸린 시간 (초). 프리다이빙은 숨 참은 시간 */
+  sec: number;
+  /** 처음 만난 친구, 처음 배운 수칙 */
+  fish: string[];
+  rules: string[];
+  /** 프리다이빙: 어떻게 올라왔는지 */
+  result?: 'clean' | 'late' | 'blackout';
+  /** 물질: 들어간 횟수와 망사리 */
+  dives?: number;
+  net?: Record<string, number>;
+}
+/** 일지는 최근 것만 이만큼 남겨요 (저장 공간) */
+const LOG_MAX = 300;
+
 export interface SaveData {
   fish: string[];
   /** 물고기를 처음 만난 날 (예: 2026-12-20) */
@@ -37,6 +60,8 @@ export interface SaveData {
   time: 'day' | 'sunset' | 'night';
   muted: boolean;
   minutes: number;
+  /** 다이빙 일지 (오래된 것부터) */
+  log: LogEntry[];
 }
 
 const empty: SaveData = {
@@ -61,6 +86,7 @@ const empty: SaveData = {
   night: [],
   muted: false,
   minutes: 5,
+  log: [],
 };
 
 function load(): SaveData {
@@ -114,4 +140,12 @@ export function recordDive(maxDepth: number): boolean {
   save.maxDepth = Math.max(save.maxDepth, maxDepth);
   persist();
   return best;
+}
+
+/** 일지에 한 장 남겨요. 아주 짧게(5초 미만) 들어갔다 나온 건 남기지 않아요 */
+export function addLog(e: Omit<LogEntry, 'at' | 'sea' | 'time'>) {
+  if (e.sec < 5 && !e.fish.length && !e.rules.length) return;
+  save.log.push({ at: Date.now(), sea: save.sea, time: save.time, ...e, depth: Math.round(e.depth * 10) / 10, sec: Math.round(e.sec) });
+  if (save.log.length > LOG_MAX) save.log.splice(0, save.log.length - LOG_MAX);
+  persist();
 }
