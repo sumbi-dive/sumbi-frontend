@@ -78,6 +78,8 @@ export interface SaveData {
   level: 1 | 2;
   /** 고른 날씨 */
   weather: 'clear' | 'cloudy' | 'rain' | 'rough';
+  /** 해솔에게 최근에 들은 이야기 (다시 하지 않게) */
+  heard?: string[];
   /** 사진 찍은 친구 (물고기 id, buddy, wreck) */
   photoOf?: string[];
   /** 지금까지 찍은 사진 수 */

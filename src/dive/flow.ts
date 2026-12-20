@@ -1,3 +1,4 @@
+import { restTalk } from './talk';
 import type { PhotoSubject } from '../photos';
 import { checkGoals, todayGoals } from '../goals';
 import * as THREE from 'three';
@@ -5,7 +6,7 @@ import { SoundEngine } from '../audio/sound';
 import { ruleById } from '../data';
 import { journey, reach } from '../journey';
 import { checkBadges } from '../badges';
-import { addLog, learnRule, persist, recordDive, save, type LogEntry } from '../save';
+import { addLog, dayKey, learnRule, persist, recordDive, save, today, type LogEntry } from '../save';
 import { DiverBody, FLOAT_EYE } from '../sea/diver';
 import type { Buddy } from '../sea/buddy';
 import { LINES, type DiveLine } from '../sea/scene';
@@ -628,6 +629,15 @@ export class DiveFlow {
     }
     this.o2 = Math.min(1, this.o2 + dt / 12);
     this.restLeft = Math.max(0, this.restLeft - dt);
+    // 해솔의 이야기: 쉬기 시작하고 조금 뒤 한 마디, 시간이 남으면 한 마디 더
+    if (this.talkQueue.length) {
+      this.talkT += dt;
+      if (this.talkT >= this.talkNext) {
+        if (this.restLeft > 3) this.ui.talk('해솔', this.talkQueue.shift()!);
+        else this.talkQueue = [];
+        this.talkNext = this.talkT + 11;
+      }
+    }
 
     this.cycleT += dt;
     const period = INHALE + EXHALE;
@@ -862,6 +872,7 @@ export class DiveFlow {
   /** 기록을 남기고 요약을 넘겨요. 요약 카드가 떠 있는 동안은 게임이 멈춰요 */
   private finishDive() {
     const best = recordDive(this.maxDepth);
+    const photos = [...this.shotKeys];
     const summary: DiveSummary = {
       number: save.dives,
       maxDepth: this.maxDepth,
@@ -872,12 +883,21 @@ export class DiveFlow {
       result: this.result,
     };
     this.log({ mode: 'free', level: this.level, depth: this.maxDepth, sec: this.diveTime, fish: summary.fish, rules: summary.rules, result: this.result });
+    // 쉬는 동안 해솔이 들려줄 이야기 (요약 창을 닫고 쉬기 시작하면)
+    const todayN = save.log.filter((e) => e.mode === 'free' && dayKey(new Date(e.at)) === today()).length;
+    this.talkQueue = restTalk({ depth: this.maxDepth, time: this.diveTime, best, result: this.result, fish: summary.fish, photos, today: todayN });
+    this.talkT = 0;
+    this.talkNext = 2.5;
     this.onDiveEnd?.(summary);
   }
 
   /** 일지 한 장 남기고, 새로 얻은 배지를 알려줘요 */
   /** 일지에 함께 남길, 이번에 찍은 것 */
   private shotKeys: string[] = [];
+  /** 쉬는 동안 해솔이 할 말과 시간 */
+  private talkQueue: string[] = [];
+  private talkT = 0;
+  private talkNext = 0;
 
   private log(e: Omit<LogEntry, 'at' | 'sea' | 'time'>) {
     const photos = this.shotKeys.splice(0);

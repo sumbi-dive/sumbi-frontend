@@ -653,3 +653,10 @@ body.menu-open .viewfinder, body.menu-open .shutter { visibility: hidden; }
 .photo-actions button { flex: 1; padding: 12px 6px; border-radius: 12px; background: rgba(255, 255, 255, 0.14); color: #fff; font-weight: 700; font-size: 14px; }
 .photo-actions button:first-child { background: #2ec4b6; }
 .photo-actions .danger { color: #ffb4a8; }
+
+/* 해솔의 말풍선 (쉬는 시간) */
+.talk { position: absolute; left: 50%; top: calc(max(16px, env(safe-area-inset-top)) + 78px); transform: translate(-50%, 8px); width: min(86vw, 380px); padding: 12px 16px 13px; border-radius: 18px 18px 18px 6px; background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); box-shadow: 0 6px 24px rgba(0, 30, 45, 0.18); opacity: 0; pointer-events: none; transition: opacity 0.6s, transform 0.6s; }
+.talk.on { opacity: 1; transform: translate(-50%, 0); }
+.talk .who { margin: 0; font-size: 12px; font-weight: 700; color: #1f8a7f; }
+.talk .say { margin: 3px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink); word-break: keep-all; }
+body.menu-open .talk { visibility: hidden; }

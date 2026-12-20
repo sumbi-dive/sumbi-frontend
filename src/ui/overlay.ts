@@ -82,6 +82,7 @@ export class Overlay {
         <p class="psub" data-o="phint">후크 호흡 → 마스크 벗기 → OK 사인</p>
       </div>
 
+      <div class="talk" data-o="talk" aria-live="polite"><p class="who" data-o="talkWho"></p><p class="say" data-o="talkSay"></p></div>
       <div class="toasts" data-o="toasts"></div>
     `,
     );
@@ -175,6 +176,7 @@ export class Overlay {
 
   setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi' | 'watch') {
     document.body.dataset.phase = phase;
+    if (phase !== 'breathe') this.el.talk.classList.remove('on');
     this.show('breath', phase === 'breathe');
     // 펀다이빙엔 이퀄라이징이 없어서 손목 보기만 남겨요
     this.show('actions', phase === 'dive' || phase === 'fun');
@@ -280,6 +282,19 @@ export class Overlay {
     const life = 4000 + body.length * 45;
     setTimeout(() => e.classList.add('out'), life);
     setTimeout(() => e.remove(), life + 600);
+  }
+
+  /** 말풍선: 쉬는 동안 해솔이 하는 이야기 (글 길이만큼 떠 있다가 사라져요) */
+  private talkTimer = 0;
+  talk(who: string, text: string) {
+    const el = this.el.talk;
+    this.el.talkWho.textContent = who;
+    this.el.talkSay.textContent = text;
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+    clearTimeout(this.talkTimer);
+    this.talkTimer = window.setTimeout(() => el.classList.remove('on'), 5000 + text.length * 70);
   }
 
   modal(kicker: string, title: string, bodies: string[], button: string, onClose?: () => void) {
