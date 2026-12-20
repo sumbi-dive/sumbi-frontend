@@ -86,6 +86,7 @@ export function createSurfaceTop(size: number) {
     uTime: { value: 0 },
     uWater: { value: new THREE.Color(SEA.surface.water) },
     uWaterDim: { value: TIME.water.bright },
+    uSwell: { value: WEATHER.swell },
     uSkyHorizon: { value: SKY_H },
     uSkyZenith: { value: SKY_Z },
     uDisc: { value: DISC },
@@ -97,11 +98,11 @@ export function createSurfaceTop(size: number) {
     uniforms,
     vertexShader: WORLD_VERT,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uWater; uniform float uWaterDim; uniform vec3 uSkyHorizon; uniform vec3 uSkyZenith; uniform vec3 uSun; uniform vec3 uDisc;
+      uniform float uTime; uniform vec3 uWater; uniform float uWaterDim; uniform float uSwell; uniform vec3 uSkyHorizon; uniform vec3 uSkyZenith; uniform vec3 uSun; uniform vec3 uDisc;
       varying vec3 vW;
       ${RIPPLE_GLSL}
       void main() {
-        vec2 g = rippleSlope(vW.xz, uTime) * 0.08;
+        vec2 g = rippleSlope(vW.xz * (1.0 - 0.45 * uSwell), uTime * (1.0 + 0.4 * uSwell)) * (0.08 + 0.22 * uSwell);
         vec3 n = normalize(vec3(-g.x, 1.0, -g.y));
         vec3 v = normalize(vW - cameraPosition);
         float cosT = max(dot(-v, n), 0.0);
@@ -140,19 +141,20 @@ export function createSurfaceBottom(size: number) {
     uFogFar: { value: 28 },
     uSun: { value: SUN_DIR },
     uRain: { value: WEATHER.rain },
+    uSwell: { value: WEATHER.swell },
   };
   const mat = new THREE.ShaderMaterial({
     side: THREE.BackSide,
     uniforms,
     vertexShader: WORLD_VERT,
     fragmentShader: /* glsl */ `
-      uniform float uTime; uniform vec3 uSky; uniform vec3 uDeep; uniform vec3 uFog; uniform float uFogFar; uniform vec3 uSun; uniform vec3 uDisc; uniform float uRain;
+      uniform float uTime; uniform vec3 uSky; uniform vec3 uDeep; uniform vec3 uFog; uniform float uFogFar; uniform vec3 uSun; uniform vec3 uDisc; uniform float uRain; uniform float uSwell;
       varying vec3 vW;
       ${RIPPLE_GLSL}
       void main() {
         vec3 v = normalize(vW - cameraPosition);
         vec2 g = rippleSlope(vW.xz, uTime);
-        float wobble = (g.x + g.y) * 0.05;
+        float wobble = (g.x + g.y) * (0.05 + 0.1 * uSwell);
         // 스넬의 창: 수직에서 48.6도 안쪽
         float win = smoothstep(0.62, 0.70, v.y + wobble);
         float shimmer = 0.8 + 0.35 * sin(vW.x * 3.1 + g.x * 2.0 + uTime) * sin(vW.z * 2.7 + g.y * 2.0 - uTime * 0.8);

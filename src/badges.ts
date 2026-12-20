@@ -17,6 +17,7 @@ const WHEN: Record<string, (s: SaveData) => boolean> = {
   sunset: (s) => s.log.some((e) => e.time === 'sunset'),
   night: (s) => s.log.some((e) => e.time === 'night'),
   'two-seas': (s) => new Set(s.log.map((e) => e.sea)).size >= 2,
+  'wise-call': (s) => s.rules.includes('read-the-sea'),
   'days-3': (s) => new Set(s.log.map((e) => new Date(e.at).toDateString())).size >= 3,
   'dex-half': (s) => s.fish.length >= Math.ceil(FISH.length / 2),
   'dex-all': (s) => s.fish.length >= FISH.length,

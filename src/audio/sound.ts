@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SEA, TIME, WEATHER } from '../seas';
+import { SEA, TIME, WEATHER, heave } from '../seas';
 import { BLUE_HOLE } from '../sea/scene';
 
 /**
@@ -467,8 +467,11 @@ export class SoundEngine {
     const d = Math.max(0, f.depth);
     if (!f.under) {
       // 파도: 천천히 부풀었다 빠져요
-      const swell = 0.5 + 0.5 * Math.sin(f.time * 0.55) * Math.sin(f.time * 0.21 + 1.3);
-      const W = SEA.sound.waves;
+      // 너울이 높은 날은 몸이 오르내리는 물결과 박자를 맞춰 크게 철썩여요
+      const calm = 0.5 + 0.5 * Math.sin(f.time * 0.55) * Math.sin(f.time * 0.21 + 1.3);
+      const big = 0.5 + heave(f.time) / (0.56 * Math.max(0.01, WEATHER.swell));
+      const swell = calm + (big - calm) * WEATHER.swell;
+      const W = SEA.sound.waves * (0.75 + 0.6 * WEATHER.swell);
       this.waveGain.gain.setTargetAtTime((0.18 + 0.4 * swell) * W, now, 0.25);
       this.foamGain.gain.setTargetAtTime((0.02 + 0.16 * Math.max(0, swell - 0.6) / 0.4) * W, now, 0.15);
       this.windGain.gain.setTargetAtTime((0.1 + 0.06 * Math.sin(f.time * 0.13) * Math.sin(f.time * 0.37)) * TIME.sound.wind, now, 0.5);
@@ -891,6 +894,14 @@ export class SoundEngine {
   }
 
   /** 잡음을 짧게 거른 소리 (쏴아, 쉬익) */
+  /** 파도가 얼굴을 덮을 때: 철썩, 그리고 쏴아 빠지는 소리 */
+  waveSlap() {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    this.burst(now, this.brown, 420, 0.5, 0.8, this.surface);
+    this.burst(now + 0.04, this.white, 1800, 0.9, 0.3, this.surface);
+  }
+
   private burst(t: number, buf: AudioBuffer, hz: number, len: number, vol: number, out: AudioNode, q = 0.8) {
     const ctx = this.ctx!;
     const src = ctx.createBufferSource();

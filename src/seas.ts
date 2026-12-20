@@ -11,6 +11,17 @@ export const SEA: Sea = SEAS.find((s) => s.id === save.sea) ?? SEAS[0];
 /** 지금 고른 날씨. 바다처럼 바꾸면 다시 불러요 */
 export const WEATHER: Weather = WEATHERS.find((w) => w.id === save.weather) ?? WEATHERS[0];
 
+/** 너울이 높아 다이빙하지 않는 날인지 */
+export const ROUGH = WEATHER.swell >= 0.9;
+
+/**
+ * 너울: 수면이 천천히 오르내리는 높이 (m). 느린 큰 물결 두 개를 겹쳐요.
+ * 수면 위 카메라, 수면 셰이더, 파도 소리가 모두 이 값을 따라 함께 출렁여요
+ */
+export function heave(t: number) {
+  return WEATHER.swell * 0.28 * (0.65 * Math.sin(t * 0.85) + 0.35 * Math.sin(t * 0.47 + 1.3));
+}
+
 /** 고른 시간대 (날씨를 입히기 전) */
 const BASE_TIME: TimeOfDay = TIMES.find((t) => t.id === save.time) ?? TIMES[0];
 

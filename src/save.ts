@@ -9,7 +9,7 @@ export interface LogEntry {
   sea: 'tropical' | 'jeju';
   time: 'day' | 'sunset' | 'night';
   /** 날씨 (예전 일지엔 없어요) */
-  weather?: 'clear' | 'cloudy' | 'rain';
+  weather?: 'clear' | 'cloudy' | 'rain' | 'rough';
   /** 가장 깊이 간 곳 (m) */
   depth: number;
   /** 걸린 시간 (초). 프리다이빙은 숨 참은 시간 */
@@ -71,7 +71,7 @@ export interface SaveData {
   /** 고른 프리다이빙 레벨 */
   level: 1 | 2;
   /** 고른 날씨 */
-  weather: 'clear' | 'cloudy' | 'rain';
+  weather: 'clear' | 'cloudy' | 'rain' | 'rough';
 }
 
 const empty: SaveData = {

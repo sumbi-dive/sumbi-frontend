@@ -9,6 +9,7 @@ import type { Buddy } from '../sea/buddy';
 import { LINES, type DiveLine } from '../sea/scene';
 import { levelOpen } from '../badges';
 import { PINNACLE } from '../sea/reef';
+import { ROUGH } from '../seas';
 import { Splash } from '../sea/splash';
 import type { HandsState } from '../sea/hands';
 import { Overlay, PROTOCOL_STEPS } from '../ui/overlay';
@@ -157,6 +158,9 @@ export class DiveFlow {
   private logDepth = 0;
   private summaryT = 0;
   private result: DiveSummary['result'] = 'clean';
+  /** 너울이 높아 오늘은 들어가지 않기로 했는지 */
+  private calledOff = false;
+  private waveT = 0;
   /** 다이빙이 끝나면 불러요 */
   onDiveEnd?: (s: DiveSummary) => void;
   /** 펀다이빙을 끝내면 불러요 */
@@ -204,6 +208,8 @@ export class DiveFlow {
 
   begin(mode: DiveMode = 'free') {
     this.clearDive();
+    // 너울이 높은 날은 어떤 다이빙도 하지 않아요. 수면에서 바다를 바라보기만 해요
+    if (ROUGH) mode = 'free';
     this.haenyeo = mode === 'haenyeo';
     if (mode === 'fun') {
       this.beginFun();
@@ -229,8 +235,34 @@ export class DiveFlow {
     this.buddy.appear(this.body);
     reach(1);
     this.enterBreathe(FIRST_CYCLES, 0);
+    if (ROUGH) {
+      this.callOff();
+      return;
+    }
     this.learn('buddy');
     this.ui.toast('해솔', '오늘 버디는 나예요', '내가 수면에서 지켜볼게요. 준비되면 OK 사인 보낼게요.');
+  }
+
+  /** 오늘은 들어가지 않아요: 해솔이 바다를 보고 다이빙을 접어요 */
+  private callOff() {
+    this.calledOff = true;
+    this.waveT = 4;
+    this.ui.modal(
+      '해솔',
+      '오늘은 들어가지 않아요',
+      [
+        '너울이 높고 바람이 세요. 이런 날은 수면에서 숨을 고르기도, 내가 너를 지켜보기도 어려워요.',
+        '잠깐 떠서 바다가 어떤지 느껴 봐요. 다른 날씨는 메뉴에서 고를 수 있어요.',
+      ],
+      '알겠어요',
+      () => {
+        const isNew = learnRule('read-the-sea');
+        const rule = ruleById('read-the-sea');
+        if (isNew && rule) this.ui.toast('강사 한마디', rule.title, rule.body, 'rule');
+        const got = checkBadges();
+        for (const b of got) this.ui.toast('새 배지', `${b.icon} ${b.title}`, b.how, 'badge');
+      },
+    );
   }
 
   hold(on: boolean) {
@@ -246,6 +278,7 @@ export class DiveFlow {
 
   /** 모드를 바꿀 때 하던 다이빙의 흔적(블랙아웃 화면, 귀 통증 등)을 지워요 */
   private clearDive() {
+    this.calledOff = false;
     this.rescue = 'done';
     this.ui.setBlackout(0, 300);
     this.sound.setBlackout(0);
@@ -463,6 +496,7 @@ export class DiveFlow {
   }
 
   get ready() {
+    if (this.calledOff) return false;
     return this.cycles >= this.needCycles && this.restLeft <= 0;
   }
 
@@ -547,6 +581,16 @@ export class DiveFlow {
   }
 
   private tickBreathe(dt: number) {
+    // 너울이 높은 날: 가끔 파도가 얼굴을 덮어요
+    if (this.calledOff) {
+      this.waveT -= dt;
+      if (this.waveT <= 0) {
+        this.waveT = 7 + Math.random() * 6;
+        this.splash.exit();
+        this.sound.waveSlap();
+        this.say({ text: '파도가 얼굴을 덮었어요. 이런 날은 쉬어요' }, 3);
+      }
+    }
     this.o2 = Math.min(1, this.o2 + dt / 12);
     this.restLeft = Math.max(0, this.restLeft - dt);
 
@@ -577,7 +621,8 @@ export class DiveFlow {
     }
 
     let sub: string;
-    if (this.restLeft > 0) sub = `쉬는 중 · ${Math.ceil(this.restLeft)}초`;
+    if (this.calledOff) sub = '오늘은 쉬어요';
+    else if (this.restLeft > 0) sub = `쉬는 중 · ${Math.ceil(this.restLeft)}초`;
     else if (this.cycles < this.needCycles) sub = `호흡 ${this.cycles} / ${this.needCycles}`;
     else sub = '준비됐어요';
     // 준비되면 해솔이 OK 사인을 보내요
@@ -586,7 +631,7 @@ export class DiveFlow {
       this.buddy.ok();
       this.say({ text: '해솔이 OK 사인을 보냈어요. 입수해도 돼요', key: 'go' }, 3);
     }
-    this.ui.updateBreath(scale, inhale, sub, this.ready);
+    this.ui.updateBreath(scale, inhale, sub, this.ready, this.calledOff);
   }
 
   private tickDive(dt: number) {
@@ -846,6 +891,7 @@ export class DiveFlow {
       if (!this.ready) return { text: '원이 커질 때 누르고, 작아지면 떼요', key: 'hold' };
       return { text: '준비됐어요. 들어가서 바위 위 성게·소라를 찾아요', key: 'go' };
     }
+    if (this.phase === 'breathe' && this.calledOff) return { text: '오늘은 바다를 바라보며 쉬어요 · 날씨는 메뉴에서 바꿀 수 있어요' };
     if (this.phase === 'breathe') {
       if (this.restLeft > 0) return { text: '쉬는 중이에요. 원에 맞춰 편하게 숨 쉬어요', key: 'hold' };
       if (!this.ready) return { text: '원이 커질 때 누르고, 작아지면 떼요', key: 'hold' };

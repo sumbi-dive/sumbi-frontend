@@ -56,7 +56,7 @@ export interface FishSpecies {
 }
 
 /** 날씨. 고른 시간대의 빛·하늘·물빛에 곱하거나 섞어요 (seas.ts) */
-export type WeatherId = 'clear' | 'cloudy' | 'rain';
+export type WeatherId = 'clear' | 'cloudy' | 'rain' | 'rough';
 export interface Weather {
   id: WeatherId;
   name: string;
@@ -75,6 +75,8 @@ export interface Weather {
   sound: { wind: number; birds: number };
   /** 비 (0~1): 빗줄기, 수면 빗방울, 빗소리 */
   rain: number;
+  /** 너울 (0~1): 수면이 출렁이는 정도. 1이면 해솔이 오늘은 들어가지 않기로 해요 */
+  swell: number;
 }
 export const WEATHERS = weathersData as Weather[];
 
