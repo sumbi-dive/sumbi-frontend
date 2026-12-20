@@ -13,6 +13,7 @@ const WHEN: Record<string, (s: SaveData) => boolean> = {
   wreck: (s) => s.log.some((e) => e.wreck),
   'good-buddy': (s) => s.log.some((e) => !!e.buddy && e.buddy.watched >= 0.95 && e.buddy.met && (e.buddy.judge === 'ok' || e.buddy.judge === 'helped')),
   'photo-10': (s) => (s.photoOf ?? []).filter((k) => k !== 'buddy' && k !== 'wreck').length >= 10,
+  'still-water': (s) => s.log.some((e) => e.mode === 'float' && e.sec >= 180 && (e.float?.calm ?? 0) >= 0.7),
   'clean-5': (s) => s.log.filter((e) => e.result === 'clean').length >= 5,
   'fun-first': (s) => s.log.some((e) => e.mode === 'fun'),
   'haenyeo-first': (s) => s.log.some((e) => e.mode === 'haenyeo'),

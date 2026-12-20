@@ -660,3 +660,8 @@ body.menu-open .viewfinder, body.menu-open .shutter { visibility: hidden; }
 .talk .who { margin: 0; font-size: 12px; font-weight: 700; color: #1f8a7f; }
 .talk .say { margin: 3px 0 0; font-size: 15px; line-height: 1.55; color: var(--ink); word-break: keep-all; }
 body.menu-open .talk { visibility: hidden; }
+
+/* 그냥 떠 있기: 차분함 */
+.calm { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 1.2s linear; background: radial-gradient(ellipse at center, transparent 45%, rgba(10, 30, 55, 0.35) 85%, rgba(5, 18, 35, 0.6) 100%); }
+body[data-phase='float'] .breath .ring { transform: scale(0.82); opacity: 0.85; }
+body[data-phase='float'] .readout { opacity: 0; transition: opacity 1s; }

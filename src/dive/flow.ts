@@ -1,3 +1,4 @@
+import { floatTalk } from './talk';
 import { restTalk } from './talk';
 import type { PhotoSubject } from '../photos';
 import { checkGoals, todayGoals } from '../goals';
@@ -37,8 +38,19 @@ import { BuddyWatch, type WatchRound } from './watch';
  *
  *  breathe ──입수──▶ dive (따기) ──수면──▶ sumbi ──숨비소리──▶ breathe (잠깐 쉬기)
  */
-export type Phase = 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi' | 'watch';
-export type DiveMode = 'free' | 'fun' | 'haenyeo' | 'buddy';
+/** 그냥 떠 있기: 들이쉬고 내쉬는 시간 (초) */
+const FLOAT_IN = 4;
+const FLOAT_OUT = 6;
+
+export type Phase = 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi' | 'watch' | 'float';
+export type DiveMode = 'free' | 'fun' | 'haenyeo' | 'buddy' | 'float';
+
+/** 그냥 떠 있기를 마쳤을 때 */
+export interface FloatSummary {
+  time: number;
+  /** 숨을 원에 맞춘 정도 (0~1, 평균) */
+  calm: number;
+}
 
 /** 펀다이빙을 끝냈을 때 */
 export interface FunSummary {
@@ -172,6 +184,7 @@ export class DiveFlow {
   onDiveEnd?: (s: DiveSummary) => void;
   /** 펀다이빙을 끝내면 불러요 */
   onFunEnd?: (s: FunSummary) => void;
+  onFloatEnd?: (s: FloatSummary) => void;
   private funT = 0;
 
   // 물질
@@ -218,7 +231,7 @@ export class DiveFlow {
   // ── 바깥에서 부르는 것들 ─────────────────────────────
   /** 지금 모드 (펀다이빙 중이면 fun) */
   get mode(): DiveMode {
-    return this.phase === 'fun' ? 'fun' : this.phase === 'watch' ? 'buddy' : this.haenyeo ? 'haenyeo' : 'free';
+    return this.phase === 'fun' ? 'fun' : this.phase === 'watch' ? 'buddy' : this.phase === 'float' ? 'float' : this.haenyeo ? 'haenyeo' : 'free';
   }
 
   begin(mode: DiveMode = 'free') {
@@ -232,6 +245,10 @@ export class DiveFlow {
     }
     if (mode === 'haenyeo') {
       this.beginHaenyeo();
+      return;
+    }
+    if (mode === 'float') {
+      this.beginFloat();
       return;
     }
     if (mode === 'buddy') {
@@ -308,6 +325,7 @@ export class DiveFlow {
   /** 모드를 바꿀 때 하던 다이빙의 흔적(블랙아웃 화면, 귀 통증 등)을 지워요 */
   private clearDive() {
     this.watch.stop();
+    this.ui.setCalm(0);
     this.calledOff = false;
     this.wreckSeen = false;
     this.rescue = 'done';
@@ -427,6 +445,83 @@ export class DiveFlow {
     this.body.kicking = false;
     this.haenyeo = false;
     this.onHaenyeoEnd?.(summary);
+  }
+
+  // ── 그냥 떠 있기 ─────────────────────────────────────
+  private floatT = 0;
+  private calm = 0;
+  private calmSum = 0;
+  private floatTalkT = 0;
+  private floatTalkNext = 0;
+  private floatLines: string[] = [];
+  private calmSaid = false;
+
+  /** 수면에 누워 하늘을 보며 느린 원에 맞춰 숨만 쉬어요 */
+  private beginFloat() {
+    const b = this.body;
+    b.sinkBelow = null;
+    b.neutral = false;
+    b.mode = 'float';
+    b.velocity.set(0, 0, 0);
+    // 줄과 부표에서 조금 떨어진 수면
+    const lp = LINES[0].pos;
+    if (b.position.y < FLOAT_EYE - 0.1 || Math.hypot(b.position.x - lp.x, b.position.z - lp.y) > 6) b.position.set(lp.x + 3, FLOAT_EYE, lp.y + 2.5);
+    b.pitchTarget = 1.15;
+    this.buddy.appear(b);
+    this.buddy.mode = 'surface';
+    this.splash.setUnder(false);
+    this.floatT = 0;
+    this.calm = 0;
+    this.calmSum = 0;
+    this.cycleT = 0;
+    this.lastInhale = null;
+    this.floatTalkT = 0;
+    this.floatTalkNext = 9;
+    this.floatLines = floatTalk();
+    this.calmSaid = false;
+    this.setPhase('float');
+    this.ui.toast('해솔', '오늘은 그냥 떠 있어요', '내가 옆에 있을게요. 원에 맞춰 천천히 숨 쉬고, 하늘만 봐요.');
+  }
+
+  private tickFloat(dt: number) {
+    this.floatT += dt;
+    // 4초 들이쉬고 6초 내쉬어요 (브리드업보다 느리게)
+    const period = FLOAT_IN + FLOAT_OUT;
+    this.cycleT = (this.cycleT + dt) % period;
+    const inhale = this.cycleT < FLOAT_IN;
+    const scale = inhale ? 0.55 + 0.45 * ease(this.cycleT / FLOAT_IN) : 1 - 0.45 * ease((this.cycleT - FLOAT_IN) / FLOAT_OUT);
+    if (inhale !== this.lastInhale) {
+      this.lastInhale = inhale;
+      this.sound.breathCue(inhale);
+    }
+    // 원에 맞춰 숨 쉬면 조금씩 차분해져요 (6초쯤에 걸쳐)
+    const sync = inhale === this.holding ? 1 : 0;
+    this.calm += (sync - this.calm) * Math.min(1, dt / 6);
+    this.calmSum += this.calm * dt;
+    this.body.breathLift = (scale - 0.55) / 0.45;
+    this.ui.updateBreath(scale, inhale, `떠 있은 시간 ${Math.floor(this.floatT / 60)}:${String(Math.floor(this.floatT % 60)).padStart(2, '0')}`, false, true);
+    this.ui.setCalm(this.calm);
+    // 해솔이 가끔 한 마디
+    this.floatTalkT += dt;
+    if (this.calm > 0.85 && !this.calmSaid && this.floatT > 20) {
+      this.calmSaid = true;
+      this.ui.talk('해솔', '숨이 길어졌어요. 지금 이 느낌을 기억해 둬요.');
+      this.floatTalkNext = this.floatTalkT + 30;
+    } else if (this.floatTalkT >= this.floatTalkNext && this.floatLines.length) {
+      this.ui.talk('해솔', this.floatLines.shift()!);
+      this.floatTalkNext = this.floatTalkT + 35;
+    }
+  }
+
+  /** 그냥 떠 있기 마치기 (멈춤 메뉴에서) */
+  endFloat() {
+    if (this.phase !== 'float') return;
+    const calm = this.floatT > 0 ? this.calmSum / this.floatT : 0;
+    this.log({ mode: 'float', depth: 0, sec: this.floatT, fish: [], rules: [], float: { calm } });
+    this.ui.setCalm(0);
+    this.body.pitchTarget = -0.25;
+    this.setPhase('intro');
+    this.onFloatEnd?.({ time: this.floatT, calm });
   }
 
   /** 펀다이빙 끝내기 (멈춤 메뉴에서) */
@@ -562,6 +657,7 @@ export class DiveFlow {
     this.maskT = Math.max(0, this.maskT - dt);
 
     if (this.phase === 'breathe') this.tickBreathe(dt);
+    else if (this.phase === 'float') this.tickFloat(dt);
     else if (this.phase === 'dive') this.tickDive(dt);
     else if (this.phase === 'protocol') this.tickProtocol(dt);
     else if (this.phase === 'blackout') this.tickBlackout(dt);
@@ -1022,6 +1118,12 @@ export class DiveFlow {
   private baseCaption(): Caption | null {
     const b = this.body;
     if (this.phase === 'watch') return this.watch.caption();
+    if (this.phase === 'float') {
+      if (this.calm < 0.3) return { text: '원이 커지면 누르고, 작아지면 떼요. 천천히', key: 'hold' };
+      if (this.calm < 0.6) return { text: '좋아요. 내쉬는 숨을 조금 더 길게' };
+      if (this.calm < 0.85) return { text: '몸이 물에 기대고 있어요. 어깨에 힘을 빼요' };
+      return { text: '그대로 머물러요. 바다가 받쳐 주고 있어요' };
+    }
     if (this.phase === 'fun') {
       if (this.funT < 8) return { text: '바라보는 쪽으로 누르고 있으면 헤엄쳐요', key: 'hold' };
       if (b.depth < 0.3 && !b.kicking) return { text: '아래를 보고 누르면 다시 들어가요', key: 'hold' };

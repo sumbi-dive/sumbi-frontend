@@ -67,6 +67,25 @@ function seaLines(): Line[] {
   return out;
 }
 
+/** 그냥 떠 있기: 하늘을 보며 해솔이 가끔 하는 말 (섞어서 차례로) */
+export function floatTalk(): string[] {
+  const lines = [
+    '아무것도 하지 않아도 괜찮아요. 바다가 받쳐 주고 있어요.',
+    '숨을 내쉴 때마다 어깨가 조금씩 내려가요.',
+    '귀가 물에 잠기면 바다 소리만 남아요. 그 소리를 들어 봐요.',
+    '물이 몸을 들어 올렸다 내려놓는 게 느껴져요? 그게 바다의 숨이에요.',
+  ];
+  if (TIME.id === 'day') lines.push('구름 하나 골라 봐요. 저건 꼭 가오리 같아요.', '눈을 감아도 햇빛이 눈꺼풀에 따뜻하게 닿아요.');
+  if (TIME.id === 'sunset') lines.push('하늘이 바다랑 같은 색이 됐어요.', '해가 지는 동안 숨도 같이 느려져요.');
+  if (TIME.id === 'night') lines.push('별이 이렇게 많은 줄 몰랐죠? 바다 위라 더 잘 보여요.', '밝은 별 하나를 보면서 숨을 길게 내쉬어 봐요.');
+  if (WEATHER.id === 'rain') lines.push('빗방울이 얼굴에 톡톡 떨어지죠. 그것도 바다의 인사예요.');
+  if (WEATHER.id === 'cloudy') lines.push('흐린 하늘은 눈이 편해요. 오래 올려다봐도 괜찮아요.');
+  return lines
+    .map((l) => ({ l, r: Math.random() }))
+    .sort((a, b) => a.r - b.r)
+    .map((x) => x.l);
+}
+
 /** 첫마디 할 말들을 모아 고르고, 들은 걸로 남겨요. 많아야 두 마디 */
 export function restTalk(c: TalkContext): string[] {
   const heard = save.heard ?? [];

@@ -80,6 +80,10 @@ const hud = new Hud(
       hud.showIntro(true);
       flow.endHaenyeo();
     },
+    endFloat: () => {
+      hud.showIntro(true);
+      flow.endFloat();
+    },
     current: () => (flow.phase === 'intro' ? null : flow.mode),
   },
   () => {
@@ -155,6 +159,23 @@ function summaryBox(html: string) {
   box.querySelector('.fb-open')!.addEventListener('click', () => openFeedback());
   return box;
 }
+// 그냥 떠 있기를 마치면 짧게 돌아보고 첫 화면으로
+flow.onFloatEnd = (s) => {
+  running = false;
+  const m = Math.floor(s.time / 60);
+  const sec = Math.floor(s.time % 60);
+  const calm = Math.round(s.calm * 100);
+  overlay.modal(
+    '그냥 떠 있기',
+    `${m ? `${m}분 ` : ''}${sec}초 동안 떠 있었어요`,
+    [
+      `숨을 원에 맞춘 정도 ${calm}%. ${calm >= 70 ? '숨이 길고 고르게 이어졌어요.' : calm >= 40 ? '중간중간 숨이 편안하게 맞았어요.' : '다음엔 원을 보면서 더 천천히 내쉬어 봐요.'}`,
+      '해솔: 다이빙하지 않는 날도 바다에 오면 좋아요. 또 같이 떠 있어요.',
+    ],
+    '처음으로',
+    () => hud.showIntro(true),
+  );
+};
 // 펀다이빙을 끝내면 오늘 만난 친구를 보여주고 첫 화면으로
 flow.onFunEnd = (s) => {
   running = false;
