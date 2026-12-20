@@ -180,6 +180,9 @@ export class Menu {
 
   private home() {
     const lv = LEVELS[pickedLevel() - 1];
+    // 처음 온 사람: 고를 것 없이 바로 첫 다이빙. 바다·시간·날씨와 설정은 접어 둬요
+    // (예전 저장엔 일지가 없어서 도감·수칙·펀다이빙 시간도 함께 봐요)
+    const first = !this.paused && !save.dives && !save.log.length && !save.fish.length && !save.rules.length && !save.funTime;
     const controls = this.touch
       ? '<li><b>둘러보기</b> 폰을 기울이거나 화면을 한 손가락으로 끌기</li><li><b>숨·핀킥</b> 화면 오른쪽 절반 아무 데나 누르고 있기</li><li><b>멈추기</b> 오른쪽 위 Ⅱ</li>'
       : '<li><b>둘러보기</b> 마우스 움직이기</li><li><b>숨·핀킥</b> 스페이스를 누르고 있기</li><li><b>입수</b> Enter · <b>이퀄라이징</b> E · <b>손목 보기</b> Q · <b>멈추기</b> Esc</li>';
@@ -196,8 +199,12 @@ export class Menu {
       <h1 class="title">${t('app.name')}</h1>
       <p class="lead">${t('app.tagline')}. 버디 <b>해솔</b>과 함께 천천히 숨 쉬고, ${esc(SEA.name)} 바닥까지 다녀와요.</p>
       ${stats}
-      ${this.seaCards()}
-      ${this.startButtons()}
+      ${first ? this.firstStart() : this.startButtons()}
+      ${WEATHER.id === 'rough' ? '<p class="fun-note">🌊 너울 날이에요. 어떤 다이빙을 골라도 오늘은 수면에서 바다만 바라봐요.</p>' : ''}
+      <details class="pick">
+        <summary>오늘의 바다 <em>${SEA.icon} ${esc(SEA.name)} · ${TIME.icon} ${esc(TIME.name)} · ${WEATHER.icon} ${esc(WEATHER.name)}</em></summary>
+        ${this.seaCards()}
+      </details>
       <div class="menu-row">
         <button data-go="dex">${t('menu.dex')} <em>${save.fish.length}/${FISH.length}</em></button>
         <button data-go="rules">${t('menu.rules')} <em>${save.rules.length}/${RULES.length}</em></button>
@@ -205,6 +212,17 @@ export class Menu {
       <div class="menu-row">
         <button data-go="log">📓 ${t('menu.log')} <em>${save.log.length}장 · 배지 ${Object.keys(save.badges).length}/${BADGES.length}</em></button>
       </div>
+      <details class="how" ${first ? 'open' : ''}>
+        <summary>조작과 다이빙 순서</summary>
+        <ul>
+          ${controls}
+          <li><b>브리드업</b> 원에 맞춰 천천히 숨 쉬기. 몰아쉬면 안 돼요</li>
+          <li><b>내려가기</b> 조금 내려갈 때마다 이퀄라이징. 바닥 플레이트는 10m</li>
+          <li><b>올라오기</b> 배가 꿀렁이면 돌아갈 때. 수면에선 후크 호흡 → 마스크 → OK</li>
+        </ul>
+      </details>
+      <details class="pick">
+      <summary>설정 <em>안내 자막 · 배터리 · 화질 ${QUALITY.mode === 'high' ? '높음' : '가벼움'}</em></summary>
       <label class="switch"><input type="checkbox" data-set="guide" ${save.guide ? 'checked' : ''} /><span></span>안내 자막<em>화면 아래 "지금 할 일" 한 줄 · 위험 신호는 꺼도 보여요</em></label>
       ${
         this.touch
@@ -222,14 +240,6 @@ export class Menu {
           .join('')}
         <em>지금 ${QUALITY.mode === 'high' ? '높음' : '가벼움'}${this.paused ? ' · 바꾸면 처음부터 다시 시작해요' : ''}</em>
       </div>
-      <details class="how" ${save.dives ? '' : 'open'}>
-        <summary>조작과 다이빙 순서</summary>
-        <ul>
-          ${controls}
-          <li><b>브리드업</b> 원에 맞춰 천천히 숨 쉬기. 몰아쉬면 안 돼요</li>
-          <li><b>내려가기</b> 조금 내려갈 때마다 이퀄라이징. 바닥 플레이트는 10m</li>
-          <li><b>올라오기</b> 배가 꿀렁이면 돌아갈 때. 수면에선 후크 호흡 → 마스크 → OK</li>
-        </ul>
       </details>
       <button class="fb-link" data-go="feedback">의견 남기기</button>`;
   }
@@ -256,7 +266,7 @@ export class Menu {
     ).join('');
     return `<p class="pick-label">어느 바다로 갈까요?</p><div class="seas">${cards}</div>
       <p class="pick-label">언제 들어갈까요? <span class="pick-hint">${esc(TIME.tagline)}</span></p><div class="times">${times}</div>
-      <p class="pick-label">날씨는요? <span class="pick-hint">${esc(WEATHER.tagline)}</span></p><div class="times">${weathers}</div>
+      <p class="pick-label">날씨는요? <span class="pick-hint">${esc(WEATHER.tagline)}</span></p><div class="times four">${weathers}</div>
       ${this.paused ? '<p class="fun-note">다른 바다나 시간, 날씨를 고르면 처음부터 다시 시작해요.</p>' : ''}`;
   }
 
@@ -294,6 +304,14 @@ export class Menu {
         ${SEA.id === 'jeju' ? this.haenyeoCard() : ''}
       </div>
       <p class="fun-note">펀다이빙은 게임 속 상상 바다예요. 실제 바다에선 이퀄라이징·버디·숨 관리가 꼭 필요해요.</p>`;
+  }
+
+  /** 처음 온 사람의 시작: 큰 버튼 하나와, 구경만 하는 길 하나 */
+  private firstStart() {
+    return `
+      <button class="start" data-go="start" data-id="free">첫 다이빙 시작하기</button>
+      <p class="first-steps">해솔과 수면에서 숨 고르기 → 줄 따라 내려가기 → 올라와서 숨 회복. 화면 아래 한 줄 안내를 따라가면 돼요.</p>
+      <button class="mode-switch" data-go="start" data-id="fun">펀다이빙으로 구경만 하기</button>`;
   }
 
   /** 제주 바다에서만: 해녀처럼 물질하기. 밤엔 물질하지 않아요 */

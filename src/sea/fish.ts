@@ -641,7 +641,9 @@ function makeGeometry(sp: FishSpecies, L: number) {
   const parts: THREE.BufferGeometry[] = [];
 
   // 몸통: 구를 늘이고 꼬리 쪽을 가늘게
-  const body = new THREE.SphereGeometry(0.5, shape === 'eel' ? 10 : 16, 32).rotateX(Math.PI / 2).toNonIndexed();
+  // 가벼움 화질에선 둘레·길이 칸을 줄여요 (줄무늬가 뭉개지지 않을 만큼만)
+  const light = QUALITY.mode === 'light';
+  const body = new THREE.SphereGeometry(0.5, shape === 'eel' ? (light ? 8 : 10) : light ? 11 : 16, light ? 22 : 32).rotateX(Math.PI / 2).toNonIndexed();
   const pos = body.attributes.position as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
   const c = new THREE.Color();
