@@ -239,8 +239,11 @@ export class DiveFlow {
       this.callOff();
       return;
     }
-    this.learn('buddy');
     this.ui.toast('해솔', '오늘 버디는 나예요', '내가 수면에서 지켜볼게요. 준비되면 OK 사인 보낼게요.');
+    // 알림이 한꺼번에 쌓이면 폰에선 화면을 가려서, 수칙은 조금 뒤에 알려줘요
+    setTimeout(() => {
+      if (!this.haenyeo) this.learn('buddy');
+    }, 4500);
   }
 
   /** 오늘은 들어가지 않아요: 해솔이 바다를 보고 다이빙을 접어요 */
