@@ -876,8 +876,12 @@ export class DiveFlow {
   }
 
   /** 일지 한 장 남기고, 새로 얻은 배지를 알려줘요 */
+  /** 일지에 함께 남길, 이번에 찍은 것 */
+  private shotKeys: string[] = [];
+
   private log(e: Omit<LogEntry, 'at' | 'sea' | 'time'>) {
-    addLog(this.wreckSeen ? { ...e, wreck: true } : e);
+    const photos = this.shotKeys.splice(0);
+    addLog({ ...e, ...(this.wreckSeen ? { wreck: true } : {}), ...(photos.length ? { photos } : {}) });
     this.wreckSeen = false;
     const got = checkBadges();
     // 알림은 세 개까지만 보여서, 한꺼번에 많이 얻으면 하나로 모아요
@@ -951,6 +955,7 @@ export class DiveFlow {
     // 숨 참는 중엔 찍을수록 숨이 줄어요
     if (this.phase === 'dive') this.o2 = Math.max(0, this.o2 - 0.025);
     const key = subject.kind === 'fish' ? subject.id! : subject.kind;
+    if (subject.kind !== 'sea' && !this.shotKeys.includes(key)) this.shotKeys.push(key);
     const seen = save.photoOf ?? (save.photoOf = []);
     const first = subject.kind !== 'sea' && !seen.includes(key);
     if (first) seen.push(key);
