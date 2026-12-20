@@ -123,7 +123,9 @@ export class Overlay {
     if (phase !== 'dive' && phase !== 'fun' && this.wristOn) this.setWrist(false);
   }
 
-  updateBreath(scale: number, inhale: boolean, sub: string, ready: boolean) {
+  updateBreath(scale: number, inhale: boolean, sub: string, ready: boolean, noDive = false) {
+    // 들어가지 않는 날은 입수 버튼을 숨겨요
+    this.el.go.hidden = noDive;
     this.el.circle.style.transform = `scale(${scale.toFixed(3)})`;
     this.el.breathLabel.textContent = inhale ? '들이쉬고' : '내쉬어요';
     this.el.breathSub.textContent = sub;

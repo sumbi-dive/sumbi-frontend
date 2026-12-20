@@ -1,4 +1,5 @@
-import { SEAS, TIMES, type Sea, type TimeOfDay } from './data';
+import * as THREE from 'three';
+import { SEAS, TIMES, WEATHERS, type Sea, type TimeOfDay, type Weather } from './data';
 import { save } from './save';
 
 /**
@@ -7,5 +8,48 @@ import { save } from './save';
  */
 export const SEA: Sea = SEAS.find((s) => s.id === save.sea) ?? SEAS[0];
 
-/** 지금 고른 시간대. 바다처럼 바꾸면 다시 불러요 */
-export const TIME: TimeOfDay = TIMES.find((t) => t.id === save.time) ?? TIMES[0];
+/** 지금 고른 날씨. 바다처럼 바꾸면 다시 불러요 */
+export const WEATHER: Weather = WEATHERS.find((w) => w.id === save.weather) ?? WEATHERS[0];
+
+/** 너울이 높아 다이빙하지 않는 날인지 */
+export const ROUGH = WEATHER.swell >= 0.9;
+
+/**
+ * 너울: 수면이 천천히 오르내리는 높이 (m). 느린 큰 물결 두 개를 겹쳐요.
+ * 수면 위 카메라, 수면 셰이더, 파도 소리가 모두 이 값을 따라 함께 출렁여요
+ */
+export function heave(t: number) {
+  return WEATHER.swell * 0.28 * (0.65 * Math.sin(t * 0.85) + 0.35 * Math.sin(t * 0.47 + 1.3));
+}
+
+/** 고른 시간대 (날씨를 입히기 전) */
+const BASE_TIME: TimeOfDay = TIMES.find((t) => t.id === save.time) ?? TIMES[0];
+
+/**
+ * 시간대에 날씨를 입혀요. 화면과 소리는 모두 TIME만 읽어서, 여기서 한 번 바꾸면 다 따라와요.
+ * 흐리면 하늘이 회색으로 덮이고 해가 가려져 빛줄기와 커스틱이 약해져요. 비가 오면 더 어둡고 시야도 줄어요
+ */
+function withWeather(t: TimeOfDay, w: Weather): TimeOfDay {
+  if (w.id === 'clear') return t;
+  const hex = (c: THREE.Color) => `#${c.getHexString()}`;
+  // 밤에는 구름도 어두워요
+  const grey = new THREE.Color(w.sky.grey).multiplyScalar(Math.max(0.12, t.light));
+  const mixTo = (c: string, k = 1) => hex(new THREE.Color(c).lerp(grey, w.sky.mix * k));
+  return {
+    ...t,
+    light: t.light * w.light,
+    water: { ...t.water, bright: t.water.bright * w.water },
+    sky: { horizon: mixTo(t.sky.horizon), zenith: mixTo(t.sky.zenith), disc: hex(new THREE.Color(t.sky.disc).multiplyScalar(w.disc)) },
+    surfaceSky: t.surfaceSky * (0.5 + 0.5 * w.water),
+    surfaceTint: t.surfaceTint ? mixTo(t.surfaceTint) : undefined,
+    shafts: { ...t.shafts, strength: t.shafts.strength * w.shafts },
+    caustics: t.caustics * w.caustics,
+    visibility: t.visibility * w.visibility,
+    // 구름에 별이 가려져요
+    stars: t.stars && w.id !== 'rain' && w.sky.mix < 0.5,
+    sound: { ...t.sound, wind: t.sound.wind * w.sound.wind, birds: t.sound.birds * w.sound.birds },
+  };
+}
+
+/** 지금 고른 시간대 (날씨까지 입힌 값). 바다처럼 바꾸면 다시 불러요 */
+export const TIME: TimeOfDay = withWeather(BASE_TIME, WEATHER);

@@ -8,6 +8,8 @@ export interface LogEntry {
   mode: 'free' | 'fun' | 'haenyeo';
   sea: 'tropical' | 'jeju';
   time: 'day' | 'sunset' | 'night';
+  /** 날씨 (예전 일지엔 없어요) */
+  weather?: 'clear' | 'cloudy' | 'rain' | 'rough';
   /** 가장 깊이 간 곳 (m) */
   depth: number;
   /** 걸린 시간 (초). 프리다이빙은 숨 참은 시간 */
@@ -68,6 +70,8 @@ export interface SaveData {
   badges: Record<string, string>;
   /** 고른 프리다이빙 레벨 */
   level: 1 | 2;
+  /** 고른 날씨 */
+  weather: 'clear' | 'cloudy' | 'rain' | 'rough';
 }
 
 const empty: SaveData = {
@@ -95,6 +99,7 @@ const empty: SaveData = {
   log: [],
   badges: {},
   level: 1,
+  weather: 'clear',
 };
 
 function load(): SaveData {
@@ -151,9 +156,9 @@ export function recordDive(maxDepth: number): boolean {
 }
 
 /** 일지에 한 장 남겨요. 아주 짧게(5초 미만) 들어갔다 나온 건 남기지 않아요 */
-export function addLog(e: Omit<LogEntry, 'at' | 'sea' | 'time'>) {
+export function addLog(e: Omit<LogEntry, 'at' | 'sea' | 'time' | 'weather'>) {
   if (e.sec < 5 && !e.fish.length && !e.rules.length) return;
-  save.log.push({ at: Date.now(), sea: save.sea, time: save.time, ...e, depth: Math.round(e.depth * 10) / 10, sec: Math.round(e.sec) });
+  save.log.push({ at: Date.now(), sea: save.sea, time: save.time, weather: save.weather, ...e, depth: Math.round(e.depth * 10) / 10, sec: Math.round(e.sec) });
   if (save.log.length > LOG_MAX) save.log.splice(0, save.log.length - LOG_MAX);
   persist();
 }

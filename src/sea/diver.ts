@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { bedHeight, pushOut } from './reef';
 import { LINE_POS, SEABED_DEPTH, WORLD_RADIUS } from './scene';
 import type { Tuning } from './tuning';
+import { WEATHER, heave } from '../seas';
 
 /** 수면에 떠 있을 때 눈 높이 (m). 머리가 살짝 물 밖에 나와 있어요 */
 export const FLOAT_EYE = 0.25;
@@ -189,13 +190,16 @@ export class DiverBody {
     const floatBob = this.mode === 'float' ? Math.sin(time * 1.4) * 0.025 : 0;
     // 움찔: 아래로 툭 떨어졌다 돌아와요
     const jolt = this.shake * this.shake;
+    // 너울: 수면 가까이에선 몸이 물결 따라 오르내리고 기우뚱해요 (0.8m 아래로 가면 사라져요)
+    const surf = THREE.MathUtils.clamp(1 + this.position.y / 0.8, 0, 1);
+    const sway = WEATHER.swell * surf;
     camera.position.copy(this.position);
-    camera.position.y += Math.sin(this.kickPhase * 2) * 0.03 * bob + floatBob - jolt * 0.035;
+    camera.position.y += Math.sin(this.kickPhase * 2) * 0.03 * bob + floatBob - jolt * 0.035 + heave(time) * surf;
     camera.rotation.order = 'YXZ';
     camera.rotation.set(
       this.pitch + Math.sin(this.kickPhase * 2 + 0.6) * 0.006 * bob - jolt * 0.05,
       this.yaw,
-      Math.sin(this.kickPhase) * 0.008 * bob + Math.sin(time * 40) * jolt * 0.01,
+      Math.sin(this.kickPhase) * 0.008 * bob + Math.sin(time * 40) * jolt * 0.01 + sway * 0.06 * Math.sin(time * 0.85 + 0.9),
     );
     let fov = t.fov + this.fovOffset;
     // 세로 화면은 좌우가 너무 좁아져요. 좌우 시야가 정사각 화면만큼은 나오게 세로 각도를 넓혀요 (최대 100도)

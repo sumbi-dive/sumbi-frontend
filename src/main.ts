@@ -25,7 +25,7 @@ import { funSummaryView, haenyeoSummaryView, summaryView } from './ui/menu';
 import { Overlay, typing } from './ui/overlay';
 import './style.css';
 import { Samchon, Tewak } from './sea/haenyeo';
-import { TIME } from './seas';
+import { ROUGH, TIME } from './seas';
 
 // 8단계: 화질 모드 · 로딩 · 폰 기울여 둘러보기 · 오른쪽 절반 핀킥 · 30fps 아끼기
 
@@ -93,6 +93,8 @@ hud.setMuted(save.muted);
 /** 바다로 가기. 처음이거나 모드를 바꾸면 새로 시작하고, 같은 모드면 이어서 해요 */
 function startDive(mode: DiveMode) {
   sound.start();
+  // 너울이 높은 날은 어떤 모드를 골라도 수면에서 바다만 바라봐요 (삼촌도 물질을 쉬어요)
+  if (ROUGH) mode = 'free';
   // 멈췄다가 다른 레벨을 골랐으면 그 레벨 줄에서 새로 시작해요
   const levelChanged = mode === 'free' && flow.level !== (save.level === 2 && levelOpen(2) ? 2 : 1);
   if (flow.phase === 'intro' || flow.mode !== mode || levelChanged) {
