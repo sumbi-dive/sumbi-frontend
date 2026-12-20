@@ -302,8 +302,15 @@ export class Menu {
         ${card('free', `프리다이빙 Lv.${lv.level}`, lv.level === 1 ? `숨 고르고 줄 따라 ${lv.maxDepth}m 바닥까지` : `블루홀 줄 따라 ${lv.maxDepth}m까지 · 프리폴`)}
         ${card('fun', '펀다이빙', '규칙 없이 자유롭게 헤엄치며 구경')}
         ${SEA.id === 'jeju' ? this.haenyeoCard() : ''}
+        ${this.buddyCard()}
       </div>
       <p class="fun-note">펀다이빙은 게임 속 상상 바다예요. 실제 바다에선 이퀄라이징·버디·숨 관리가 꼭 필요해요.</p>`;
+  }
+
+  /** 버디 되기: 프리다이빙을 한 번 해 보면 열려요 */
+  private buddyCard() {
+    if (!save.dives) return `<button class="mode-card wide" disabled><b>🤝 버디 되기</b><span>프리다이빙을 한 번 해 보면 열려요</span></button>`;
+    return `<button class="mode-card wide ${save.lastMode === 'buddy' ? 'last' : ''}" data-go="start" data-id="buddy"><b>🤝 버디 되기</b><span>해솔이 내려가고, 나는 수면에서 끝까지 지켜봐요</span></button>`;
   }
 
   /** 처음 온 사람의 시작: 큰 버튼 하나와, 구경만 하는 길 하나 */
@@ -430,8 +437,8 @@ function depthGraph() {
     <p class="graph-key"><i style="background:${color.clean}"></i>깔끔하게 <i style="background:${color.late}"></i>호흡 늦음 <i style="background:${color.blackout}"></i>구조됨</p>`;
 }
 
-const MODE_NAME: Record<LogEntry['mode'], string> = { free: '프리다이빙', fun: '펀다이빙', haenyeo: '물질' };
-const MODE_ICON: Record<LogEntry['mode'], string> = { free: '🫧', fun: '🐠', haenyeo: '🤿' };
+const MODE_NAME: Record<LogEntry['mode'], string> = { free: '프리다이빙', fun: '펀다이빙', haenyeo: '물질', buddy: '버디 되기' };
+const MODE_ICON: Record<LogEntry['mode'], string> = { free: '🫧', fun: '🐠', haenyeo: '🤿', buddy: '🤝' };
 const RESULT_NOTE = { clean: '잘 다녀왔어요', late: '수면 호흡이 조금 늦었어요', blackout: '해솔이 구해 줬어요' };
 
 /** 일지 한 장 */

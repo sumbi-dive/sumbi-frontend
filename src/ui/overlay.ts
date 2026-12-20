@@ -62,7 +62,7 @@ export class Overlay {
       </div>
 
       <div class="protocol hidden" data-o="protocol">
-        <p class="kicker">수면 프로토콜 · 15초 안에 순서대로</p>
+        <p class="kicker" data-o="pkick">수면 프로토콜 · 15초 안에 순서대로</p>
         <div class="ptimer"><b data-o="ptimer"></b></div>
         <div class="pbtns" data-o="pbtns"></div>
         <p class="psub" data-o="phint">후크 호흡 → 마스크 벗기 → OK 사인</p>
@@ -112,7 +112,7 @@ export class Overlay {
     this.show('pick', on);
   }
 
-  setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi') {
+  setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi' | 'watch') {
     document.body.dataset.phase = phase;
     this.show('breath', phase === 'breathe');
     // 펀다이빙엔 이퀄라이징이 없어서 손목 보기만 남겨요
@@ -138,7 +138,29 @@ export class Overlay {
     this.el.eq.classList.toggle('pain', level >= 1);
   }
 
+  /**
+   * 버디 되기: 수면 프로토콜 패널을 빌려 내 판단 버튼을 보여줘요.
+   * 누르면 onProtocol(id)로 가요 (1, 2, 3 키도 돼요)
+   */
+  showChoices(kicker: string, items: { id: string; label: string }[], hint: string) {
+    this.el.pkick.textContent = kicker;
+    this.el.pbtns.innerHTML = items.map((it, i) => `<button class="pbtn" data-step="${it.id}"><small>${i + 1}</small>${it.label}</button>`).join('');
+    this.el.phint.textContent = hint;
+    this.show('protocol', true);
+  }
+
+  updateChoices(done: string[], frac: number, hint?: string) {
+    this.el.ptimer.style.width = `${Math.max(0, Math.min(1, frac)) * 100}%`;
+    this.el.pbtns.querySelectorAll<HTMLElement>('.pbtn').forEach((b) => b.classList.toggle('done', done.includes(b.dataset.step!)));
+    if (hint) this.el.phint.textContent = hint;
+  }
+
+  hideChoices() {
+    this.show('protocol', false);
+  }
+
   showProtocol(order: readonly string[]) {
+    this.el.pkick.textContent = '수면 프로토콜 · 15초 안에 순서대로';
     this.el.pbtns.innerHTML = order
       .map((id, i) => `<button class="pbtn" data-step="${id}"><small>${i + 1}</small>${PROTOCOL_LABEL[id]}</button>`)
       .join('');

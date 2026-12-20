@@ -11,6 +11,7 @@ const WHEN: Record<string, (s: SaveData) => boolean> = {
   'depth-20': (s) => s.log.some((e) => e.mode === 'free' && e.level === 2 && e.depth >= 19.5),
   'big-blue': (s) => ['manta', 'trevally', 'bangeo'].some((id) => s.fish.includes(id)),
   wreck: (s) => s.log.some((e) => e.wreck),
+  'good-buddy': (s) => s.log.some((e) => !!e.buddy && e.buddy.watched >= 0.95 && e.buddy.met && (e.buddy.judge === 'ok' || e.buddy.judge === 'helped')),
   'clean-5': (s) => s.log.filter((e) => e.result === 'clean').length >= 5,
   'fun-first': (s) => s.log.some((e) => e.mode === 'fun'),
   'haenyeo-first': (s) => s.log.some((e) => e.mode === 'haenyeo'),

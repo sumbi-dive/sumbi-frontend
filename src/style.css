@@ -304,6 +304,8 @@ body[data-phase='protocol'] .kick { display: none; }
 /* 브리드업 원이나 프로토콜 버튼이 떠 있을 때는 안내를 그 위로 올려요 */
 body[data-phase='breathe'] .hint { bottom: calc(max(70px, env(safe-area-inset-bottom) + 50px) + 250px); }
 body[data-phase='protocol'] .hint { bottom: calc(max(70px, env(safe-area-inset-bottom) + 50px) + 190px); }
+/* 버디 되기: 판단 버튼이 떠 있으면 안내 한 줄을 그 위로 */
+body[data-phase='watch']:has(.protocol:not(.hidden)) .hint { bottom: calc(max(70px, env(safe-area-inset-bottom) + 50px) + 190px); }
 /* 좁은 화면에서는 물속 버튼과 겹치지 않게 */
 @media (max-width: 600px) {
   body[data-phase='dive'] .hint,
@@ -464,6 +466,7 @@ body[data-phase='protocol'] .hint { bottom: calc(max(70px, env(safe-area-inset-b
   body[data-phase='breathe'] .hint { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 175px); }
   .protocol { bottom: max(14px, env(safe-area-inset-bottom)); }
   body[data-phase='protocol'] .hint { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 160px); }
+  body[data-phase='watch']:has(.protocol:not(.hidden)) .hint { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 160px); }
   /* 알림은 가장 최근 것 하나만, 작게 */
   .toasts { width: 280px; }
   .toast:not(:last-child) { display: none; }

@@ -13,6 +13,7 @@ import { ROUGH } from '../seas';
 import { Splash } from '../sea/splash';
 import type { HandsState } from '../sea/hands';
 import { Overlay, PROTOCOL_STEPS } from '../ui/overlay';
+import { BuddyWatch, type WatchRound } from './watch';
 
 /**
  * 다이빙 한 번의 흐름 (Lv.1 기준)
@@ -33,8 +34,8 @@ import { Overlay, PROTOCOL_STEPS } from '../ui/overlay';
  *
  *  breathe ──입수──▶ dive (따기) ──수면──▶ sumbi ──숨비소리──▶ breathe (잠깐 쉬기)
  */
-export type Phase = 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi';
-export type DiveMode = 'free' | 'fun' | 'haenyeo';
+export type Phase = 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi' | 'watch';
+export type DiveMode = 'free' | 'fun' | 'haenyeo' | 'buddy';
 
 /** 펀다이빙을 끝냈을 때 */
 export interface FunSummary {
@@ -201,12 +202,20 @@ export class DiveFlow {
     private splash: Splash,
     private ui: Overlay,
     private buddy: Buddy,
-  ) {}
+  ) {
+    this.watch = new BuddyWatch(body, buddy, ui);
+    this.watch.onEvent = (e) => this.onWatchEvent(e);
+    this.watch.onSay = (text, warn) => this.say({ text, tone: warn ? 'warn' : 'say' }, 2.5);
+    this.watch.onRound = (r) => this.onWatchRound(r);
+  }
+
+  /** 버디 되기: 해솔이 내려가고 내가 지켜봐요 */
+  private watch: BuddyWatch;
 
   // ── 바깥에서 부르는 것들 ─────────────────────────────
   /** 지금 모드 (펀다이빙 중이면 fun) */
   get mode(): DiveMode {
-    return this.phase === 'fun' ? 'fun' : this.haenyeo ? 'haenyeo' : 'free';
+    return this.phase === 'fun' ? 'fun' : this.phase === 'watch' ? 'buddy' : this.haenyeo ? 'haenyeo' : 'free';
   }
 
   begin(mode: DiveMode = 'free') {
@@ -220,6 +229,12 @@ export class DiveFlow {
     }
     if (mode === 'haenyeo') {
       this.beginHaenyeo();
+      return;
+    }
+    if (mode === 'buddy') {
+      this.setPhase('watch');
+      this.watch.begin(LINES[0]);
+      reach(1);
       return;
     }
     this.body.neutral = false;
@@ -272,6 +287,11 @@ export class DiveFlow {
   }
 
   hold(on: boolean) {
+    if (this.phase === 'watch' && !this.paused) {
+      this.holding = on;
+      this.watch.hold(on);
+      return;
+    }
     if (this.phase === 'sumbi' && !this.paused) {
       // 숨비소리: 누르고 있다가 떼면 '호오이'
       if (on) this.sumbiHeld = true;
@@ -284,6 +304,7 @@ export class DiveFlow {
 
   /** 모드를 바꿀 때 하던 다이빙의 흔적(블랙아웃 화면, 귀 통증 등)을 지워요 */
   private clearDive() {
+    this.watch.stop();
     this.calledOff = false;
     this.wreckSeen = false;
     this.rescue = 'done';
@@ -464,6 +485,10 @@ export class DiveFlow {
   }
 
   protocolStep(id: string) {
+    if (this.phase === 'watch' && !this.paused) {
+      this.watch.choose(id);
+      return;
+    }
     if (this.phase !== 'protocol' || this.paused) return;
     const want = PROTOCOL_STEPS[this.protocolDone.length];
     if (id !== want) {
@@ -538,6 +563,7 @@ export class DiveFlow {
     else if (this.phase === 'protocol') this.tickProtocol(dt);
     else if (this.phase === 'blackout') this.tickBlackout(dt);
     else if (this.phase === 'sumbi') this.tickSumbi(dt);
+    else if (this.phase === 'watch') this.watch.tick(dt);
     else if (this.phase === 'fun') {
       this.funT += dt;
       // 손목 시계는 물속에 있는 동안만 시간이 가요
@@ -858,6 +884,43 @@ export class DiveFlow {
   }
 
   // ── 수칙과 안내 ─────────────────────────────────────
+  // ── 버디 되기 ───────────────────────────────────────
+  private onWatchEvent(e: 'start' | 'met' | 'lost' | 'ok-seen' | 'samba' | 'samba-end') {
+    if (e === 'ok-seen') this.learn('watch-ok');
+    if (e === 'samba') this.sound.waveSlap();
+    if (e === 'samba-end') {
+      this.learn('samba', true);
+      this.ui.toast('안내', '게임 속 연습이에요', '실제 삼바·블랙아웃 대처는 꼭 자격 있는 강사에게 프리다이빙 교육으로 배워요.', 'soft');
+    }
+    if (e === 'start') {
+      this.ui.toast('해솔', '오늘은 네가 내 버디예요', '내가 줄 따라 내려갈게요. 수면에서 끝까지 나를 봐 줘요. 올라올 때 1/3쯤에서 마중 나와 주면 더 좋아요.');
+      this.learn('one-up-one-down');
+    }
+    if (e === 'met') {
+      this.say({ text: '만났어요! 나란히 올라가요', tone: 'say' }, 2.5);
+      this.learn('buddy-third');
+    }
+  }
+
+  private onWatchRound(r: WatchRound) {
+    const lost = Math.round(r.lost);
+    const lines: string[] = [];
+    if (r.samba) {
+      if (r.judge === 'helped') lines.push('고마워요. 잠깐 몸이 말을 안 들었어요 (삼바). 바로 붙잡아 줘서 괜찮아요.');
+      else lines.push('잠깐 몸이 말을 안 들었어요 (삼바). 다음엔 바로 붙잡고 얼굴을 물 밖으로, 숨 쉬라고 말해 줘요.');
+      lines.push('삼바가 온 날은 더 들어가지 않아요.');
+    } else if (r.judge === 'ok') lines.push('OK 사인까지 끝까지 봐 줬어요.');
+    else if (r.judge === 'early') lines.push('OK 사인 전에 괜찮다고 하려 했죠? 끝까지 보는 게 버디예요.');
+    else if (r.judge === 'cautious') lines.push('나 괜찮았어요! 그래도 헷갈리면 붙잡는 게 맞아요.');
+    else if (r.judge === 'missed') lines.push('내 OK 사인을 확인해 줘요. 올라온 뒤 몇 초가 가장 중요해요.');
+    if (r.met) lines.push('1/3쯤에서 마중 나와 줘서 든든했어요.');
+    else lines.push('다음엔 내가 3~4m쯤 올라오면 마중 나와 줘요.');
+    if (lost >= 1) lines.push(`중간에 나를 놓친 시간이 ${lost}초 있었어요. 버디는 끝까지 눈을 떼지 않아요.`);
+    else lines.push('처음부터 끝까지 눈을 떼지 않았어요.');
+    this.ui.toast('해솔', `${Math.round(r.time)}초 다녀왔어요 · 지켜본 시간 ${Math.round(r.watched * 100)}%`, lines.join(' '));
+    this.log({ mode: 'buddy', depth: r.myDepth, sec: r.time, fish: [], rules: [], buddy: { watched: r.watched, met: r.met, judge: r.judge, samba: r.samba } });
+  }
+
   /** 난파선 둘레에 왔어요 (main에서 매 프레임) */
   nearWreck(openingDist: number) {
     if (this.phase !== 'dive' && this.phase !== 'fun') return;
@@ -904,6 +967,7 @@ export class DiveFlow {
 
   private baseCaption(): Caption | null {
     const b = this.body;
+    if (this.phase === 'watch') return this.watch.caption();
     if (this.phase === 'fun') {
       if (this.funT < 8) return { text: '바라보는 쪽으로 누르고 있으면 헤엄쳐요', key: 'hold' };
       if (b.depth < 0.3 && !b.kicking) return { text: '아래를 보고 누르면 다시 들어가요', key: 'hold' };

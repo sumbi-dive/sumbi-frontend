@@ -5,7 +5,9 @@ const KEY = 'sumbi.save.v1';
 export interface LogEntry {
   /** 마친 때 (ms) */
   at: number;
-  mode: 'free' | 'fun' | 'haenyeo';
+  mode: 'free' | 'fun' | 'haenyeo' | 'buddy';
+  /** 버디 되기: 해솔을 눈으로 따라간 비율과 마중 */
+  buddy?: { watched: number; met: boolean; judge?: string; samba?: boolean };
   sea: 'tropical' | 'jeju';
   time: 'day' | 'sunset' | 'night';
   /** 난파선 둘레를 다녀왔는지 */
@@ -47,7 +49,7 @@ export interface SaveData {
   /** 30fps로 배터리 아끼기. null이면 가벼움 화질일 때 켜요 */
   saver: boolean | null;
   /** 마지막으로 고른 모드 (free: 프리다이빙 Lv.1, fun: 펀다이빙) */
-  lastMode: 'free' | 'fun' | 'haenyeo';
+  lastMode: 'free' | 'fun' | 'haenyeo' | 'buddy';
   /** 물질 안내를 본 적 있는지 */
   haenyeoSeen: boolean;
   /** 물질로 지금까지 딴 것 (종 id → 개수) */
