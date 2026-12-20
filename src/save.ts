@@ -7,7 +7,7 @@ export interface LogEntry {
   at: number;
   mode: 'free' | 'fun' | 'haenyeo' | 'buddy';
   /** 버디 되기: 해솔을 눈으로 따라간 비율과 마중 */
-  buddy?: { watched: number; met: boolean };
+  buddy?: { watched: number; met: boolean; judge?: string; samba?: boolean };
   sea: 'tropical' | 'jeju';
   time: 'day' | 'sunset' | 'night';
   /** 난파선 둘레를 다녀왔는지 */
