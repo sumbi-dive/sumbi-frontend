@@ -12,6 +12,8 @@ export interface LogEntry {
   time: 'day' | 'sunset' | 'night';
   /** 난파선 둘레를 다녀왔는지 */
   wreck?: boolean;
+  /** 이번에 사진 찍은 것 (물고기 id, buddy, wreck) */
+  photos?: string[];
   /** 날씨 (예전 일지엔 없어요) */
   weather?: 'clear' | 'cloudy' | 'rain' | 'rough';
   /** 가장 깊이 간 곳 (m) */
@@ -76,6 +78,10 @@ export interface SaveData {
   level: 1 | 2;
   /** 고른 날씨 */
   weather: 'clear' | 'cloudy' | 'rain' | 'rough';
+  /** 사진 찍은 친구 (물고기 id, buddy, wreck) */
+  photoOf?: string[];
+  /** 지금까지 찍은 사진 수 */
+  shots?: number;
   /** 오늘의 목표 (날짜, 고른 목표, 해낸 목표) */
   goals?: { day: string; ids: string[]; done: string[] };
 }

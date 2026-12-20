@@ -1,4 +1,4 @@
-import { FISH } from './data';
+import { FISH, SEAS } from './data';
 import { levelOpen } from './badges';
 import { dayKey, persist, save, today, type LogEntry, type SaveData } from './save';
 
@@ -14,7 +14,7 @@ export interface Goal {
   /** 어떻게 하면 되는지 한 줄 */
   how: string;
   /** 같은 갈래는 하루에 하나만 골라요 */
-  kind: 'depth' | 'sea' | 'mode' | 'skill' | 'meet';
+  kind: 'depth' | 'sea' | 'mode' | 'skill' | 'meet' | 'photo';
   /** 오늘 목표로 낼 수 있는지 (열린 모드, 남은 친구) */
   can?: (s: SaveData) => boolean;
   /** 오늘 일지로 해냈는지 */
@@ -92,7 +92,50 @@ export const GOALS: Goal[] = [
     can: (s) => s.fish.length < FISH.length,
     done: (t) => t.some((e) => e.fish.length > 0),
   },
+  {
+    id: 'photo-buddy',
+    icon: '📷',
+    title: '해솔 사진 찍어 오기',
+    how: '카메라를 꺼내 해솔을 가운데에 두고 찰칵',
+    kind: 'photo',
+    done: (t) => t.some((e) => e.photos?.includes('buddy')),
+  },
+  {
+    id: 'photo-three',
+    icon: '🖼️',
+    title: '서로 다른 친구 세 종 찍어 오기',
+    how: '쫓아가지 말고, 다가와 줄 때 찍어요',
+    kind: 'photo',
+    done: (t) => new Set(t.flatMap((e) => e.photos ?? []).filter((k) => k !== 'buddy' && k !== 'wreck')).size >= 3,
+  },
+  // 'photo-friend'는 날마다 친구 하나를 골라 'photo-friend:블루탱 id'로 바뀌어요 (만난 친구 중에서)
+  {
+    id: 'photo-friend',
+    icon: '📸',
+    title: '오늘의 친구 찍어 오기',
+    how: '',
+    kind: 'photo',
+    can: (s) => s.fish.some((id) => FISH.find((f) => f.id === id && f.night !== 'only')),
+    done: () => false,
+  },
 ];
+
+/** 'photo-friend:id' 같은 목표도 찾아요 */
+function goalById(id: string): Goal | undefined {
+  const [base, fishId] = id.split(':');
+  const g = GOALS.find((x) => x.id === base);
+  if (!g || base !== 'photo-friend') return g;
+  const sp = FISH.find((f) => f.id === fishId);
+  if (!sp) return undefined;
+  const sea = (sp.seas ?? ['tropical']).map((s) => SEAS.find((x) => x.id === s)?.name).filter(Boolean).join('·');
+  return {
+    ...g,
+    id,
+    title: `${sp.name} 사진 찍어 오기`,
+    how: `${sea} 바다 ${sp.depth[0]}–${sp.depth[1]}m쯤에 살아요`,
+    done: (t) => t.some((e) => e.photos?.includes(sp.id)),
+  };
+}
 
 /** 날짜로 정해지는 난수 (같은 날엔 늘 같은 목표) */
 function seeded(key: string) {
@@ -119,13 +162,16 @@ export function todayGoals(): Goal[] {
     for (const g of pool) {
       if (ids.length >= 3) break;
       if (kinds.has(g.kind)) continue;
-      ids.push(g.id);
+      if (g.id === 'photo-friend') {
+        const met = save.fish.filter((id) => FISH.find((f) => f.id === id && f.night !== 'only'));
+        ids.push(`photo-friend:${met[Math.floor(rnd() * met.length)]}`);
+      } else ids.push(g.id);
       kinds.add(g.kind);
     }
     save.goals = { day, ids, done: [] };
     persist();
   }
-  return save.goals.ids.map((id) => GOALS.find((g) => g.id === id)).filter((g): g is Goal => !!g);
+  return save.goals.ids.map(goalById).filter((g): g is Goal => !!g);
 }
 
 /** 오늘 남긴 일지 */

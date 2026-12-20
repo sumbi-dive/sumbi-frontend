@@ -1694,6 +1694,31 @@ export class Fishes {
     return best;
   }
 
+  /** 카메라: 화면 가운데(15도 안), maxD 안에서 가장 가운데 있는 친구 */
+  photoSubject(camera: THREE.Camera, maxD = 6): FishSpecies | null {
+    camera.getWorldDirection(this.camDir);
+    let best: FishSpecies | null = null;
+    let bestScore = 0;
+    const minDot = Math.cos(THREE.MathUtils.degToRad(15));
+    for (const s of this.species) {
+      for (const a of s.agents) {
+        if (a.taken) continue;
+        const v = this.tmp.copy(a.pos).sub(camera.position);
+        const d = v.length();
+        if (d > maxD * Math.max(0.6, s.sp.size) || d < 0.05) continue;
+        const dot = v.divideScalar(d).dot(this.camDir);
+        if (dot < minDot) continue;
+        // 가운데 가깝고, 가까울수록
+        const score = dot - d * 0.01;
+        if (score > bestScore) {
+          bestScore = score;
+          best = s.sp;
+        }
+      }
+    }
+    return best;
+  }
+
   /** 망사리에 담아요 (바닥에서 사라져요) */
   take(t: HarvestTarget) {
     const a = this.find(t);

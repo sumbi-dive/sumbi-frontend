@@ -1,4 +1,5 @@
 import { todayGoals } from '../goals';
+import { PHOTO_MAX, deletePhoto, listPhotos, type Photo } from '../photos';
 import { BADGES, FISH, LEVELS, RULES, SEAS, TIMES, WEATHERS, fishById, livesIn, ruleById, type SeaId, type TimeId, type WeatherId } from '../data';
 import type { DiveMode, DiveSummary, FunSummary, HaenyeoSummary } from '../dive/flow';
 import { t } from '../i18n';
@@ -13,7 +14,7 @@ import { fishIcon } from './fishIcon';
  * 첫 화면과 메뉴: 제목 · 안전 안내 · 도감 · 수칙 노트.
  * Esc로 멈췄을 때도 같은 화면이 떠요 (버튼만 "이어서 하기").
  */
-type Screen = 'home' | 'safety' | 'dex' | 'rules' | 'log';
+type Screen = 'home' | 'safety' | 'dex' | 'rules' | 'log' | 'album';
 
 export interface MenuHandlers {
   /** 바다로 가기 (모드를 골라서). 멈췄다가 같은 모드면 이어서 해요 */
@@ -43,6 +44,11 @@ export class Menu {
   private pendingMode: DiveMode = 'free';
   /** 도감에서 보고 있는 바다 탭 */
   private dexSea: SeaId = SEA.id;
+  /** 사진첩: 보고 있는 바다 ('all'이면 모두), 불러온 사진, 크게 보는 사진 */
+  private albumSea: SeaId | 'all' = 'all';
+  private photos: Photo[] = [];
+  private urls = new Map<number, string>();
+  private viewing: number | null = null;
 
   constructor(
     root: HTMLElement,
@@ -161,6 +167,29 @@ export class Menu {
       this.on.endFun();
       return;
     }
+    if (action === 'album-sea') {
+      this.albumSea = (id as SeaId | 'all') ?? 'all';
+      this.drawAlbum();
+      return;
+    }
+    if (action === 'photo') {
+      this.viewing = Number(id);
+      this.drawAlbum();
+      return;
+    }
+    if (action === 'photo-close') {
+      this.viewing = null;
+      this.drawAlbum();
+      return;
+    }
+    if (action === 'photo-save') {
+      this.savePhoto(Number(id));
+      return;
+    }
+    if (action === 'photo-del') {
+      void this.removePhoto(Number(id));
+      return;
+    }
     if (action === 'fish') {
       this.picked = this.picked === id ? null : (id ?? null);
       this.render();
@@ -173,10 +202,125 @@ export class Menu {
   }
 
   private render() {
-    const view = { home: () => this.home(), safety: () => this.safety(), dex: () => this.dex(), rules: () => this.rules(), log: () => this.logbook() }[
+    const view = { home: () => this.home(), safety: () => this.safety(), dex: () => this.dex(), rules: () => this.rules(), log: () => this.logbook(), album: () => this.album() }[
       this.screen
     ];
     this.el.innerHTML = `<div class="card menu ${this.screen}">${view()}</div>`;
+    if (this.screen === 'album') void this.loadAlbum();
+    else this.freeUrls();
+  }
+
+  // ── 사진첩 ──────────────────────────────────────────
+  private album() {
+    this.viewing = null;
+    const kinds = save.photoOf?.length ?? 0;
+    return `${this.back('📷 사진첩', `찍은 친구 ${kinds}`)}<div data-album><p class="none">사진을 불러오고 있어요…</p></div>`;
+  }
+
+  private async loadAlbum() {
+    try {
+      this.photos = await listPhotos();
+    } catch {
+      this.photos = [];
+    }
+    if (this.screen === 'album') this.drawAlbum();
+  }
+
+  private freeUrls() {
+    for (const u of this.urls.values()) URL.revokeObjectURL(u);
+    this.urls.clear();
+  }
+
+  private url(p: Photo) {
+    let u = this.urls.get(p.id);
+    if (!u) {
+      u = URL.createObjectURL(p.blob);
+      this.urls.set(p.id, u);
+    }
+    return u;
+  }
+
+  /** 사진첩 안쪽만 다시 그려요 (사진을 다시 불러오지 않게) */
+  private drawAlbum() {
+    const box = this.el.querySelector<HTMLElement>('[data-album]');
+    if (!box) return;
+    const all = this.photos;
+    if (!all.length) {
+      box.innerHTML = `<p class="none">아직 사진이 없어요. 물속에서 카메라${this.touch ? '' : '(C)'}를 꺼내 친구를 찍어 봐요. 쫓아가지 말고, 다가와 줄 때 찍어요.</p>`;
+      return;
+    }
+    const tabs = [{ id: 'all', icon: '📷', name: '모두' }, ...SEAS]
+      .map((s) => {
+        const n = s.id === 'all' ? all.length : all.filter((p) => p.sea === s.id).length;
+        return `<button class="${this.albumSea === s.id ? 'on' : ''}" data-go="album-sea" data-id="${s.id}">${s.icon} ${esc(s.name)} <em>${n}</em></button>`;
+      })
+      .join('');
+    const list = this.albumSea === 'all' ? all : all.filter((p) => p.sea === this.albumSea);
+    // 날짜별로 묶어요 (새것부터)
+    const days = new Map<string, Photo[]>();
+    for (const p of list) {
+      const k = dayKey(new Date(p.at));
+      days.set(k, [...(days.get(k) ?? []), p]);
+    }
+    const groups = [...days.entries()]
+      .map(([, ps]) => {
+        const d = new Date(ps[0].at);
+        const seas = [...new Set(ps.map((p) => SEAS.find((s) => s.id === p.sea)?.icon ?? ''))].join('');
+        const cells = ps
+          .map((p) => `<button class="photo-cell" data-go="photo" data-id="${p.id}"><img src="${this.url(p)}" alt="${esc(p.subject.name)}" loading="lazy" /><span>${esc(p.subject.name)}</span></button>`)
+          .join('');
+        return `<p class="sec-title">${d.getMonth() + 1}월 ${d.getDate()}일 <em>${seas} ${ps.length}장</em></p><div class="photo-grid">${cells}</div>`;
+      })
+      .join('');
+    const note = `<p class="fun-note">사진은 이 브라우저에만 저장돼요. 최근 ${PHOTO_MAX}장까지 남고, 넘치면 오래된 것부터 지워져요. 아끼는 사진은 이미지로 저장해 두세요.</p>`;
+    box.innerHTML = `<div class="dex-tabs album-tabs">${tabs}</div>${groups || '<p class="none">이 바다에서 찍은 사진이 없어요.</p>'}${note}${this.viewer()}`;
+  }
+
+  /** 크게 보기 */
+  private viewer() {
+    const p = this.photos.find((x) => x.id === this.viewing);
+    if (!p) return '';
+    const d = new Date(p.at);
+    const h = d.getHours();
+    const sea = SEAS.find((s) => s.id === p.sea);
+    const tod = TIMES.find((x) => x.id === p.time);
+    const w = WEATHERS.find((x) => x.id === p.weather);
+    const when = `${d.getMonth() + 1}월 ${d.getDate()}일 ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
+    const sp = p.subject.kind === 'fish' && p.subject.id ? fishById(p.subject.id) : null;
+    return `<div class="photo-view" role="dialog" aria-label="${esc(p.subject.name)} 사진">
+      <img src="${this.url(p)}" alt="${esc(p.subject.name)}" />
+      <p class="ttl">${esc(p.subject.name)}${sp ? ` <i>${esc(sp.scientific)}</i>` : ''}</p>
+      <p class="meta">${when} · ${sea?.icon ?? ''} ${esc(sea?.name ?? '')} · ${tod?.icon ?? ''} ${esc(tod?.name ?? '')} · ${w?.icon ?? ''} ${esc(w?.name ?? '')} · ${p.depth.toFixed(1)}m</p>
+      <div class="photo-actions">
+        <button data-go="photo-save" data-id="${p.id}">이미지로 저장</button>
+        <button class="danger" data-go="photo-del" data-id="${p.id}">지우기</button>
+        <button data-go="photo-close">닫기</button>
+      </div>
+    </div>`;
+  }
+
+  /** 이미지 파일로 내려받기 (예: 숨비-2026-12-20-블루탱.jpg) */
+  private savePhoto(id: number) {
+    const p = this.photos.find((x) => x.id === id);
+    if (!p) return;
+    const a = document.createElement('a');
+    a.href = this.url(p);
+    a.download = `숨비-${dayKey(new Date(p.at))}-${p.subject.name.replace(/[\\/:*?"<>| ]+/g, '-')}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }
+
+  private async removePhoto(id: number) {
+    const p = this.photos.find((x) => x.id === id);
+    if (!p || !confirm(`${p.subject.name} 사진을 지울까요? 지우면 되돌릴 수 없어요.`)) return;
+    await deletePhoto(id);
+    const u = this.urls.get(id);
+    if (u) URL.revokeObjectURL(u);
+    this.urls.delete(id);
+    this.photos = this.photos.filter((x) => x.id !== id);
+    this.viewing = null;
+    this.drawAlbum();
   }
 
   private home() {
@@ -213,6 +357,7 @@ export class Menu {
       </div>
       <div class="menu-row">
         <button data-go="log">📓 ${t('menu.log')} <em>${save.log.length}장 · 배지 ${Object.keys(save.badges).length}/${BADGES.length}</em></button>
+        <button data-go="album">📷 사진첩 <em>${save.photoOf?.length ? `${save.photoOf.length}종` : ''}</em></button>
       </div>
       <details class="how" ${first ? 'open' : ''}>
         <summary>조작과 다이빙 순서</summary>
