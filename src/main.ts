@@ -345,6 +345,7 @@ renderer.setAnimationLoop((now: number) => {
     time,
     volume: tuning.volume,
     heartVolume: tuning.heartVolume,
+    still: !body.kicking,
   });
   // 바라보는 물고기: 처음이면 고리가 차오르고, 이미 만난 친구면 이름을 보여줘요
   const focus = fishes.focus;
