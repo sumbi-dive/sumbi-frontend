@@ -10,6 +10,7 @@ const WHEN: Record<string, (s: SaveData) => boolean> = {
   freefall: (s) => s.rules.includes('freefall'),
   'depth-20': (s) => s.log.some((e) => e.mode === 'free' && e.level === 2 && e.depth >= 19.5),
   'big-blue': (s) => ['manta', 'trevally', 'bangeo'].some((id) => s.fish.includes(id)),
+  wreck: (s) => s.log.some((e) => e.wreck),
   'clean-5': (s) => s.log.filter((e) => e.result === 'clean').length >= 5,
   'fun-first': (s) => s.log.some((e) => e.mode === 'fun'),
   'haenyeo-first': (s) => s.log.some((e) => e.mode === 'haenyeo'),

@@ -9,9 +9,9 @@ import { DiverBody } from './sea/diver';
 import { Buddy } from './sea/buddy';
 import { Fishes } from './sea/fish';
 import { Hands } from './sea/hands';
-import { bedHeight, createReef } from './sea/reef';
+import { WRECK_OPENINGS, bedHeight, createReef } from './sea/reef';
 import { Hud } from './sea/hud';
-import { BUBBLE_VENT, SEABED_DEPTH, SeaScene } from './sea/scene';
+import { BUBBLE_VENT, SEABED_DEPTH, SeaScene, WRECK } from './sea/scene';
 import { Splash } from './sea/splash';
 import { loadTuning } from './sea/tuning';
 import { AutoResolution } from './sea/autoRes';
@@ -318,6 +318,11 @@ renderer.setAnimationLoop((now: number) => {
     overlay.setPick(!!t && running);
     tewak.update(dt, time, body, flow.phase === 'breathe' || flow.phase === 'sumbi');
     if (!flow.paused) samchon.update(dt, time, body);
+  }
+
+  // 난파선 둘레 (배 가운데서 7m 안, 5m보다 깊을 때)
+  if (Math.hypot(body.position.x - WRECK.x, body.position.z - WRECK.z) < 7 && body.depth > 5) {
+    flow.nearWreck(Math.min(...WRECK_OPENINGS.map((p) => p.distanceTo(body.position))));
   }
 
   // 눈이 수면을 지나는 순간

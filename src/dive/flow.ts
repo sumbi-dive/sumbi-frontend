@@ -158,6 +158,9 @@ export class DiveFlow {
   private logDepth = 0;
   private summaryT = 0;
   private result: DiveSummary['result'] = 'clean';
+  /** 이번 다이빙에 난파선 둘레를 다녀왔는지 (일지에 남겨요) */
+  private wreckSeen = false;
+  private openingT = 0;
   /** 너울이 높아 오늘은 들어가지 않기로 했는지 */
   private calledOff = false;
   private waveT = 0;
@@ -282,6 +285,7 @@ export class DiveFlow {
   /** 모드를 바꿀 때 하던 다이빙의 흔적(블랙아웃 화면, 귀 통증 등)을 지워요 */
   private clearDive() {
     this.calledOff = false;
+    this.wreckSeen = false;
     this.rescue = 'done';
     this.ui.setBlackout(0, 300);
     this.sound.setBlackout(0);
@@ -845,7 +849,8 @@ export class DiveFlow {
 
   /** 일지 한 장 남기고, 새로 얻은 배지를 알려줘요 */
   private log(e: Omit<LogEntry, 'at' | 'sea' | 'time'>) {
-    addLog(e);
+    addLog(this.wreckSeen ? { ...e, wreck: true } : e);
+    this.wreckSeen = false;
     const got = checkBadges();
     // 알림은 세 개까지만 보여서, 한꺼번에 많이 얻으면 하나로 모아요
     if (got.length >= 3) this.ui.toast('새 배지', `배지 ${got.length}개를 얻었어요`, got.map((b) => `${b.icon} ${b.title}`).join(' · '), 'badge');
@@ -853,6 +858,22 @@ export class DiveFlow {
   }
 
   // ── 수칙과 안내 ─────────────────────────────────────
+  /** 난파선 둘레에 왔어요 (main에서 매 프레임) */
+  nearWreck(openingDist: number) {
+    if (this.phase !== 'dive' && this.phase !== 'fun') return;
+    if (!this.wreckSeen) {
+      this.wreckSeen = true;
+      if (!save.log.some((e) => e.wreck)) this.ui.toast('해솔', '난파선이에요', '오래전에 가라앉은 배예요. 둘레를 천천히 돌며 구경해요. 안으로는 들어가지 않아요.');
+    }
+    // 어두운 입구 앞: 수칙을 알려주고, 가까이 머무르면 다시 말해줘요
+    this.openingT = Math.max(0, this.openingT - 1 / 60);
+    if (openingDist < 1.8 && this.openingT <= 0) {
+      this.openingT = 8;
+      this.learn('no-overhead');
+      this.say({ text: '입구 안은 머리 위가 막혀 있어요. 밖에서 들여다보기만 해요', tone: 'warn' }, 3);
+    }
+  }
+
   /** 바깥(물고기 만나기 등)에서 수칙을 알려줄 때 */
   teach(id: string) {
     this.learn(id);

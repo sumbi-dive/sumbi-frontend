@@ -462,7 +462,7 @@ function logCard(e: LogEntry, no: number) {
         <b>${MODE_ICON[e.mode]} ${MODE_NAME[e.mode]}${e.mode === 'free' && e.level === 2 ? ' Lv.2' : ''}</b>
         <time>${when}</time>
       </header>
-      <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}${wx && wx.id !== 'clear' ? ` · ${wx.icon} ${esc(wx.name)}` : ''}</p>
+      <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}${wx && wx.id !== 'clear' ? ` · ${wx.icon} ${esc(wx.name)}` : ''}${e.wreck ? ' · 🚢 난파선' : ''}</p>
       <div class="log-stats">
         <div><b>${e.depth.toFixed(1)}<small>m</small></b><span>가장 깊이</span></div>
         <div><b>${mmss(e.sec)}</b><span>${e.mode === 'free' ? '숨 참은 시간' : e.mode === 'fun' ? '논 시간' : '물질한 시간'}</span></div>
