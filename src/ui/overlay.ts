@@ -55,6 +55,7 @@ export class Overlay {
       <div class="tunnel" data-o="tunnel"></div>
       <div class="focus" data-o="focus"></div>
       <div class="blackout" data-o="blackout"></div>
+      <div class="calm" data-o="calm"></div>
       <div class="viewfinder hidden" data-o="viewfinder" aria-hidden="true">
         <div class="vf-frame"><i></i><i></i><i></i><i></i><b class="vf-dot"></b></div>
         <p class="vf-name" data-o="vfName"></p>
@@ -82,6 +83,7 @@ export class Overlay {
         <p class="psub" data-o="phint">후크 호흡 → 마스크 벗기 → OK 사인</p>
       </div>
 
+      <div class="talk" data-o="talk" aria-live="polite"><p class="who" data-o="talkWho"></p><p class="say" data-o="talkSay"></p></div>
       <div class="toasts" data-o="toasts"></div>
     `,
     );
@@ -173,9 +175,10 @@ export class Overlay {
     this.show('pick', on);
   }
 
-  setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi' | 'watch') {
+  setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi' | 'watch' | 'float') {
     document.body.dataset.phase = phase;
-    this.show('breath', phase === 'breathe');
+    if (phase !== 'breathe' && phase !== 'float') this.el.talk.classList.remove('on');
+    this.show('breath', phase === 'breathe' || phase === 'float');
     // 펀다이빙엔 이퀄라이징이 없어서 손목 보기만 남겨요
     this.show('actions', phase === 'dive' || phase === 'fun');
     this.show('eq', phase === 'dive');
@@ -280,6 +283,24 @@ export class Overlay {
     const life = 4000 + body.length * 45;
     setTimeout(() => e.classList.add('out'), life);
     setTimeout(() => e.remove(), life + 600);
+  }
+
+  /** 그냥 떠 있기: 숨이 맞을수록 가장자리가 부드럽게 어두워지고 화면이 차분해져요 (0~1) */
+  setCalm(v: number) {
+    this.el.calm.style.opacity = (v * 0.85).toFixed(3);
+  }
+
+  /** 말풍선: 쉬는 동안 해솔이 하는 이야기 (글 길이만큼 떠 있다가 사라져요) */
+  private talkTimer = 0;
+  talk(who: string, text: string) {
+    const el = this.el.talk;
+    this.el.talkWho.textContent = who;
+    this.el.talkSay.textContent = text;
+    el.classList.remove('on');
+    void el.offsetWidth;
+    el.classList.add('on');
+    clearTimeout(this.talkTimer);
+    this.talkTimer = window.setTimeout(() => el.classList.remove('on'), 5000 + text.length * 70);
   }
 
   modal(kicker: string, title: string, bodies: string[], button: string, onClose?: () => void) {

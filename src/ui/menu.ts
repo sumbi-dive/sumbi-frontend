@@ -22,6 +22,7 @@ export interface MenuHandlers {
   /** 펀다이빙 끝내기 */
   endFun(): void;
   endHaenyeo(): void;
+  endFloat(): void;
   /** 지금 하고 있는 모드 (아직 시작 전이면 null) */
   current(): DiveMode | null;
 }
@@ -161,6 +162,10 @@ export class Menu {
     }
     if (action === 'end-haenyeo') {
       this.on.endHaenyeo();
+      return;
+    }
+    if (action === 'end-float') {
+      this.on.endFloat();
       return;
     }
     if (action === 'end-fun') {
@@ -427,6 +432,7 @@ export class Menu {
         <button class="start" data-go="start" data-id="${cur}">이어서 하기</button>
         ${cur === 'fun' ? '<button class="start soft" data-go="end-fun">펀다이빙 끝내기 · 오늘 만난 친구</button>' : ''}
         ${cur === 'haenyeo' ? '<button class="start soft" data-go="end-haenyeo">물질 마치기 · 오늘 망사리</button>' : ''}
+        ${cur === 'float' ? '<button class="start soft" data-go="end-float">그만 떠 있기</button>' : ''}
         <button class="mode-switch" data-go="start" data-id="${other}">${other === 'fun' ? '펀다이빙으로 바꾸기' : '프리다이빙으로 바꾸기'}</button>`;
     }
     const lv = LEVELS[pickedLevel() - 1];
@@ -450,6 +456,7 @@ export class Menu {
         ${card('fun', '펀다이빙', '규칙 없이 자유롭게 헤엄치며 구경')}
         ${SEA.id === 'jeju' ? this.haenyeoCard() : ''}
         ${this.buddyCard()}
+        <button class="mode-card wide ${save.lastMode === 'float' ? 'last' : ''}" data-go="start" data-id="float"><b>☁️ 그냥 떠 있기</b><span>수면에 누워 하늘을 보며, 느린 원에 맞춰 숨만 쉬어요</span></button>
       </div>
       <p class="fun-note">펀다이빙은 게임 속 상상 바다예요. 실제 바다에선 이퀄라이징·버디·숨 관리가 꼭 필요해요.</p>`;
   }
@@ -663,8 +670,8 @@ function depthGraph() {
     <p class="graph-key"><i style="background:${color.clean}"></i>깔끔하게 <i style="background:${color.late}"></i>호흡 늦음 <i style="background:${color.blackout}"></i>구조됨</p>`;
 }
 
-const MODE_NAME: Record<LogEntry['mode'], string> = { free: '프리다이빙', fun: '펀다이빙', haenyeo: '물질', buddy: '버디 되기' };
-const MODE_ICON: Record<LogEntry['mode'], string> = { free: '🫧', fun: '🐠', haenyeo: '🤿', buddy: '🤝' };
+const MODE_NAME: Record<LogEntry['mode'], string> = { free: '프리다이빙', fun: '펀다이빙', haenyeo: '물질', buddy: '버디 되기', float: '그냥 떠 있기' };
+const MODE_ICON: Record<LogEntry['mode'], string> = { free: '🫧', fun: '🐠', haenyeo: '🤿', buddy: '🤝', float: '☁️' };
 const RESULT_NOTE = { clean: '잘 다녀왔어요', late: '수면 호흡이 조금 늦었어요', blackout: '해솔이 구해 줬어요' };
 
 /** 일지 한 장 */
@@ -697,8 +704,12 @@ function logCard(e: LogEntry, no: number) {
       </header>
       <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}${wx && wx.id !== 'clear' ? ` · ${wx.icon} ${esc(wx.name)}` : ''}${e.wreck ? ' · 🚢 난파선' : ''}</p>
       <div class="log-stats">
-        <div><b>${e.depth.toFixed(1)}<small>m</small></b><span>가장 깊이</span></div>
-        <div><b>${mmss(e.sec)}</b><span>${e.mode === 'free' ? '숨 참은 시간' : e.mode === 'fun' ? '논 시간' : '물질한 시간'}</span></div>
+        ${
+          e.mode === 'float'
+            ? `<div><b>${Math.round((e.float?.calm ?? 0) * 100)}<small>%</small></b><span>숨 맞춘 정도</span></div>`
+            : `<div><b>${e.depth.toFixed(1)}<small>m</small></b><span>가장 깊이</span></div>`
+        }
+        <div><b>${mmss(e.sec)}</b><span>${{ free: '숨 참은 시간', fun: '논 시간', haenyeo: '물질한 시간', buddy: '해솔이 다녀온 시간', float: '떠 있은 시간' }[e.mode]}</span></div>
         ${e.mode === 'haenyeo' ? `<div><b>${e.dives ?? 0}</b><span>들어간 횟수</span></div>` : ''}
       </div>
       ${lines.join('')}

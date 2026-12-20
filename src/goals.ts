@@ -56,6 +56,7 @@ export const GOALS: Goal[] = [
   { id: 'jeju', icon: '🪨', title: '제주 바다에 들어가 보기', how: '오늘의 바다에서 바다를 제주로', kind: 'sea', done: (t) => t.some((e) => e.sea === 'jeju') },
   { id: 'rain', icon: '🌧️', title: '비 오는 날 들어가 보기', how: '오늘의 바다에서 날씨를 비로 · 물속은 조용해요', kind: 'sea', done: (t) => t.some((e) => e.weather === 'rain') },
   { id: 'wreck', icon: '🚢', title: '난파선 둘레 다녀오기', how: '펀다이빙으로 난파선 쪽까지 · 안으로는 들어가지 않아요', kind: 'mode', done: (t) => t.some((e) => e.wreck) },
+  { id: 'float-2', icon: '☁️', title: '그냥 떠 있기 2분', how: '수면에 누워 느린 원에 맞춰 숨 쉬기', kind: 'mode', done: (t) => t.some((e) => e.mode === 'float' && e.sec >= 120) },
   { id: 'fun-3', icon: '🐠', title: '펀다이빙 3분 놀기', how: '규칙 없이 천천히 구경하며', kind: 'mode', done: (t) => t.some((e) => e.mode === 'fun' && e.sec >= 180) },
   {
     id: 'haenyeo-5',
