@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { SoundEngine } from '../audio/sound';
 import { ruleById } from '../data';
 import { journey, reach } from '../journey';
-import { addLog, learnRule, persist, recordDive, save } from '../save';
+import { checkBadges } from '../badges';
+import { addLog, learnRule, persist, recordDive, save, type LogEntry } from '../save';
 import { DiverBody, FLOAT_EYE } from '../sea/diver';
 import type { Buddy } from '../sea/buddy';
 import { LINE_POS, PLATE_DEPTH } from '../sea/scene';
@@ -326,7 +327,7 @@ export class DiveFlow {
     save.mulgilDays++;
     persist();
     const summary: HaenyeoSummary = { time: this.mulT, dives: this.mulDives, net: { ...this.net }, fish: save.fish.slice(this.fishAtGo) };
-    addLog({
+    this.log({
       mode: 'haenyeo',
       depth: this.logDepth,
       sec: this.mulT,
@@ -348,7 +349,7 @@ export class DiveFlow {
     save.funTime += this.funT;
     persist();
     const summary: FunSummary = { time: this.funT, fish: save.fish.slice(this.fishAtGo) };
-    addLog({ mode: 'fun', depth: this.logDepth, sec: this.funT, fish: summary.fish, rules: save.rules.slice(this.rulesAtGo) });
+    this.log({ mode: 'fun', depth: this.logDepth, sec: this.funT, fish: summary.fish, rules: save.rules.slice(this.rulesAtGo) });
     this.setPhase('intro');
     this.body.kicking = false;
     this.onFunEnd?.(summary);
@@ -758,8 +759,17 @@ export class DiveFlow {
       rules: save.rules.slice(this.rulesAtGo),
       result: this.result,
     };
-    addLog({ mode: 'free', depth: this.maxDepth, sec: this.diveTime, fish: summary.fish, rules: summary.rules, result: this.result });
+    this.log({ mode: 'free', depth: this.maxDepth, sec: this.diveTime, fish: summary.fish, rules: summary.rules, result: this.result });
     this.onDiveEnd?.(summary);
+  }
+
+  /** 일지 한 장 남기고, 새로 얻은 배지를 알려줘요 */
+  private log(e: Omit<LogEntry, 'at' | 'sea' | 'time'>) {
+    addLog(e);
+    const got = checkBadges();
+    // 알림은 세 개까지만 보여서, 한꺼번에 많이 얻으면 하나로 모아요
+    if (got.length >= 3) this.ui.toast('새 배지', `배지 ${got.length}개를 얻었어요`, got.map((b) => `${b.icon} ${b.title}`).join(' · '), 'badge');
+    else for (const b of got) this.ui.toast('새 배지', `${b.icon} ${b.title}`, b.how, 'badge');
   }
 
   // ── 수칙과 안내 ─────────────────────────────────────

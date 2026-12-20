@@ -293,6 +293,7 @@ body[data-phase='protocol'] .kick { display: none; }
 .toast { padding: 12px 14px; border-radius: 16px; background: var(--glass); backdrop-filter: blur(10px); animation: toast-in 0.45s ease-out; transition: opacity 0.6s, transform 0.6s; }
 .toast.out { opacity: 0; transform: translateY(-6px); }
 .toast.rule { border-left: 4px solid #2ec4b6; }
+.toast.badge { border-left: 4px solid #f4b400; background: rgba(255, 248, 225, 0.92); }
 .toast .ttl { margin: 2px 0 0; font-weight: 700; font-size: 15px; }
 .toast .body { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--ink-soft); }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
@@ -550,4 +551,21 @@ body.menu-open .actions, body.menu-open .kick, body.menu-open .hint, body.menu-o
 .log-note { margin: 8px 0 0; font-size: 13px; color: #1f8a7f; }
 .log-note.late { color: #b7791f; }
 .log-note.blackout { color: #c0392b; }
+/* 배지와 깊이 그래프 */
+.sec-title { margin: 14px 0 8px; font-size: 13px; font-weight: 700; }
+.sec-title em { font-style: normal; font-weight: 500; color: var(--ink-soft); margin-left: 4px; }
+.menu.log header.sub + .sec-title { margin-top: 4px; }
+.badges { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; }
+.badge { display: flex; flex-direction: column; align-items: center; text-align: center; padding: 8px 4px; border-radius: 14px; background: #fff6dc; }
+.badge .ic { font-size: 24px; line-height: 1.2; }
+.badge b { font-size: 12px; margin-top: 2px; }
+.badge em { font-style: normal; font-size: 10.5px; line-height: 1.35; color: var(--ink-soft); margin-top: 2px; }
+.badge.locked { background: #eef2f3; }
+.badge.locked .ic { filter: grayscale(1); opacity: 0.35; }
+.badge.locked b { color: var(--ink-soft); }
+.depth-graph { width: 100%; height: auto; display: block; }
+.depth-graph text { font-size: 8px; fill: #5c7480; }
+.graph-key { margin: 4px 0 0; font-size: 11px; color: var(--ink-soft); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.graph-key i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-left: 6px; }
+.graph-key i:first-child { margin-left: 0; }
 .log-rules { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }

@@ -62,6 +62,8 @@ export interface SaveData {
   minutes: number;
   /** 다이빙 일지 (오래된 것부터) */
   log: LogEntry[];
+  /** 얻은 배지 (id → 얻은 날) */
+  badges: Record<string, string>;
 }
 
 const empty: SaveData = {
@@ -87,6 +89,7 @@ const empty: SaveData = {
   muted: false,
   minutes: 5,
   log: [],
+  badges: {},
 };
 
 function load(): SaveData {
@@ -128,7 +131,7 @@ export function meetFish(id: string, atNight = false): boolean {
   return first;
 }
 
-function today() {
+export function today() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }

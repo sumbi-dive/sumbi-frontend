@@ -1,4 +1,4 @@
-import { FISH, LEVELS, RULES, SEAS, TIMES, fishById, livesIn, ruleById, type SeaId, type TimeId } from '../data';
+import { BADGES, FISH, LEVELS, RULES, SEAS, TIMES, fishById, livesIn, ruleById, type SeaId, type TimeId } from '../data';
 import type { DiveMode, DiveSummary, FunSummary, HaenyeoSummary } from '../dive/flow';
 import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
@@ -182,7 +182,7 @@ export class Menu {
         <button data-go="rules">${t('menu.rules')} <em>${save.rules.length}/${RULES.length}</em></button>
       </div>
       <div class="menu-row">
-        <button data-go="log">📓 ${t('menu.log')} <em>${save.log.length}</em></button>
+        <button data-go="log">📓 ${t('menu.log')} <em>${save.log.length}장 · 배지 ${Object.keys(save.badges).length}/${BADGES.length}</em></button>
       </div>
       <label class="switch"><input type="checkbox" data-set="guide" ${save.guide ? 'checked' : ''} /><span></span>안내 자막<em>화면 아래 "지금 할 일" 한 줄 · 위험 신호는 꺼도 보여요</em></label>
       ${
@@ -331,8 +331,45 @@ export class Menu {
           .map(([e, n]) => logCard(e, n))
           .join('')}</ol>`
       : '<p class="none">아직 일지가 비어 있어요. 프리다이빙 한 번, 펀다이빙이나 물질을 마치면 한 장씩 남아요.</p>';
-    return `${this.back(t('menu.log'), `${log.length}장`)}${body}`;
+    return `${this.back(t('menu.log'), `${log.length}장`)}${badgeShelf()}${depthGraph()}<p class="sec-title">일지</p>${body}`;
   }
+}
+
+/** 배지 모음: 얻은 건 색으로, 아직인 건 흐리게 (누르면 얻는 법) */
+function badgeShelf() {
+  const n = BADGES.filter((b) => save.badges[b.id]).length;
+  const items = BADGES.map((b) => {
+    const at = save.badges[b.id];
+    const tip = at ? `${b.title} · ${at.slice(5).replace('-', '월 ')}일에 얻었어요` : `${b.title} · ${b.how}`;
+    return `<li class="badge ${at ? 'got' : 'locked'}" title="${esc(tip)}"><span class="ic">${b.icon}</span><b>${esc(b.title)}</b><em>${esc(b.how)}</em></li>`;
+  }).join('');
+  return `<p class="sec-title">배지 <em>${n} / ${BADGES.length}</em></p><ul class="badges">${items}</ul>`;
+}
+
+/** 프리다이빙 깊이 그래프: 아래로 갈수록 깊어요 (최근 20번) */
+function depthGraph() {
+  const dives = save.log.filter((e) => e.mode === 'free').slice(-20);
+  if (dives.length < 2) return '';
+  const W = 300;
+  const H = 120;
+  const pad = { l: 28, r: 10, t: 12, b: 14 };
+  const max = Math.max(10, ...dives.map((e) => e.depth));
+  const x = (i: number) => pad.l + (i / (dives.length - 1)) * (W - pad.l - pad.r);
+  const y = (d: number) => pad.t + (d / max) * (H - pad.t - pad.b);
+  const pts = dives.map((e, i) => `${x(i).toFixed(1)},${y(e.depth).toFixed(1)}`);
+  const best = Math.max(...dives.map((e) => e.depth));
+  const ticks = [0, 5, 10].filter((d) => d <= max);
+  const color = { clean: '#2ec4b6', late: '#f4a300', blackout: '#e05a47' };
+  return `
+    <p class="sec-title">프리다이빙 깊이 <em>최근 ${dives.length}번 · 최고 ${best.toFixed(1)}m</em></p>
+    <svg class="depth-graph" viewBox="0 0 ${W} ${H}" role="img" aria-label="최근 프리다이빙 깊이 그래프">
+      <rect x="${pad.l}" y="${pad.t}" width="${W - pad.l - pad.r}" height="${H - pad.t - pad.b}" rx="6" fill="url(#sea)"/>
+      <defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8f3f5"/><stop offset="1" stop-color="#8fd0da"/></linearGradient></defs>
+      ${ticks.map((d) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(d)}" y2="${y(d)}" stroke="#ffffff" stroke-dasharray="${d === 10 ? '4 3' : '0'}" stroke-width="${d === 10 ? 1.2 : 0.8}"/><text x="${pad.l - 4}" y="${y(d) + 3.5}" text-anchor="end">${d}m</text>`).join('')}
+      <polyline points="${pts.join(' ')}" fill="none" stroke="#1b4d5c" stroke-width="1.6" stroke-linejoin="round"/>
+      ${dives.map((e, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(e.depth).toFixed(1)}" r="3.4" fill="${color[e.result ?? 'clean']}" stroke="#fff" stroke-width="1.2"><title>${e.depth.toFixed(1)}m · ${mmss(e.sec)}</title></circle>`).join('')}
+    </svg>
+    <p class="graph-key"><i style="background:${color.clean}"></i>깔끔하게 <i style="background:${color.late}"></i>호흡 늦음 <i style="background:${color.blackout}"></i>구조됨</p>`;
 }
 
 const MODE_NAME: Record<LogEntry['mode'], string> = { free: '프리다이빙', fun: '펀다이빙', haenyeo: '물질' };

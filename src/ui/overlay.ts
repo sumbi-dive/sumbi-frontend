@@ -183,7 +183,7 @@ export class Overlay {
     b.style.opacity = String(level);
   }
 
-  toast(kicker: string, title: string, body = '', tone: 'rule' | 'soft' = 'soft') {
+  toast(kicker: string, title: string, body = '', tone: 'rule' | 'soft' | 'badge' = 'soft') {
     const e = h(`<div class="toast ${tone}"><p class="kicker"></p><p class="ttl"></p>${body ? '<p class="body"></p>' : ''}</div>`);
     e.querySelector('.kicker')!.textContent = kicker;
     e.querySelector('.ttl')!.textContent = title;

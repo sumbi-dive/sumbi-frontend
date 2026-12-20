@@ -1,0 +1,30 @@
+import { BADGES, FISH, RULES, type Badge } from './data';
+import { persist, save, today, type SaveData } from './save';
+
+/** 배지마다 얻는 조건 (저장된 기록만 보고 정해요) */
+const WHEN: Record<string, (s: SaveData) => boolean> = {
+  'first-dive': (s) => s.log.length > 0,
+  'depth-5': (s) => s.log.some((e) => e.depth >= 5),
+  // 바닥 판은 10m. 바닥에 닿으면 눈높이가 조금 위라 9.5m부터 쳐 줘요
+  'depth-10': (s) => s.log.some((e) => e.mode === 'free' && e.depth >= 9.5),
+  'clean-5': (s) => s.log.filter((e) => e.result === 'clean').length >= 5,
+  'fun-first': (s) => s.log.some((e) => e.mode === 'fun'),
+  'haenyeo-first': (s) => s.log.some((e) => e.mode === 'haenyeo'),
+  'catch-10': (s) => Object.values(s.catch).reduce((t, n) => t + n, 0) >= 10,
+  sunset: (s) => s.log.some((e) => e.time === 'sunset'),
+  night: (s) => s.log.some((e) => e.time === 'night'),
+  'two-seas': (s) => new Set(s.log.map((e) => e.sea)).size >= 2,
+  'days-3': (s) => new Set(s.log.map((e) => new Date(e.at).toDateString())).size >= 3,
+  'dex-half': (s) => s.fish.length >= Math.ceil(FISH.length / 2),
+  'dex-all': (s) => s.fish.length >= FISH.length,
+  'rules-all': (s) => s.rules.length >= RULES.length,
+};
+
+/** 새로 얻은 배지를 저장하고 돌려줘요 */
+export function checkBadges(): Badge[] {
+  const got = BADGES.filter((b) => !save.badges[b.id] && WHEN[b.id]?.(save));
+  if (!got.length) return got;
+  for (const b of got) save.badges[b.id] = today();
+  persist();
+  return got;
+}
