@@ -1,6 +1,6 @@
 import { FISH } from './data';
 import { levelOpen } from './badges';
-import { persist, save, today, type LogEntry, type SaveData } from './save';
+import { dayKey, persist, save, today, type LogEntry, type SaveData } from './save';
 
 /**
  * 오늘의 작은 목표: 날마다 셋이 바뀌어요.
@@ -131,10 +131,7 @@ export function todayGoals(): Goal[] {
 /** 오늘 남긴 일지 */
 function todayLog() {
   const day = today();
-  return save.log.filter((e) => {
-    const d = new Date(e.at);
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` === day;
-  });
+  return save.log.filter((e) => dayKey(new Date(e.at)) === day);
 }
 
 /** 일지를 남길 때마다: 새로 해낸 목표를 저장하고 돌려줘요 */

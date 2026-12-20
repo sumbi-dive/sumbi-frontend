@@ -569,6 +569,17 @@ body.menu-open .actions, body.menu-open .kick, body.menu-open .hint, body.menu-o
 .samchon { margin: 12px 0 6px; padding: 10px 12px; border-radius: 12px; background: #fff4e6; color: #7a4a1c; font-size: 14px; line-height: 1.5; }
 .chip b { margin-left: 2px; }
 /* 다이빙 일지 */
+/* 이번 주 바다 */
+.week { padding: 12px 14px; border-radius: 16px; background: #eef6f7; margin-bottom: 6px; }
+.week-strip { list-style: none; margin: 0 0 8px; padding: 0; display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+.week-strip li { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 11px; color: var(--ink-soft); }
+.week-strip i { width: 26px; height: 26px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-style: normal; font-size: 0; }
+.week-strip li.in i { background: #2ec4b6; }
+.week-strip li.today span { font-weight: 700; color: var(--ink); }
+.week-strip li.today i { box-shadow: 0 0 0 2px #1b4d5c inset; }
+.week-streak { margin: 0 0 10px; font-size: 13px; font-weight: 700; color: #1b4d5c; }
+.week .log-stats { justify-content: space-between; gap: 8px; }
+.week-note { margin: 8px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--ink-soft); }
 .log-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .log-card { padding: 12px 14px; border-radius: 16px; background: #f1f5f6; border-left: 4px solid #2ec4b6; }
 .log-card.fun { border-left-color: #ffb347; }

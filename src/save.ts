@@ -148,7 +148,11 @@ export function meetFish(id: string, atNight = false): boolean {
 }
 
 export function today() {
-  const d = new Date();
+  return dayKey(new Date());
+}
+
+/** 날짜 이름 (예: 2026-12-20) */
+export function dayKey(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
