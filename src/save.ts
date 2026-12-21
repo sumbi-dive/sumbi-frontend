@@ -14,6 +14,8 @@ export interface LogEntry {
   time: 'day' | 'sunset' | 'night';
   /** 난파선 둘레를 다녀왔는지 */
   wreck?: boolean;
+  /** 켈프 숲(골짜기 안)에 들어가 봤는지 */
+  kelp?: boolean;
   /** 이번에 사진 찍은 것 (물고기 id, buddy, wreck) */
   photos?: string[];
   /** 날씨 (예전 일지엔 없어요) */

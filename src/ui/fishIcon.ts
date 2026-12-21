@@ -95,6 +95,18 @@ export function fishIcon(sp: FishSpecies, known: boolean): string {
       ${known ? '<circle cx="24" cy="24" r="2.2" fill="#16202a"/><circle cx="24" cy="36" r="2.2" fill="#16202a"/>' : ''}`);
   }
 
+  if (sp.shape === 'otter') {
+    // 해달: 물 위에 배를 내놓고 누워서, 앞발을 가슴에 모아요
+    return svg(`
+      <path d="M2 44 Q25 40 50 44 T98 44" stroke="${known ? '#9fd3e6' : gray}" stroke-width="3" fill="none" stroke-linecap="round"/>
+      <ellipse cx="46" cy="38" rx="30" ry="9" fill="${c(L.body, gray)}"/>
+      <ellipse cx="46" cy="33" rx="22" ry="4" fill="${c(L.belly, gray)}"/>
+      <path d="M16 36 q-8 -6 -12 -10 q4 -1 6 2 q1 -4 4 -3 Z" fill="${c(L.body, gray)}"/>
+      <circle cx="80" cy="31" r="10" fill="${c(L.fin, gray)}"/>
+      <ellipse cx="56" cy="29" rx="6" ry="4" fill="${c(L.body, gray)}"/>
+      ${known ? `<circle cx="84" cy="26" r="1.6" fill="#16202a"/><circle cx="88" cy="30" r="2" fill="#16202a"/>` : ''}`);
+  }
+
   if (sp.shape === 'octopus') {
     // 문어: 둥근 외투막과 바닥에 펼친 다리
     const arms = [-40, -22, -6, 8, 24, 40]

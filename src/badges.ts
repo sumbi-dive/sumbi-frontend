@@ -1,6 +1,9 @@
 import { BADGES, FISH, RULES, type Badge } from './data';
 import { persist, save, today, type SaveData } from './save';
 
+/** 켈프 숲에 사는 친구들 */
+const KELP_FRIENDS = ['garibaldi', 'bollak', 'sheephead', 'giantoctopus', 'seaotter'];
+
 /** 배지마다 얻는 조건 (저장된 기록만 보고 정해요) */
 const WHEN: Record<string, (s: SaveData) => boolean> = {
   'first-dive': (s) => s.log.length > 0,
@@ -10,6 +13,7 @@ const WHEN: Record<string, (s: SaveData) => boolean> = {
   freefall: (s) => s.rules.includes('freefall'),
   'depth-20': (s) => s.log.some((e) => e.mode === 'free' && e.level === 2 && e.depth >= 19.5),
   'depth-30': (s) => s.log.some((e) => e.mode === 'free' && e.level === 3 && e.depth >= 29.5),
+  'kelp-friends': (s) => KELP_FRIENDS.filter((id) => s.fish.includes(id)).length >= 3,
   'big-blue': (s) => ['manta', 'trevally', 'bangeo'].some((id) => s.fish.includes(id)),
   wreck: (s) => s.log.some((e) => e.wreck),
   'good-buddy': (s) => s.log.some((e) => !!e.buddy && e.buddy.watched >= 0.95 && e.buddy.met && (e.buddy.judge === 'ok' || e.buddy.judge === 'helped')),
