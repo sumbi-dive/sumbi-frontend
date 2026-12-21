@@ -34,7 +34,7 @@ export interface LogEntry {
   net?: Record<string, number>;
 }
 /** 일지는 최근 것만 이만큼 남겨요 (저장 공간) */
-const LOG_MAX = 300;
+export const LOG_MAX = 300;
 
 export interface SaveData {
   fish: string[];
@@ -94,7 +94,7 @@ export interface SaveData {
   goals?: { day: string; ids: string[]; done: string[] };
 }
 
-const empty: SaveData = {
+export const EMPTY_SAVE: SaveData = {
   fish: [],
   met: {},
   rules: [],
@@ -125,13 +125,19 @@ const empty: SaveData = {
 function load(): SaveData {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? { ...empty, ...JSON.parse(raw) } : { ...empty };
+    return raw ? { ...EMPTY_SAVE, ...JSON.parse(raw) } : { ...EMPTY_SAVE };
   } catch {
-    return { ...empty };
+    return { ...EMPTY_SAVE };
   }
 }
 
 export const save: SaveData = load();
+
+/** 기록을 통째로 바꾸고 다시 열어요 (불러오기) */
+export function replaceSave(next: SaveData) {
+  localStorage.setItem(KEY, JSON.stringify(next));
+  location.reload();
+}
 
 export function persist() {
   try {

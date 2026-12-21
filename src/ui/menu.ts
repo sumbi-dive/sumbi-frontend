@@ -1,11 +1,12 @@
 import { todayGoals } from '../goals';
+import { exportBackup, mergeSaves, parseBackup, replaceWith, summarize, type BackupFile } from '../backup';
 import { installState, promptInstall } from '../install';
 import { PHOTO_MAX, deletePhoto, listPhotos, type Photo } from '../photos';
 import { BADGES, FISH, LEVELS, RULES, SEAS, TIMES, WEATHERS, fishById, livesIn, ruleById, type SeaId, type TimeId, type WeatherId } from '../data';
 import type { DiveMode, DiveSummary, FunSummary, HaenyeoSummary } from '../dive/flow';
 import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
-import { dayKey, persist, save, type LogEntry } from '../save';
+import { dayKey, persist, replaceSave, save, type LogEntry, type SaveData } from '../save';
 import { SEA, TIME, WEATHER } from '../seas';
 import { levelOpen } from '../badges';
 import { openFeedback } from './feedback';
@@ -15,7 +16,7 @@ import { fishIcon } from './fishIcon';
  * 첫 화면과 메뉴: 제목 · 안전 안내 · 도감 · 수칙 노트.
  * Esc로 멈췄을 때도 같은 화면이 떠요 (버튼만 "이어서 하기").
  */
-type Screen = 'home' | 'safety' | 'dex' | 'rules' | 'log' | 'album';
+type Screen = 'home' | 'safety' | 'dex' | 'rules' | 'log' | 'album' | 'backup';
 
 export interface MenuHandlers {
   /** 바다로 가기 (모드를 골라서). 멈췄다가 같은 모드면 이어서 해요 */
@@ -51,6 +52,10 @@ export class Menu {
   private photos: Photo[] = [];
   private urls = new Map<number, string>();
   private viewing: number | null = null;
+  /** 기록 옮기기: 고른 파일 (불러오기 전에 보여줘요), 잘못된 파일이면 까닭 */
+  private incoming: BackupFile | null = null;
+  private backupNote = '';
+  private backupWarn = false;
 
   constructor(
     root: HTMLElement,
@@ -75,6 +80,16 @@ export class Menu {
         persist();
         // 기울이기는 아이폰에서 누른 순간에 허락을 받아야 해서, 바로 알려요
         window.dispatchEvent(new CustomEvent('sumbi:setting', { detail: input.dataset.set }));
+      }
+      if (input.dataset.file === 'backup' && input.files?.[0]) {
+        void input.files[0].text().then((text) => {
+          const r = parseBackup(text);
+          this.incoming = r.ok ? r.file : null;
+          this.backupNote = r.ok ? '' : r.why;
+          this.backupWarn = !r.ok;
+          this.render();
+        });
+        return;
       }
       if (input.name === 'quality') {
         // 산호초를 처음에 한 번 만들어 두는 거라, 바꾸면 다시 불러요
@@ -161,6 +176,33 @@ export class Menu {
       this.render();
       return;
     }
+    if (action === 'backup-export') {
+      const { name, text } = exportBackup(save);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+      this.backupNote = `${name} 파일로 내보냈어요. 옮길 기기로 보내 두세요.`;
+      this.backupWarn = false;
+      this.render();
+      return;
+    }
+    if (action === 'backup-merge' || action === 'backup-replace') {
+      const inc = this.incoming;
+      if (!inc) return;
+      if (action === 'backup-replace' && !confirm('지금 이 기기의 기록을 지우고, 파일의 기록으로 바꿀까요? 되돌릴 수 없어요.')) return;
+      replaceSave(action === 'backup-merge' ? mergeSaves(save, inc.save) : replaceWith(save, inc.save));
+      return;
+    }
+    if (action === 'backup-cancel') {
+      this.incoming = null;
+      this.backupNote = '';
+      this.render();
+      return;
+    }
     if (action === 'install') {
       void promptInstall().then(() => this.render());
       return;
@@ -217,17 +259,69 @@ export class Menu {
     }
     this.screen = action as Screen;
     this.picked = null;
+    this.incoming = null;
+    this.backupNote = '';
     this.render();
     this.el.scrollTop = 0;
   }
 
   private render() {
-    const view = { home: () => this.home(), safety: () => this.safety(), dex: () => this.dex(), rules: () => this.rules(), log: () => this.logbook(), album: () => this.album() }[
+    const view = { home: () => this.home(), safety: () => this.safety(), dex: () => this.dex(), rules: () => this.rules(), log: () => this.logbook(), album: () => this.album(), backup: () => this.backup() }[
       this.screen
     ];
     this.el.innerHTML = `<div class="card menu ${this.screen}">${view()}</div>`;
     if (this.screen === 'album') void this.loadAlbum();
     else this.freeUrls();
+  }
+
+  // ── 기록 옮기기 ─────────────────────────────────────
+  private backup() {
+    const note = this.backupNote ? `<p class="backup-note ${this.backupWarn ? 'warn' : ''}">${esc(this.backupNote)}</p>` : '';
+    const inc = this.incoming;
+    const body = inc
+      ? this.backupPreview(inc)
+      : `<div class="backup-actions">
+          <button class="start" data-go="backup-export">기록 내보내기</button>
+          <label class="start soft backup-pick">기록 불러오기<input type="file" accept=".json,application/json" data-file="backup" hidden /></label>
+        </div>`;
+    return `${this.back('💾 기록 옮기기', '')}
+      <p class="lead small">숨비는 로그인 없이 이 브라우저에만 기록을 남겨요. 다른 기기나 브라우저로 옮길 때, 홈 화면에 추가한 앱으로 옮길 때, 혹시 모를 때를 위해 파일로 남겨 두세요.</p>
+      ${inc ? '' : this.backupTable(save, null)}
+      ${note}${body}
+      <p class="fun-note">일지·도감·배지·수칙·물질 기록이 담겨요. 사진은 크기가 커서 아직 담기지 않아요. 화질·소리 같은 이 기기 설정은 불러와도 그대로예요.</p>`;
+  }
+
+  /** 지금 기록 (파일을 골랐으면 나란히) */
+  private backupTable(cur: SaveData, inc: SaveData | null) {
+    const a = summarize(cur);
+    const b = inc ? summarize(inc) : null;
+    const date = (t: number) => (t ? `${new Date(t).getMonth() + 1}월 ${new Date(t).getDate()}일` : '-');
+    const rows: [string, string | number, string | number | undefined][] = [
+      ['다이빙', a.dives, b?.dives],
+      ['일지', `${a.log}장`, b ? `${b.log}장` : undefined],
+      ['도감', a.fish, b?.fish],
+      ['수칙', a.rules, b?.rules],
+      ['배지', a.badges, b?.badges],
+      ['최고 수심', `${a.maxDepth.toFixed(1)}m`, b ? `${b.maxDepth.toFixed(1)}m` : undefined],
+      ['마지막 일지', date(a.last), b ? date(b.last) : undefined],
+    ];
+    return `<table class="backup-table">
+      <thead><tr><th></th><th>이 기기</th>${b ? '<th>파일</th>' : ''}</tr></thead>
+      <tbody>${rows.map(([k, x, y]) => `<tr><th>${k}</th><td>${x}</td>${b ? `<td>${y}</td>` : ''}</tr>`).join('')}</tbody>
+    </table>`;
+  }
+
+  /** 파일을 골랐을 때: 무엇이 바뀌는지 먼저 보여주고 합치기·바꾸기 */
+  private backupPreview(inc: BackupFile) {
+    const merged = summarize(mergeSaves(save, inc.save));
+    const when = inc.at ? `${new Date(inc.at).getMonth() + 1}월 ${new Date(inc.at).getDate()}일에 내보낸 파일` : '숨비 기록 파일';
+    return `<p class="sec-title">${esc(when)}</p>
+      ${this.backupTable(save, inc.save)}
+      <div class="backup-choice">
+        <button class="start" data-go="backup-merge"><b>합치기 (추천)</b><span>둘 다 남겨요 → 일지 ${merged.log}장 · 도감 ${merged.fish} · 배지 ${merged.badges}</span></button>
+        <button class="start soft" data-go="backup-replace"><b>파일로 바꾸기</b><span>이 기기 기록을 지우고 파일 것만 남겨요</span></button>
+        <button class="mode-switch" data-go="backup-cancel">그만두기</button>
+      </div>`;
   }
 
   // ── 사진첩 ──────────────────────────────────────────
@@ -390,7 +484,7 @@ export class Menu {
         </ul>
       </details>
       <details class="pick">
-      <summary>설정 <em>안내 자막 · 배터리 · 화질 ${QUALITY.mode === 'high' ? '높음' : '가벼움'}</em></summary>
+      <summary>설정 <em>안내 자막 · 배터리 · 화질 · 기록 옮기기</em></summary>
       <label class="switch"><input type="checkbox" data-set="guide" ${save.guide ? 'checked' : ''} /><span></span>안내 자막<em>화면 아래 "지금 할 일" 한 줄 · 위험 신호는 꺼도 보여요</em></label>
       ${
         this.touch
@@ -408,6 +502,7 @@ export class Menu {
           .join('')}
         <em>지금 ${QUALITY.mode === 'high' ? '높음' : '가벼움'}${this.paused ? ' · 바꾸면 처음부터 다시 시작해요' : ''}</em>
       </div>
+      <button class="backup-link" data-go="backup">💾 기록 옮기기 <em>다른 기기·브라우저로 내보내고 불러오기</em></button>
       </details>
       <button class="fb-link" data-go="feedback">의견 남기기</button>`;
   }
