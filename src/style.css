@@ -702,3 +702,14 @@ body.menu-open .update-bar { display: flex; }
 .backup-choice .start span { font-size: 12px; font-weight: 500; opacity: 0.8; }
 .backup-note { margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; background: #e6f6f3; font-size: 13px; line-height: 1.5; color: #1f6f66; }
 .backup-note.warn { background: #fff1e6; color: #a55a1c; }
+
+.backup-check { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #f3f7f8; font-size: 14px; font-weight: 600; }
+.backup-check input { width: 18px; height: 18px; accent-color: #2ec4b6; }
+.backup-check em { margin-left: auto; font-style: normal; font-weight: 500; font-size: 12px; color: var(--ink-soft); }
+.backup-last { margin: 2px 0 6px; font-size: 12.5px; color: var(--ink-soft); text-align: center; }
+.backup-storage { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #f3f7f8; display: flex; flex-direction: column; gap: 8px; }
+.backup-keep, .backup-keep p { margin: 0; font-size: 14px; font-weight: 700; display: flex; flex-direction: column; gap: 2px; }
+.backup-keep { gap: 8px; }
+.backup-keep em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--ink-soft); line-height: 1.5; }
+.backup-keep.on { color: #1f6f66; }
+.backup-usage { margin: 0; font-size: 12.5px; color: var(--ink-soft); }

@@ -80,6 +80,8 @@ export interface SaveData {
   level: 1 | 2;
   /** 고른 날씨 */
   weather: 'clear' | 'cloudy' | 'rain' | 'rough';
+  /** 이 기기에서 마지막으로 기록을 내보낸 때 (ms) */
+  lastBackup?: number;
   /** 인터넷 없이 열리게 받아 두었다고 알렸는지 */
   offlineReady?: boolean;
   /** 홈 화면에 추가 안내를 "다음에"로 접었는지 */

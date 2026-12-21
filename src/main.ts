@@ -24,11 +24,14 @@ import { loadHuman } from './sea/human';
 import { funSummaryView, haenyeoSummaryView, summaryView } from './ui/menu';
 import { Overlay, typing } from './ui/overlay';
 import './style.css';
-import { watchInstall } from './install';
+import { isStandalone, watchInstall } from './install';
+import { askPersist } from './backup';
 import { registerServiceWorker } from './update';
 
 // 홈 화면에 추가: 브라우저가 주는 설치 신호를 먼저 받아 둬요
 watchInstall();
+// 홈 화면 앱으로 열었으면 기록을 오래 보관해 달라고 조용히 부탁해요 (설치한 앱은 대개 들어줘요)
+if (isStandalone()) void askPersist();
 // 인터넷 없이 열기와 새 버전 알림 (새 버전 띠는 메뉴가 떠 있을 때만 보여요)
 registerServiceWorker({
   onReady: () => {
