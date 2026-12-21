@@ -1,4 +1,5 @@
 import { todayGoals } from '../goals';
+import { installState, promptInstall } from '../install';
 import { PHOTO_MAX, deletePhoto, listPhotos, type Photo } from '../photos';
 import { BADGES, FISH, LEVELS, RULES, SEAS, TIMES, WEATHERS, fishById, livesIn, ruleById, type SeaId, type TimeId, type WeatherId } from '../data';
 import type { DiveMode, DiveSummary, FunSummary, HaenyeoSummary } from '../dive/flow';
@@ -83,6 +84,10 @@ export class Menu {
       }
     });
     document.body.classList.add('menu-open');
+    // 브라우저가 설치 신호를 늦게 주면, 첫 화면에 설치 버튼이 생기게 다시 그려요
+    window.addEventListener('sumbi:install', () => {
+      if (this.screen === 'home' && !this.el.classList.contains('hidden')) this.render();
+    });
     this.render();
   }
 
@@ -153,6 +158,16 @@ export class Menu {
     if (action === 'dex-sea') {
       this.dexSea = (id as SeaId) ?? SEA.id;
       this.picked = null;
+      this.render();
+      return;
+    }
+    if (action === 'install') {
+      void promptInstall().then(() => this.render());
+      return;
+    }
+    if (action === 'install-later') {
+      save.installHidden = true;
+      persist();
       this.render();
       return;
     }
@@ -364,6 +379,7 @@ export class Menu {
         <button data-go="log">📓 ${t('menu.log')} <em>${save.log.length}장 · 배지 ${Object.keys(save.badges).length}/${BADGES.length}</em></button>
         <button data-go="album">📷 사진첩 <em>${save.photoOf?.length ? `${save.photoOf.length}종` : ''}</em></button>
       </div>
+      ${first ? '' : this.installRow()}
       <details class="how" ${first ? 'open' : ''}>
         <summary>조작과 다이빙 순서</summary>
         <ul>
@@ -459,6 +475,24 @@ export class Menu {
         <button class="mode-card wide ${save.lastMode === 'float' ? 'last' : ''}" data-go="start" data-id="float"><b>☁️ 그냥 떠 있기</b><span>수면에 누워 하늘을 보며, 느린 원에 맞춰 숨만 쉬어요</span></button>
       </div>
       <p class="fun-note">펀다이빙은 게임 속 상상 바다예요. 실제 바다에선 이퀄라이징·버디·숨 관리가 꼭 필요해요.</p>`;
+  }
+
+  /** 홈 화면에 추가: 안드로이드는 버튼 하나, 아이폰은 방법 안내 ("다음에"를 누르면 다시 안 보여요) */
+  private installRow() {
+    const st = installState();
+    if (st === 'none' || save.installHidden) return '';
+    const later = '<button class="install-later" data-go="install-later">다음에</button>';
+    if (st === 'prompt')
+      return `<div class="install"><button class="install-go" data-go="install"><b>📲 홈 화면에 추가</b><span>아이콘 하나로 바로, 앱처럼 전체 화면으로 열려요</span></button>${later}</div>`;
+    return `<details class="install ios">
+        <summary><b>📲 홈 화면에 추가</b><span>아이콘 하나로 바로, 앱처럼 전체 화면으로 열려요</span></summary>
+        <ol>
+          <li>사파리 아래(아이패드는 위)의 <b>공유 버튼</b> <i aria-hidden="true">⬆︎</i>을 눌러요</li>
+          <li>목록을 내려서 <b>홈 화면에 추가</b>를 골라요</li>
+          <li>오른쪽 위 <b>추가</b>를 누르면 홈 화면에 숨비 아이콘이 생겨요</li>
+        </ol>
+        ${later}
+      </details>`;
   }
 
   /** 오늘의 작은 목표 셋 */

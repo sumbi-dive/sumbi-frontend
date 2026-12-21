@@ -24,6 +24,10 @@ import { loadHuman } from './sea/human';
 import { funSummaryView, haenyeoSummaryView, summaryView } from './ui/menu';
 import { Overlay, typing } from './ui/overlay';
 import './style.css';
+import { watchInstall } from './install';
+
+// 홈 화면에 추가: 브라우저가 주는 설치 신호를 먼저 받아 둬요
+watchInstall();
 import { Samchon, Tewak } from './sea/haenyeo';
 import { ROUGH, SEA, TIME, WEATHER } from './seas';
 import { addPhoto, grab, type PhotoSubject } from './photos';
