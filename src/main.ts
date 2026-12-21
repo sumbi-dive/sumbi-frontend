@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SoundEngine } from './audio/sound';
-import { levelOpen } from './badges';
+import { pickedLevel } from './badges';
 import { DiveFlow, type DiveMode } from './dive/flow';
 import { FISH } from './data';
 import { meetFish, persist, save } from './save';
@@ -10,6 +10,7 @@ import { Buddy } from './sea/buddy';
 import { Fishes } from './sea/fish';
 import { Hands } from './sea/hands';
 import { WRECK_OPENINGS, bedHeight, createReef } from './sea/reef';
+import { createKelpForest } from './sea/kelp';
 import { Hud } from './sea/hud';
 import { BUBBLE_VENT, SEABED_DEPTH, SeaScene, WRECK } from './sea/scene';
 import { Splash } from './sea/splash';
@@ -79,6 +80,8 @@ world.setViewport(window.innerHeight, tuning.fov);
 // 산호초 (물고기보다 먼저 만들어야 물고기가 피해 다닐 수 있어요)
 const t0 = performance.now();
 world.scene.add(createReef());
+// Lv.3 켈프 숲: 32m 골짜기에서 수면 가까이까지 자라요
+world.scene.add(createKelpForest());
 const reefMs = performance.now() - t0;
 
 // 1인칭 손: 카메라에 붙여요
@@ -128,7 +131,7 @@ function startDive(mode: DiveMode) {
   // 너울이 높은 날은 어떤 모드를 골라도 수면에서 바다만 바라봐요 (삼촌도 물질을 쉬어요)
   if (ROUGH) mode = 'free';
   // 멈췄다가 다른 레벨을 골랐으면 그 레벨 줄에서 새로 시작해요
-  const levelChanged = mode === 'free' && flow.level !== (save.level === 2 && levelOpen(2) ? 2 : 1);
+  const levelChanged = mode === 'free' && flow.level !== pickedLevel();
   if (flow.phase === 'intro' || flow.mode !== mode || levelChanged) {
     flow.begin(mode);
     if (mode === 'haenyeo') {

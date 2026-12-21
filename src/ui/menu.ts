@@ -8,7 +8,7 @@ import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
 import { dayKey, persist, replaceSave, save, type LogEntry, type SaveData } from '../save';
 import { SEA, TIME, WEATHER } from '../seas';
-import { levelOpen } from '../badges';
+import { levelOpen, pickedLevel, type LevelN } from '../badges';
 import { openFeedback } from './feedback';
 import { fishIcon } from './fishIcon';
 
@@ -30,7 +30,6 @@ export interface MenuHandlers {
 }
 
 /** 지금 고른 레벨 (열리지 않았으면 Lv.1) */
-const pickedLevel = (): 1 | 2 => (save.level === 2 && levelOpen(2) ? 2 : 1);
 
 const mmss = (s: number) => {
   const v = Math.floor(s);
@@ -154,8 +153,8 @@ export class Menu {
       return;
     }
     if (action === 'level') {
-      const n = Number(id) as 1 | 2;
-      if ((n === 1 || n === 2) && levelOpen(n) && n !== save.level) {
+      const n = Number(id) as LevelN;
+      if ([1, 2, 3].includes(n) && levelOpen(n) && n !== save.level) {
         save.level = n;
         persist();
         this.render();
@@ -638,13 +637,13 @@ export class Menu {
     const lv = LEVELS[pickedLevel() - 1];
     const card = (mode: DiveMode, title: string, sub: string) =>
       `<button class="mode-card ${save.lastMode === mode ? 'last' : ''}" data-go="start" data-id="${mode}"><b>${title}</b><span>${sub}</span></button>`;
-    const levels = ([1, 2] as const)
+    const levels = ([1, 2, 3] as const)
       .map((n) => {
         const l = LEVELS[n - 1];
         const open = levelOpen(n);
         const on = pickedLevel() === n;
         return `<button class="level-card ${on ? 'on' : ''}" data-go="level" data-id="${n}" ${open ? '' : 'disabled'} aria-pressed="${on}">
-          <b>${open ? '' : '🔒 '}Lv.${n} ${esc(l.name)}</b><span>${open ? `${l.maxDepth}m · ${esc(l.learn)}` : '10m 바닥에 닿으면 열려요'}</span>
+          <b>${open ? '' : '🔒 '}Lv.${n} ${esc(l.name)}</b><span>${open ? `${l.maxDepth}m · ${esc(l.learn)}` : n === 2 ? '10m 바닥에 닿으면 열려요' : '20m 블루홀 플레이트에 닿으면 열려요'}</span>
         </button>`;
       })
       .join('');
@@ -652,7 +651,7 @@ export class Menu {
       <p class="pick-label">프리다이빙 레벨</p>
       <div class="levels">${levels}</div>
       <div class="modes">
-        ${card('free', `프리다이빙 Lv.${lv.level}`, lv.level === 1 ? `숨 고르고 줄 따라 ${lv.maxDepth}m 바닥까지` : `블루홀 줄 따라 ${lv.maxDepth}m까지 · 프리폴`)}
+        ${card('free', `프리다이빙 Lv.${lv.level}`, lv.level === 1 ? `숨 고르고 줄 따라 ${lv.maxDepth}m 바닥까지` : lv.level === 2 ? `블루홀 줄 따라 ${lv.maxDepth}m까지 · 프리폴` : `켈프 숲 줄 따라 ${lv.maxDepth}m까지 · 긴 프리폴`)}
         ${card('fun', '펀다이빙', '규칙 없이 자유롭게 헤엄치며 구경')}
         ${SEA.id === 'jeju' ? this.haenyeoCard() : ''}
         ${this.buddyCard()}
@@ -917,7 +916,7 @@ function logCard(e: LogEntry, no: number) {
     <li class="log-card ${e.mode}">
       <header>
         <span class="log-no">#${no}</span>
-        <b>${MODE_ICON[e.mode]} ${MODE_NAME[e.mode]}${e.mode === 'free' && e.level === 2 ? ' Lv.2' : ''}</b>
+        <b>${MODE_ICON[e.mode]} ${MODE_NAME[e.mode]}${e.mode === 'free' && (e.level ?? 1) >= 2 ? ` Lv.${e.level}` : ''}</b>
         <time>${when}</time>
       </header>
       <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}${wx && wx.id !== 'clear' ? ` · ${wx.icon} ${esc(wx.name)}` : ''}${e.wreck ? ' · 🚢 난파선' : ''}</p>

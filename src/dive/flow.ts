@@ -11,7 +11,7 @@ import { addLog, dayKey, learnRule, persist, recordDive, save, today, type LogEn
 import { DiverBody, FLOAT_EYE } from '../sea/diver';
 import type { Buddy } from '../sea/buddy';
 import { LINES, type DiveLine } from '../sea/scene';
-import { levelOpen } from '../badges';
+import { pickedLevel } from '../badges';
 import { PINNACLE } from '../sea/reef';
 import { ROUGH } from '../seas';
 import { Splash } from '../sea/splash';
@@ -108,9 +108,9 @@ const FIRST_CYCLES = 3;
 const EAR_LIMIT = 0.14;
 /** 수심 d(m)에서의 압력 (기압) */
 const pressure = (d: number) => 1 + Math.max(0, d) / 10;
-/** 가만히 있을 때 숨이 바닥나기까지 (초). Lv.2는 숨 참는 힘이 늘어서 더 길어요 */
-const O2_SECONDS = { 1: 58, 2: 95 } as const;
-/** Lv.2: 이 수심부터 프리폴로 가라앉아요 (m) */
+/** 가만히 있을 때 숨이 바닥나기까지 (초). 레벨이 오를수록 숨 참는 힘이 늘어서 더 길어요 */
+const O2_SECONDS = { 1: 58, 2: 95, 3: 135 } as const;
+/** Lv.2·3: 이 수심부터 프리폴로 가라앉아요 (m) */
 const FREEFALL_AT = 11;
 /** 이 아래로 숨이 줄면 횡격막 수축이 와요 */
 const CONTRACTION_AT = 0.42;
@@ -128,7 +128,7 @@ export class DiveFlow {
   wrist = false;
 
   /** 프리다이빙 레벨과 그 줄 */
-  level: 1 | 2 = 1;
+  level: 1 | 2 | 3 = 1;
   line: DiveLine = LINES[0];
   private freefallShown = false;
 
@@ -258,9 +258,9 @@ export class DiveFlow {
       return;
     }
     this.body.neutral = false;
-    this.level = save.level === 2 && levelOpen(2) ? 2 : 1;
+    this.level = pickedLevel();
     this.line = LINES[this.level - 1];
-    this.body.sinkBelow = this.level === 2 ? FREEFALL_AT : null;
+    this.body.sinkBelow = this.level >= 2 ? FREEFALL_AT : null;
     // 그 레벨 줄 옆 수면에서 시작해요 (다른 줄에 있었거나 멀리 헤엄쳐 갔으면 옮겨요)
     const b = this.body;
     const lp = this.line.pos;
@@ -576,7 +576,7 @@ export class DiveFlow {
     this.sound.pop();
     if (ear >= 0.5) this.learn('equalize-early');
     // Lv.2: 깊은 곳에서 처음 이퀄라이징하면 방법을 알려줘요
-    if (this.level === 2 && !this.haenyeo && this.body.depth > 12) this.learn('deep-eq');
+    if (this.level >= 2 && !this.haenyeo && this.body.depth > 12) this.learn('deep-eq');
     this.eqBase = this.body.depth;
     if (this.pain) this.say({ text: '귀가 편해졌어요' }, 1.5);
     this.pain = false;
@@ -820,12 +820,12 @@ export class DiveFlow {
 
     // 깊이 다녀오면 해솔이 마지막 구간을 마중 나와요.
     // 돌아서 올라오기 시작하면 바로 출발해서, 5m 근처에서 만나요
-    // Lv.2는 깊이 내려가 있는 동안 수면에서 기다렸다가, 10m 위로 올라오면 내려가 1/3 지점(6m쯤)에서 만나요
-    if (!this.met && this.maxDepth > 5.5 && b.velocity.y > 0.05 && depth < (this.level === 2 ? 10 : 99)) {
+    // Lv.2·3은 깊이 내려가 있는 동안 수면에서 기다렸다가, 올라오는 게 보이면 내려가 1/3 지점쯤(Lv.2 6m, Lv.3 10m)에서 만나요
+    if (!this.met && this.maxDepth > 5.5 && b.velocity.y > 0.05 && depth < ({ 1: 99, 2: 10, 3: 15 } as const)[this.level]) {
       this.met = true;
       this.buddy.mode = 'meet';
       this.say({ text: '해솔이 마중 나와요' }, 2.5);
-      if (this.level === 2) this.learn('buddy-third');
+      if (this.level >= 2) this.learn('buddy-third');
     }
 
     // 마지막 5m
@@ -1156,7 +1156,7 @@ export class DiveFlow {
       return { text: '조금 내려갈 때마다 이퀄라이징', key: 'eq' };
     }
     if (b.sinkBelow !== null && depth < this.line.plate - 0.6) {
-      // Lv.2 프리폴 안내
+      // Lv.2·3 프리폴 안내
       if (depth > FREEFALL_AT) {
         return b.kicking
           ? { text: '이제 몸이 저절로 가라앉아요. 손을 떼고 힘을 빼요', key: 'hold' }

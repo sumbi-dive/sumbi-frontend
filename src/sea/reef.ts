@@ -3,7 +3,7 @@ import type { CoralKind } from '../data';
 import { SEA } from '../seas';
 import { QUALITY } from '../quality';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { BLUE_HOLE, PILLAR, SEABED_DEPTH, WRECK } from './scene';
+import { BLUE_HOLE, KELP_VALLEY, PILLAR, SEABED_DEPTH, WRECK } from './scene';
 import { wreckCoralSpots, wreckGeometry, wreckObstacles, wreckOpenings, wreckTransform } from './wreck';
 import { waterize } from './water';
 
@@ -49,11 +49,15 @@ export function bedHeight(x: number, z: number) {
   // 블루홀: 둘레에서 안쪽으로 가파르게 꺼져요
   const hd = Math.hypot(x - BLUE_HOLE.x, z - BLUE_HOLE.z);
   const hole = -(BLUE_HOLE.depth - SEABED_DEPTH) * smooth(BLUE_HOLE.outer, BLUE_HOLE.inner, hd);
-  return ripple * (1 - smooth(34, 46, d)) + dunes * smooth(3, 9, d) * (1 - smooth(34, 46, d)) - 0.15 * smooth(34, 46, d) + hole;
+  // 켈프 골짜기: 둘레에서 바닥까지 비탈이 길고, 바닥은 살짝 울퉁불퉁해요
+  const vd = Math.hypot(x - KELP_VALLEY.x, z - KELP_VALLEY.z);
+  const valley = -(KELP_VALLEY.depth - SEABED_DEPTH) * smooth(KELP_VALLEY.outer, KELP_VALLEY.inner, vd) + dunes * 2 * smooth(KELP_VALLEY.inner, 2, vd);
+  return ripple * (1 - smooth(34, 46, d)) + dunes * smooth(3, 9, d) * (1 - smooth(34, 46, d)) - 0.15 * smooth(34, 46, d) + hole + valley;
 }
 
-/** 블루홀 안쪽인지 (바위·산호를 두지 않아요) */
-const inHole = (x: number, z: number, margin = 0) => Math.hypot(x - BLUE_HOLE.x, z - BLUE_HOLE.z) < BLUE_HOLE.outer + margin;
+/** 블루홀이나 켈프 골짜기 안쪽인지 (바위·산호를 두지 않아요) */
+const inHole = (x: number, z: number, margin = 0) =>
+  Math.hypot(x - BLUE_HOLE.x, z - BLUE_HOLE.z) < BLUE_HOLE.outer + margin || Math.hypot(x - KELP_VALLEY.x, z - KELP_VALLEY.z) < KELP_VALLEY.outer + margin;
 
 // ── 부딪힘 ─────────────────────────────────────────────
 interface Blob {
@@ -569,6 +573,41 @@ export function createReef() {
     }
   }
 
+  // 켈프 골짜기 비탈: 바위가 층층이 박혀 있고, 둘레에 부채 산호가 듬성듬성
+  for (let i = 0; i < 30; i++) {
+    const a = (i / 30) * Math.PI * 2 + rand(-0.1, 0.1);
+    const r = rand(KELP_VALLEY.inner + 0.6, KELP_VALLEY.outer - 0.4);
+    const x = KELP_VALLEY.x + Math.cos(a) * r;
+    const z = KELP_VALLEY.z + Math.sin(a) * r;
+    const rx = rand(1.3, 2.6);
+    const ry = rand(1.2, 2.4);
+    const rz = rx * rand(0.7, 1.0);
+    const phase = rand(0, 10);
+    const rock = new THREE.Mesh(rockGeometry(rx, ry, rz, phase), rockMat);
+    const cy = BED_Y + bedHeight(x, z);
+    rock.position.set(x, cy, z);
+    rock.rotation.y = rand(0, Math.PI);
+    group.add(rock);
+    OBSTACLES.push({ c: new THREE.Vector3(x, cy, z), r: new THREE.Vector3(Math.max(rx, rz) * 0.9, ry * 0.95, Math.max(rx, rz) * 0.9) });
+    if (i % 3 === 0) {
+      const inward = new THREE.Vector3(-Math.cos(a), 0.2, -Math.sin(a)).normalize();
+      place('fan', new THREE.Vector3(x, cy + rand(0, ry * 0.5), z).addScaledVector(inward, rx * 0.8), inward, rand(0.9, 1.4), i % 3);
+    }
+  }
+  // 골짜기 바닥: 둥근 바위 몇 개 (켈프가 붙어 자라는 자리)
+  for (let i = 0; i < 9; i++) {
+    const a = rand(0, Math.PI * 2);
+    const r = rand(2.6, KELP_VALLEY.inner - 0.5);
+    const x = KELP_VALLEY.x + Math.cos(a) * r;
+    const z = KELP_VALLEY.z + Math.sin(a) * r;
+    const rx = rand(0.6, 1.2);
+    const rock = new THREE.Mesh(rockGeometry(rx, rx * 0.6, rx * 0.9, rand(0, 10)), rockMat);
+    const cy = BED_Y + bedHeight(x, z) - 0.1;
+    rock.position.set(x, cy, z);
+    group.add(rock);
+    OBSTACLES.push({ c: new THREE.Vector3(x, cy, z), r: new THREE.Vector3(rx, rx * 0.6 + 0.2, rx) });
+  }
+
   // 난파선: 녹슨 배 한 척. 뱃전과 조타실 지붕에 산호가 자랐어요
   {
     const wreck = new THREE.Mesh(
@@ -694,6 +733,11 @@ export function createReef() {
     const d = rand(1.2, 22);
     const x = Math.cos(a) * d;
     const z = Math.sin(a) * d;
+    if (inHole(x, z)) {
+      // 골짜기 안 자갈은 안 보이게 (빈 자리는 원점에 그려지니까 크기를 0으로)
+      pebbles.setMatrixAt(i, m.makeScale(0, 0, 0));
+      continue;
+    }
     q.setFromEuler(new THREE.Euler(rand(0, 3), rand(0, 3), rand(0, 3)));
     s.set(rand(0.6, 2), rand(0.4, 1), rand(0.6, 2));
     m.compose(new THREE.Vector3(x, BED_Y + bedHeight(x, z), z), q, s);
