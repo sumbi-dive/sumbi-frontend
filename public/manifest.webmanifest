@@ -1,16 +1,22 @@
 {
+  "id": "/",
   "name": "숨비 · 숨 쉬며 내려가는 바다",
   "short_name": "숨비",
-  "description": "브라우저에서 바로 하는 힐링 프리다이빙",
+  "description": "버디 해솔과 함께 천천히 숨 쉬고 바다에 다녀오는 힐링 프리다이빙",
   "lang": "ko",
+  "dir": "ltr",
   "start_url": "/",
+  "scope": "/",
   "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
   "orientation": "any",
   "background_color": "#176a92",
   "theme_color": "#2789ad",
+  "categories": ["games", "health", "lifestyle"],
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
   ]
 }
