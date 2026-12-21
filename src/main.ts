@@ -14,6 +14,7 @@ import { WRECK_OPENINGS, bedHeight, createReef } from './sea/reef';
 import { createKelpForest } from './sea/kelp';
 import { Litter } from './sea/litter';
 import { Nursery } from './sea/nursery';
+import { RareVisitors } from './sea/rare';
 import { Hud } from './sea/hud';
 import { BUBBLE_VENT, SEABED_DEPTH, SeaScene, WRECK } from './sea/scene';
 import { Splash } from './sea/splash';
@@ -137,6 +138,8 @@ function startDive(mode: DiveMode) {
   const levelChanged = mode === 'free' && flow.level !== pickedLevel();
   if (flow.phase === 'intro' || flow.mode !== mode || levelChanged) {
     flow.begin(mode);
+    // 드문 손님은 바다에 새로 들어올 때마다 한 번까지 와요
+    rare.reset();
     // 펀다이빙: 바닥에 쓰레기를 새로 흩고, 낚싯줄에 걸린 거북을 둬요
     if (mode === 'fun') {
       litter.reset();
@@ -354,6 +357,17 @@ function care() {
   flow.pickLitter(t.name);
 }
 
+// ── 드문 만남: 멀리서 노래하며 지나가는 혹등고래 ────────────
+const rare = new RareVisitors();
+world.scene.add(rare.group);
+rare.onSound = (kind, v) => (kind === 'whale' ? sound.whaleSong(v) : sound.dolphinCall(v));
+rare.onEvent = (e, def) => {
+  if (e === 'song') flow.rareSong(def);
+  else if (e === 'pass') flow.rarePass(def);
+  else if (e === 'close') flow.rareClose(def);
+  else if (e === 'met') flow.meetRare(def);
+};
+
 // ── 수중 카메라 ───────────────────────────────────────
 let shotPending = false;
 let lastShot = 0;
@@ -375,6 +389,8 @@ function photoSubject(): PhotoSubject {
     return d < maxD && v.divideScalar(d).dot(camDir) > Math.cos(THREE.MathUtils.degToRad(deg));
   };
   if (buddy.group.visible && inView(buddy.position, 8, 20)) return { kind: 'buddy', name: '해솔' };
+  const guest = rare.inView(camera);
+  if (guest) return { kind: 'rare', id: guest.id, name: guest.name };
   if (body.depth > 3 && inView(new THREE.Vector3(WRECK.x, -SEABED_DEPTH + 1, WRECK.z), 16, 35)) return { kind: 'wreck', name: '난파선' };
   return { kind: 'sea', name: `${SEA.name} ${body.depth.toFixed(1)}m` };
 }
@@ -476,6 +492,7 @@ renderer.setAnimationLoop((now: number) => {
     body.update(dt, tuning);
     buddy.update(dt, time, body);
     fishes.update(dt, time, body, camera);
+    if (flow.phase !== 'intro') rare.update(dt, camera, world.isUnder);
   }
   hands.update(active ? dt : 0, flow.handsState());
   body.applyTo(camera, tuning, time);
@@ -565,7 +582,7 @@ renderer.setAnimationLoop((now: number) => {
   // 바라보는 물고기: 처음이면 고리가 차오르고, 이미 만난 친구면 이름을 보여줘요
   const focus = fishes.focus;
   const known = focus && save.fish.includes(focus.species.id);
-  overlay.setFocus(focus && !known ? focus.progress : 0);
+  overlay.setFocus(Math.max(focus && !known ? focus.progress : 0, rare.progress));
   // 카메라를 들면 이름은 뷰파인더에 보여서, 아래 줄엔 '찰칵' 안내가 나와요
   const fishName = known && !overlay.cameraOn && !flow.saying && focus.progress > 0.4 ? `${focus.species.name} · ${focus.species.scientific}` : '';
   // 물질 중 손 닿는 게 있으면 이름보다 '따기' 안내가 먼저예요
@@ -590,4 +607,4 @@ Promise.race([Promise.all([drawn, loadHuman()]), new Promise((r) => setTimeout(r
 });
 
 // 개발 중에만: 콘솔에서 위치를 바로 옮겨 확인할 수 있게 (예: __sumbi.body.position.y = -5)
-if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands, renderer, world, reefMs, autoRes, QUALITY, gyro, controls, samchon, tewak, litter, nursery } });
+if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands, renderer, world, reefMs, autoRes, QUALITY, gyro, controls, samchon, tewak, litter, nursery, rare } });

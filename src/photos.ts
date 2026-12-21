@@ -3,8 +3,8 @@
  * 저장 공간을 아끼려고 640×480 JPEG로 줄이고, 가장 최근 PHOTO_MAX장만 남겨요
  */
 export interface PhotoSubject {
-  kind: 'fish' | 'buddy' | 'wreck' | 'sea';
-  /** 물고기 id */
+  kind: 'fish' | 'buddy' | 'wreck' | 'sea' | 'rare';
+  /** 물고기 id, 드문 친구 id (humpback) */
   id?: string;
   name: string;
 }

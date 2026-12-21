@@ -21,6 +21,8 @@ export interface LogEntry {
   freed?: boolean;
   /** 펀다이빙: 심은 산호 조각 수 */
   corals?: number;
+  /** 드문 만남: 이번에 만난 드문 친구 (humpback) */
+  rare?: string[];
   /** 이번에 사진 찍은 것 (물고기 id, buddy, wreck) */
   photos?: string[];
   /** 날씨 (예전 일지엔 없어요) */
@@ -105,6 +107,10 @@ export interface SaveData {
   corals?: { plot: number; at: number; seen?: number }[];
   /** 마지막으로 알려 준 바다 건강 단계 */
   healthSeen?: number;
+  /** 드문 친구를 처음 만난 날 (id → 날짜) */
+  rare?: Record<string, string>;
+  /** 드문 손님이 오지 않고 지나간 횟수 (쌓일수록 다음엔 더 잘 와요) */
+  rarePity?: number;
   /** 오늘의 목표 (날짜, 고른 목표, 해낸 목표) */
   goals?: { day: string; ids: string[]; done: string[] };
 }
@@ -202,7 +208,7 @@ export function recordDive(maxDepth: number): boolean {
 
 /** 일지에 한 장 남겨요. 아주 짧게(5초 미만) 들어갔다 나온 건 남기지 않아요 (뭔가 해낸 건 남겨요) */
 export function addLog(e: Omit<LogEntry, 'at' | 'sea' | 'time' | 'weather'>) {
-  if (e.sec < 5 && !e.fish.length && !e.rules.length && !e.litter && !e.freed && !e.corals) return;
+  if (e.sec < 5 && !e.fish.length && !e.rules.length && !e.litter && !e.freed && !e.corals && !e.rare?.length) return;
   save.log.push({ at: Date.now(), sea: save.sea, time: save.time, weather: save.weather, ...e, depth: Math.round(e.depth * 10) / 10, sec: Math.round(e.sec) });
   if (save.log.length > LOG_MAX) save.log.splice(0, save.log.length - LOG_MAX);
   persist();

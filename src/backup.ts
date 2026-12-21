@@ -133,6 +133,7 @@ export function mergeSaves(cur: SaveData, inc: SaveData): SaveData {
     cleaned: Math.max(cur.cleaned ?? 0, inc.cleaned ?? 0),
     corals: mergeCorals(cur.corals ?? [], inc.corals ?? []),
     healthSeen: Math.max(cur.healthSeen ?? 0, inc.healthSeen ?? 0),
+    rare: earliest(cur.rare ?? {}, inc.rare ?? {}),
     photoOf: union(cur.photoOf ?? [], inc.photoOf ?? []),
     safetySeen: cur.safetySeen || inc.safetySeen,
     funSeen: cur.funSeen || inc.funSeen,

@@ -1,5 +1,6 @@
 import { todayGoals } from '../goals';
 import { HEALTH_NAMES, PLOTS, seaHealth } from '../health';
+import { RARE } from '../sea/rare';
 import { askPersist, bytes, decodePhotos, exportBackup, mergeSaves, parseBackup, replaceWith, storageInfo, summarize, type BackupFile } from '../backup';
 import { installState, promptInstall } from '../install';
 import { PHOTO_MAX, deletePhoto, importPhotos, listPhotos, photoKey, type Photo } from '../photos';
@@ -762,9 +763,33 @@ export class Menu {
         ${moon}${fishIcon(sp, known)}<span>${known ? esc(sp.name) : '?'}</span>
       </button>`;
     }).join('');
+    // 드문 친구: 운이 좋으면 지나가는 큰 손님들
+    const rareList = RARE.filter((d) => d.seas.includes(this.dexSea));
+    const rareMet = RARE.filter((d) => save.rare?.[d.id]).length;
+    const rareCells = rareList
+      .map((d) => {
+        const known = !!save.rare?.[d.id];
+        const on = this.picked === `rare:${d.id}` ? ' on' : '';
+        return `<button class="fish-cell rare-cell${known ? '' : ' unknown'}${on}" data-go="fish" data-id="rare:${d.id}">
+          <i class="rare-icon" aria-hidden="true">${d.icon}</i><span>${known ? esc(d.name) : '?'}</span>
+        </button>`;
+      })
+      .join('');
+    const rarePick = this.picked?.startsWith('rare:') ? RARE.find((d) => `rare:${d.id}` === this.picked) : null;
     const sp = this.picked ? fishById(this.picked) : null;
     let detail = `<p class="dex-tip">물고기를 눌러 보세요. 물속에서 가만히 바라보면 도감에 담겨요.</p>`;
-    if (sp && save.fish.includes(sp.id)) {
+    if (rarePick && save.rare?.[rarePick.id]) {
+      const rule = ruleById(rarePick.rule);
+      detail = `<div class="dex-detail">
+        <p class="ttl">${rarePick.icon} ${esc(rarePick.name)} <i>${esc(rarePick.scientific)}</i></p>
+        <p class="meta">${esc(rarePick.where)} · 처음 만난 날 ${save.rare[rarePick.id]}</p>
+        <p>${esc(rarePick.note)}</p>
+        ${rule ? `<p class="rule-link">함께 배운 수칙 · ${esc(rule.title)}</p>` : ''}
+      </div>`;
+    } else if (rarePick) {
+      detail = `<div class="dex-detail"><p class="ttl">아직 못 만난 드문 친구</p><p>${esc(rarePick.where)}. 물속에 오래 머물면 가끔 찾아와요. 바다가 건강할수록 더 자주 와요.</p></div>`;
+    }
+    else if (sp && save.fish.includes(sp.id)) {
       const rule = sp.rule ? ruleById(sp.rule) : null;
       detail = `<div class="dex-detail">
         <p class="ttl">${esc(sp.name)} <i>${esc(sp.scientific)}</i></p>
@@ -773,12 +798,14 @@ export class Menu {
         ${save.night.includes(sp.id) && sp.nightNote ? `<p class="night-note">🌙 ${esc(sp.nightNote)}</p>` : save.night.includes(sp.id) ? '<p class="night-note">🌙 밤에도 만났어요.</p>' : ''}
         ${rule ? `<p class="rule-link">함께 배운 수칙 · ${esc(rule.title)}</p>` : ''}
       </div>`;
-    } else if (sp) {
+    } else if (sp && !rarePick) {
       detail = `<div class="dex-detail"><p class="ttl">아직 못 만난 친구</p><p>수심 ${sp.depth[0]}–${sp.depth[1]}m 어딘가에 살아요.${sp.night === 'only' ? ' 밤에만 나와요.' : sp.night === 'hide' ? ' 낮에 만나요.' : ''}</p></div>`;
     }
     return `${this.back(t('menu.dex'), `${save.fish.length} / ${FISH.length}`)}
       <div class="dex-tabs">${tabs}</div>
       <div class="fish-grid">${cells}</div>
+      <p class="dex-sec">✨ 드문 친구 <em>${rareMet}/${RARE.length}</em></p>
+      <div class="fish-grid">${rareCells}</div>
       ${detail}`;
   }
 
@@ -936,7 +963,7 @@ function logCard(e: LogEntry, no: number) {
         <b>${MODE_ICON[e.mode]} ${MODE_NAME[e.mode]}${e.mode === 'free' && (e.level ?? 1) >= 2 ? ` Lv.${e.level}` : ''}</b>
         <time>${when}</time>
       </header>
-      <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}${wx && wx.id !== 'clear' ? ` · ${wx.icon} ${esc(wx.name)}` : ''}${e.wreck ? ' · 🚢 난파선' : ''}${e.kelp ? ' · 🌿 켈프 숲' : ''}${e.litter ? ` · 🧤 쓰레기 ${e.litter}개` : ''}${e.freed ? ' · 🐢 거북 구조' : ''}</p>
+      <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}${wx && wx.id !== 'clear' ? ` · ${wx.icon} ${esc(wx.name)}` : ''}${e.wreck ? ' · 🚢 난파선' : ''}${e.kelp ? ' · 🌿 켈프 숲' : ''}${e.litter ? ` · 🧤 쓰레기 ${e.litter}개` : ''}${e.freed ? ' · 🐢 거북 구조' : ''}${(e.rare ?? []).map((id) => RARE.find((d) => d.id === id)).filter(Boolean).map((d) => ` · ${d!.icon} ${esc(d!.name)}`).join('')}</p>
       <div class="log-stats">
         ${
           e.mode === 'float'
