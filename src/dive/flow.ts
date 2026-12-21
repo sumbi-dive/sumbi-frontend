@@ -1048,6 +1048,8 @@ export class DiveFlow {
   /** 일지 한 장 남기고, 새로 얻은 배지를 알려줘요 */
   /** 일지에 함께 남길, 이번에 찍은 것 */
   private shotKeys: string[] = [];
+  /** 일지에 함께 남길, 이번에 만난 드문 친구 */
+  private rareKeys: string[] = [];
   /** 쉬는 동안 해솔이 할 말과 시간 */
   private talkQueue: string[] = [];
   private talkT = 0;
@@ -1055,7 +1057,8 @@ export class DiveFlow {
 
   private log(e: Omit<LogEntry, 'at' | 'sea' | 'time'>) {
     const photos = this.shotKeys.splice(0);
-    addLog({ ...e, ...(this.wreckSeen ? { wreck: true } : {}), ...(this.kelpSeen ? { kelp: true } : {}), ...(photos.length ? { photos } : {}) });
+    const rare = this.rareKeys.splice(0);
+    addLog({ ...e, ...(rare.length ? { rare } : {}), ...(this.wreckSeen ? { wreck: true } : {}), ...(this.kelpSeen ? { kelp: true } : {}), ...(photos.length ? { photos } : {}) });
     this.wreckSeen = false;
     this.kelpSeen = false;
     // 바다 건강이 한 단계 오르면 물이 바로 맑아져요
@@ -1140,7 +1143,7 @@ export class DiveFlow {
   photo(subject: PhotoSubject, count: number) {
     // 숨 참는 중엔 찍을수록 숨이 줄어요
     if (this.phase === 'dive') this.o2 = Math.max(0, this.o2 - 0.025);
-    const key = subject.kind === 'fish' ? subject.id! : subject.kind;
+    const key = subject.id ?? subject.kind;
     if (subject.kind !== 'sea' && !this.shotKeys.includes(key)) this.shotKeys.push(key);
     const seen = save.photoOf ?? (save.photoOf = []);
     const first = subject.kind !== 'sea' && !seen.includes(key);
@@ -1199,6 +1202,41 @@ export class DiveFlow {
     persist();
     this.learn('coral-restore');
     this.say({ text: '산호 조각을 심었어요 · 다이빙할 때마다 조금씩 자라요', tone: 'say' }, 2.6);
+  }
+
+  // ── 드문 만남 ──────────────────────────────────────
+  /** 멀리서 혹등고래 노래가 들리기 시작했어요 */
+  rareSong() {
+    const first = !save.rare?.humpback;
+    this.say({ text: '멀리서 노래가 들려요 · 가만히 떠서 귀 기울여요', tone: 'say' }, 4);
+    this.ui.toast(
+      '해솔',
+      first ? '들려요? 혹등고래 노래예요' : '또 고래 노래가 들려요',
+      first ? '고래 노래는 물을 타고 아주 멀리까지 와요. 가만히 있으면 지나가는 모습을 볼지도 몰라요.' : '이번에도 지나갈까요? 사방을 천천히 둘러봐요.',
+      'soft',
+    );
+  }
+
+  /** 큰 그림자가 지나가기 시작해요 */
+  rarePass() {
+    this.say({ text: '저 멀리 큰 그림자가 지나가요 · 천천히 둘러봐요', tone: 'say' }, 3.5);
+  }
+
+  /** 고래를 쫓아 너무 가까이 갔어요 */
+  rareClose() {
+    this.learn('whale-distance');
+    this.say({ text: '고래가 비켜 가요. 쫓지 말고 멈춰서 지나가게 둬요', tone: 'warn' }, 3);
+  }
+
+  /** 고래를 눈으로 만났어요 */
+  meetRare(id: string, name: string) {
+    if (!this.rareKeys.includes(id)) this.rareKeys.push(id);
+    const met = save.rare ?? (save.rare = {});
+    const first = !met[id];
+    if (first) met[id] = today();
+    persist();
+    this.sound.chime();
+    this.ui.toast(first ? '드문 만남 · 처음' : '드문 만남', name, first ? '길이 10m가 넘는 고래가 천천히 지나갔어요. 오늘은 운이 좋은 날이에요.' : '다시 만났어요. 볼 때마다 커다랗고 조용해요.', 'badge');
   }
 
   /** 산호 묘목장에 처음 왔어요 */

@@ -87,6 +87,7 @@ export class SoundEngine {
   private nextGrunt = 0;
   // 블루홀: 먼 소리가 울리는 층과 깊은 곳의 낮은 울림
   private deepBus!: GainNode;
+  private rareBus!: GainNode;
   private rainUnder?: GainNode;
   private nextDrop = 0;
   private droneGain!: GainNode;
@@ -206,6 +207,17 @@ export class SoundEngine {
     deepLp.connect(verb);
     verb.connect(this.under);
     deepLp.connect(this.gain(0.25, this.under));
+
+    // 드문 손님의 소리 (혹등고래 노래): 어디서나 멀리서 오는 소리라 더 길게 울려요
+    const rareVerb = ctx.createConvolver();
+    rareVerb.buffer = this.makeVerb(6);
+    const rareLp = ctx.createBiquadFilter();
+    rareLp.type = 'lowpass';
+    rareLp.frequency.value = 1600;
+    this.rareBus = this.gain(1, rareLp);
+    rareLp.connect(rareVerb);
+    rareVerb.connect(this.gain(1.2, this.under));
+    rareLp.connect(this.gain(0.3, this.under));
 
     // 깊은 곳의 아주 낮은 울림 (블루홀의 '파란 고요')
     this.droneGain = this.gain(0, this.under);
@@ -782,8 +794,19 @@ export class SoundEngine {
     this.stats.grunts++;
   }
 
+  /**
+   * 드문 만남: 멀리서 오는 혹등고래 노래 한 소절 (volume 0~1).
+   * 블루홀의 먼 소리와 같은 노래를, 어디서나 들리는 따로 된 길로 보내요. 물 밖에선 안 들려요
+   */
+  whaleSong(volume = 1) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    this.rareBus.gain.setValueAtTime(Math.max(0.05, Math.min(1, volume)), ctx.currentTime);
+    this.whale(ctx.currentTime + 0.05, this.rareBus);
+  }
+
   /** 혹등고래 노래 한 소절: 낮게 시작해 올라갔다 내려오는 긴 울음 두세 번 */
-  private whale(now: number) {
+  private whale(now: number, bus: GainNode = this.deepBus) {
     const ctx = this.ctx!;
     const notes = Math.floor(rand(2, 5));
     let t = now;
@@ -796,7 +819,7 @@ export class SoundEngine {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(0.5, t + 0.45);
       g.gain.setTargetAtTime(0.0001, t + len - 0.5, 0.25);
-      g.connect(this.deepBus);
+      g.connect(bus);
       // 바탕음과 배음을 함께 움직여 목소리처럼
       for (const [mul, v, type] of [[1, 1, 'sine'], [2, 0.35, 'triangle'], [3, 0.12, 'sine']] as const) {
         const o = ctx.createOscillator();

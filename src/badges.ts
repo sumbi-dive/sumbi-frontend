@@ -19,6 +19,7 @@ const WHEN: Record<string, (s: SaveData) => boolean> = {
   wreck: (s) => s.log.some((e) => e.wreck),
   'clean-sea': (s) => (s.cleaned ?? 0) >= 20,
   'turtle-free': (s) => s.log.some((e) => e.freed),
+  humpback: (s) => !!s.rare?.humpback,
   'coral-garden': (s) => (s.corals ?? []).length >= PLOTS,
   'reef-alive': (s) => seaHealth(s).level >= 3,
   'good-buddy': (s) => s.log.some((e) => !!e.buddy && e.buddy.watched >= 0.95 && e.buddy.met && (e.buddy.judge === 'ok' || e.buddy.judge === 'helped')),
