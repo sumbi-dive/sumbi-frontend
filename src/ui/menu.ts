@@ -1,4 +1,5 @@
 import { todayGoals } from '../goals';
+import { HEALTH_NAMES, PLOTS, seaHealth } from '../health';
 import { askPersist, bytes, decodePhotos, exportBackup, mergeSaves, parseBackup, replaceWith, storageInfo, summarize, type BackupFile } from '../backup';
 import { installState, promptInstall } from '../install';
 import { PHOTO_MAX, deletePhoto, importPhotos, listPhotos, photoKey, type Photo } from '../photos';
@@ -547,6 +548,7 @@ export class Menu {
       <p class="lead">${t('app.tagline')}. 버디 <b>해솔</b>과 함께 천천히 숨 쉬고, ${esc(SEA.name)} 바닥까지 다녀와요.</p>
       ${stats}
       ${first ? '' : this.goalsBox()}
+      ${first ? '' : this.reefBox()}
       ${first ? this.firstStart() : this.startButtons()}
       ${WEATHER.id === 'rough' ? '<p class="fun-note">🌊 너울 날이에요. 어떤 다이빙을 골라도 오늘은 수면에서 바다만 바라봐요.</p>' : ''}
       <details class="pick">
@@ -693,6 +695,21 @@ export class Menu {
     return `<section class="goals ${n === goals.length ? 'all' : ''}" aria-label="오늘의 목표">
         <p class="goals-head">오늘의 목표 <em>${n === goals.length ? '다 해냈어요 🎉' : `${n}/${goals.length}`}</em></p>
         <ul>${rows}</ul>
+      </section>`;
+  }
+
+  /** 우리 산호초: 쓰레기를 줍고 산호를 기른 만큼 바다가 살아나요 (펀다이빙을 해 본 뒤부터) */
+  private reefBox() {
+    if (!save.funSeen) return '';
+    const h = seaHealth();
+    const pct = h.next ? Math.round((100 * (h.points - h.from)) / (h.next - h.from)) : 100;
+    const what = h.points
+      ? `주운 쓰레기 ${h.cleaned}개 · 심은 산호 ${h.planted}/${PLOTS}${h.grown ? ` (다 자람 ${h.grown})` : ''}`
+      : '펀다이빙에서 쓰레기를 줍고, 줄 남쪽 묘목장에서 산호를 심어 봐요';
+    return `<section class="reef-health" aria-label="우리 산호초">
+        <p class="goals-head">🪸 우리 산호초 · ${esc(HEALTH_NAMES[h.level])} <em>${h.level}/3단계</em></p>
+        <div class="reef-bar" role="img" aria-label="다음 단계까지 ${pct}%"><i style="width:${pct}%"></i></div>
+        <p class="reef-what">${esc(what)}</p>
       </section>`;
   }
 
@@ -919,7 +936,7 @@ function logCard(e: LogEntry, no: number) {
         <b>${MODE_ICON[e.mode]} ${MODE_NAME[e.mode]}${e.mode === 'free' && (e.level ?? 1) >= 2 ? ` Lv.${e.level}` : ''}</b>
         <time>${when}</time>
       </header>
-      <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}${wx && wx.id !== 'clear' ? ` · ${wx.icon} ${esc(wx.name)}` : ''}${e.wreck ? ' · 🚢 난파선' : ''}</p>
+      <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}${wx && wx.id !== 'clear' ? ` · ${wx.icon} ${esc(wx.name)}` : ''}${e.wreck ? ' · 🚢 난파선' : ''}${e.kelp ? ' · 🌿 켈프 숲' : ''}${e.litter ? ` · 🧤 쓰레기 ${e.litter}개` : ''}${e.freed ? ' · 🐢 거북 구조' : ''}</p>
       <div class="log-stats">
         ${
           e.mode === 'float'
@@ -981,12 +998,20 @@ export function funSummaryView(s: FunSummary) {
     : '<p class="none">새 친구는 없었어요. 가만히 떠 있으면 물고기가 먼저 다가와요.</p>';
   return {
     kicker: '펀다이빙 · 오늘 만난 친구',
-    title: s.fish.length ? `새 친구 ${s.fish.length}마리를 만났어요` : '즐겁게 놀았어요',
+    title: s.fish.length
+      ? `새 친구 ${s.fish.length}마리를 만났어요`
+      : s.freed
+        ? '거북을 풀어 줬어요'
+        : s.litter
+          ? `바다 쓰레기 ${s.litter}개를 가져 나왔어요`
+          : '즐겁게 놀았어요',
     html: `
       <div class="stats">
         <div><b>${mmss(s.time)}</b><span>논 시간</span></div>
         <div><b>${save.fish.length}<small>/${FISH.length}</small></b><span>도감</span></div>
+        ${s.litter || s.freed ? `<div><b>${s.litter}<small>개</small></b><span>주운 쓰레기</span></div>` : ''}
       </div>
+      ${s.freed ? '<p class="care-note">🐢 낚싯줄에 걸린 거북을 풀어 줬어요</p>' : ''}
       <p class="sec">새 친구</p>${fish}`,
   };
 }

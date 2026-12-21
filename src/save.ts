@@ -16,6 +16,11 @@ export interface LogEntry {
   wreck?: boolean;
   /** 켈프 숲(골짜기 안)에 들어가 봤는지 */
   kelp?: boolean;
+  /** 펀다이빙: 주운 쓰레기 수, 낚싯줄에 걸린 거북을 풀어 줬는지 */
+  litter?: number;
+  freed?: boolean;
+  /** 펀다이빙: 심은 산호 조각 수 */
+  corals?: number;
   /** 이번에 사진 찍은 것 (물고기 id, buddy, wreck) */
   photos?: string[];
   /** 날씨 (예전 일지엔 없어요) */
@@ -94,6 +99,12 @@ export interface SaveData {
   photoOf?: string[];
   /** 지금까지 찍은 사진 수 */
   shots?: number;
+  /** 바다 지키기: 지금까지 주운 쓰레기 수 */
+  cleaned?: number;
+  /** 심은 산호 (자리, 심은 때, 마지막으로 본 자란 정도) */
+  corals?: { plot: number; at: number; seen?: number }[];
+  /** 마지막으로 알려 준 바다 건강 단계 */
+  healthSeen?: number;
   /** 오늘의 목표 (날짜, 고른 목표, 해낸 목표) */
   goals?: { day: string; ids: string[]; done: string[] };
 }
@@ -189,9 +200,9 @@ export function recordDive(maxDepth: number): boolean {
   return best;
 }
 
-/** 일지에 한 장 남겨요. 아주 짧게(5초 미만) 들어갔다 나온 건 남기지 않아요 */
+/** 일지에 한 장 남겨요. 아주 짧게(5초 미만) 들어갔다 나온 건 남기지 않아요 (뭔가 해낸 건 남겨요) */
 export function addLog(e: Omit<LogEntry, 'at' | 'sea' | 'time' | 'weather'>) {
-  if (e.sec < 5 && !e.fish.length && !e.rules.length) return;
+  if (e.sec < 5 && !e.fish.length && !e.rules.length && !e.litter && !e.freed && !e.corals) return;
   save.log.push({ at: Date.now(), sea: save.sea, time: save.time, weather: save.weather, ...e, depth: Math.round(e.depth * 10) / 10, sec: Math.round(e.sec) });
   if (save.log.length > LOG_MAX) save.log.splice(0, save.log.length - LOG_MAX);
   persist();

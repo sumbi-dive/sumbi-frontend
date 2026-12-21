@@ -4,6 +4,7 @@ import { SEA, TIME, WEATHER } from '../seas';
 import { Rain } from './rain';
 import { BubbleColumn, LightShafts, Particles, SUN_DIR, createSky, createSurfaceBottom, createSurfaceTop } from './atmosphere';
 import type { Tuning } from './tuning';
+import { liveClarity } from '../health';
 import { BASE_ABSORB, waterColorAt, waterUniforms, waterize } from './water';
 
 /** 바닥 줄 끝(플레이트)과 모래 바닥 수심 (m) */
@@ -27,6 +28,8 @@ export const KELP_VALLEY = { x: -20, z: -12, inner: 8, outer: 12.5, depth: 32 };
  */
 export const WRECK = { x: -14, z: 12, yaw: 0.5, list: 0.2, len: 10, beam: 3.2, depth: 2.0, sink: 0.6 };
 
+/** 산호 묘목장: 줄 남쪽 모래밭. 산호 나무에 조각을 길러 둘레 빈자리에 옮겨 심어요 (nursery.ts) */
+export const NURSERY = { x: -2.5, z: 6.5 };
 /** 레벨마다 다이빙 줄: 위치와 끝 플레이트 수심 */
 export interface DiveLine {
   level: 1 | 2 | 3;
@@ -186,14 +189,15 @@ export class SeaScene {
     this.under = under;
 
     waterUniforms.uTime.value = time;
-    waterUniforms.uAbsorb.value.copy(BASE_ABSORB).multiplyScalar(t.absorb);
+    // 바다가 살아나면 물이 조금 더 맑아요 (health.ts)
+    waterUniforms.uAbsorb.value.copy(BASE_ABSORB).multiplyScalar(t.absorb * liveClarity.absorb);
     waterColorAt(Math.max(0, depth), this.waterColor);
     const bg = this.scene.background as THREE.Color;
     if (under) {
       bg.copy(this.waterColor);
       this.fog.color.copy(this.waterColor);
       this.fog.near = 0.5;
-      this.fog.far = t.visibility * TIME.visibility;
+      this.fog.far = t.visibility * TIME.visibility * liveClarity.visibility;
     } else {
       // 물 밖에서는 안개를 아주 멀리 보내 사실상 꺼요
       this.fog.near = 1e4;

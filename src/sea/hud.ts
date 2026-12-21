@@ -138,8 +138,8 @@ export class Hud {
   }
 
   private keyName(k: NonNullable<Caption['key']>) {
-    if (this.touch) return { hold: '누르기', go: '입수', eq: '이퀄라이징', pick: '따기' }[k];
-    return { hold: 'Space', go: 'Enter', eq: 'E', pick: 'Enter' }[k];
+    if (this.touch) return { hold: '누르기', go: '입수', eq: '이퀄라이징', pick: '따기', care: '손 뻗기' }[k];
+    return { hold: 'Space', go: 'Enter', eq: 'E', pick: 'Enter', care: 'Enter' }[k];
   }
 
 }

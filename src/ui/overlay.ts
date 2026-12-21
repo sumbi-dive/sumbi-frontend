@@ -170,9 +170,13 @@ export class Overlay {
     this.el[name].classList.toggle('hidden', !v);
   }
 
-  /** 물질: 손 닿는 것이 있을 때만 따기 버튼 */
-  setPick(on: boolean) {
+  /** 물질·바다 지키기: 손 닿는 것이 있을 때만 버튼 (label: 따기, 줍기, 두기, 풀기) */
+  setPick(on: boolean, label = '따기') {
     this.show('pick', on);
+    if (on && this.el.pick.dataset.label !== label) {
+      this.el.pick.dataset.label = label;
+      this.el.pick.innerHTML = `${label}${this.touch ? '' : ' <kbd>Enter</kbd>'}`;
+    }
   }
 
   setPhase(phase: 'intro' | 'breathe' | 'dive' | 'protocol' | 'blackout' | 'fun' | 'sumbi' | 'watch' | 'float') {
@@ -183,7 +187,7 @@ export class Overlay {
     this.show('actions', phase === 'dive' || phase === 'fun');
     this.show('eq', phase === 'dive');
     this.show('protocol', phase === 'protocol');
-    if (phase !== 'dive') this.show('pick', false);
+    if (phase !== 'dive' && phase !== 'fun') this.show('pick', false);
     if (phase !== 'dive' && phase !== 'fun' && this.wristOn) this.setWrist(false);
     if (phase !== 'dive' && phase !== 'fun' && this.cameraOn) this.setCamera(false);
   }
