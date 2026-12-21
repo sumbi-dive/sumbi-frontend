@@ -1,6 +1,9 @@
 import { BADGES, FISH, RULES, type Badge } from './data';
 import { persist, save, today, type SaveData } from './save';
 
+/** 켈프 숲에 사는 친구들 */
+const KELP_FRIENDS = ['garibaldi', 'bollak', 'sheephead', 'giantoctopus', 'seaotter'];
+
 /** 배지마다 얻는 조건 (저장된 기록만 보고 정해요) */
 const WHEN: Record<string, (s: SaveData) => boolean> = {
   'first-dive': (s) => s.log.length > 0,
@@ -9,6 +12,8 @@ const WHEN: Record<string, (s: SaveData) => boolean> = {
   'depth-10': (s) => s.log.some((e) => e.mode === 'free' && e.depth >= 9.5),
   freefall: (s) => s.rules.includes('freefall'),
   'depth-20': (s) => s.log.some((e) => e.mode === 'free' && e.level === 2 && e.depth >= 19.5),
+  'depth-30': (s) => s.log.some((e) => e.mode === 'free' && e.level === 3 && e.depth >= 29.5),
+  'kelp-friends': (s) => KELP_FRIENDS.filter((id) => s.fish.includes(id)).length >= 3,
   'big-blue': (s) => ['manta', 'trevally', 'bangeo'].some((id) => s.fish.includes(id)),
   wreck: (s) => s.log.some((e) => e.wreck),
   'good-buddy': (s) => s.log.some((e) => !!e.buddy && e.buddy.watched >= 0.95 && e.buddy.met && (e.buddy.judge === 'ok' || e.buddy.judge === 'helped')),
@@ -37,7 +42,17 @@ export function checkBadges(): Badge[] {
   return got;
 }
 
-/** 레벨이 열렸는지. Lv.2는 10m 바닥에 닿으면 열려요 */
-export function levelOpen(level: 1 | 2) {
-  return level === 1 || !!save.badges['depth-10'] || WHEN['depth-10'](save);
+export type LevelN = 1 | 2 | 3;
+
+/** 레벨이 열렸는지. Lv.2는 10m 바닥에, Lv.3은 20m 블루홀 플레이트에 닿으면 열려요 */
+export function levelOpen(level: LevelN) {
+  if (level === 1) return true;
+  const need = level === 2 ? 'depth-10' : 'depth-20';
+  return !!save.badges[need] || WHEN[need](save);
+}
+
+/** 지금 고른 레벨 (아직 안 열렸으면 열린 것 중 가장 높은 레벨) */
+export function pickedLevel(): LevelN {
+  for (let n = save.level ?? 1; n > 1; n--) if (levelOpen(n as LevelN)) return n as LevelN;
+  return 1;
 }

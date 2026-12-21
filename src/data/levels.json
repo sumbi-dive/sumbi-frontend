@@ -23,8 +23,8 @@
     "sea": "켈프 숲",
     "maxDepth": 30,
     "guide": "body",
-    "open": false,
-    "learn": "부력 맞추기 · 켈프 숲 헤엄"
+    "open": true,
+    "learn": "긴 프리폴 · 켈프 숲 · 깊은 바닥의 어둠"
   },
   {
     "level": 4,

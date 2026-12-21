@@ -10,8 +10,8 @@ import { checkBadges } from '../badges';
 import { addLog, dayKey, learnRule, persist, recordDive, save, today, type LogEntry } from '../save';
 import { DiverBody, FLOAT_EYE } from '../sea/diver';
 import type { Buddy } from '../sea/buddy';
-import { LINES, type DiveLine } from '../sea/scene';
-import { levelOpen } from '../badges';
+import { KELP_VALLEY, LINES, type DiveLine } from '../sea/scene';
+import { pickedLevel } from '../badges';
 import { PINNACLE } from '../sea/reef';
 import { ROUGH } from '../seas';
 import { Splash } from '../sea/splash';
@@ -108,10 +108,13 @@ const FIRST_CYCLES = 3;
 const EAR_LIMIT = 0.14;
 /** 수심 d(m)에서의 압력 (기압) */
 const pressure = (d: number) => 1 + Math.max(0, d) / 10;
-/** 가만히 있을 때 숨이 바닥나기까지 (초). Lv.2는 숨 참는 힘이 늘어서 더 길어요 */
-const O2_SECONDS = { 1: 58, 2: 95 } as const;
-/** Lv.2: 이 수심부터 프리폴로 가라앉아요 (m) */
+/** 가만히 있을 때 숨이 바닥나기까지 (초). 레벨이 오를수록 숨 참는 힘이 늘어서 더 길어요 */
+const O2_SECONDS = { 1: 58, 2: 95, 3: 135 } as const;
+/** Lv.2·3: 이 수심부터 프리폴로 가라앉아요 (m) */
 const FREEFALL_AT = 11;
+/** Lv.3 마우스필: 이 사이에서 이퀄라이징하면 볼에 공기를 채워요. 더 깊으면 마우스필 없이는 귀를 못 맞춰요 (m) */
+const MOUTHFILL_FROM = 16;
+const MOUTHFILL_BY = 24;
 /** 이 아래로 숨이 줄면 횡격막 수축이 와요 */
 const CONTRACTION_AT = 0.42;
 /** 이 아래로 숨이 줄면 시야가 좁아져요 */
@@ -128,9 +131,11 @@ export class DiveFlow {
   wrist = false;
 
   /** 프리다이빙 레벨과 그 줄 */
-  level: 1 | 2 = 1;
+  level: 1 | 2 | 3 = 1;
   line: DiveLine = LINES[0];
   private freefallShown = false;
+  /** 이번 다이빙에 마우스필을 했는지 */
+  private mouthFilled = false;
 
   // 숨
   o2 = 1;
@@ -176,6 +181,8 @@ export class DiveFlow {
   private result: DiveSummary['result'] = 'clean';
   /** 이번 다이빙에 난파선 둘레를 다녀왔는지 (일지에 남겨요) */
   private wreckSeen = false;
+  /** 이번에 켈프 숲에 들어가 봤는지 */
+  private kelpSeen = false;
   private openingT = 0;
   /** 너울이 높아 오늘은 들어가지 않기로 했는지 */
   private calledOff = false;
@@ -258,9 +265,9 @@ export class DiveFlow {
       return;
     }
     this.body.neutral = false;
-    this.level = save.level === 2 && levelOpen(2) ? 2 : 1;
+    this.level = pickedLevel();
     this.line = LINES[this.level - 1];
-    this.body.sinkBelow = this.level === 2 ? FREEFALL_AT : null;
+    this.body.sinkBelow = this.level >= 2 ? FREEFALL_AT : null;
     // 그 레벨 줄 옆 수면에서 시작해요 (다른 줄에 있었거나 멀리 헤엄쳐 갔으면 옮겨요)
     const b = this.body;
     const lp = this.line.pos;
@@ -328,6 +335,7 @@ export class DiveFlow {
     this.ui.setCalm(0);
     this.calledOff = false;
     this.wreckSeen = false;
+    this.kelpSeen = false;
     this.rescue = 'done';
     this.ui.setBlackout(0, 300);
     this.sound.setBlackout(0);
@@ -558,6 +566,7 @@ export class DiveFlow {
     this.nextContraction = 0;
     this.lastMetersShown = false;
     this.met = false;
+    this.mouthFilled = false;
     this.fishAtGo = save.fish.length;
     this.rulesAtGo = save.rules.length;
     this.caught = 0;
@@ -573,10 +582,24 @@ export class DiveFlow {
       this.say({ text: '아직 아파요. 손을 놓아 조금 떠오른 뒤 다시', key: 'eq', tone: 'warn' }, 2.5);
       return;
     }
+    // Lv.3 마우스필: 깊은 곳에선 폐의 공기를 끌어올 수 없어서, 그 전에 볼에 채워 둔 공기로 귀를 맞춰요
+    if (this.level === 3 && !this.haenyeo && !this.mouthFilled) {
+      const d = this.body.depth;
+      if (d >= MOUTHFILL_BY) {
+        this.say({ text: '폐가 눌려 공기를 끌어올 수 없어요. 조금 올라가 20m쯤에서 마우스필부터', key: 'eq', tone: 'warn' }, 3);
+        this.learn('mouthfill');
+        return;
+      }
+      if (d >= MOUTHFILL_FROM) {
+        this.mouthFilled = true;
+        this.say({ text: '마우스필: 볼에 공기를 채웠어요. 이제 이 공기로 귀를 맞춰요' }, 2.5);
+        this.learn('mouthfill');
+      }
+    }
     this.sound.pop();
     if (ear >= 0.5) this.learn('equalize-early');
     // Lv.2: 깊은 곳에서 처음 이퀄라이징하면 방법을 알려줘요
-    if (this.level === 2 && !this.haenyeo && this.body.depth > 12) this.learn('deep-eq');
+    if (this.level >= 2 && !this.haenyeo && this.body.depth > 12) this.learn('deep-eq');
     this.eqBase = this.body.depth;
     if (this.pain) this.say({ text: '귀가 편해졌어요' }, 1.5);
     this.pain = false;
@@ -667,6 +690,7 @@ export class DiveFlow {
       this.funT += dt;
       // 손목 시계는 물속에 있는 동안만 시간이 가요
       this.diveTime = this.body.depth > 0.3 ? this.diveTime + dt : 0;
+      this.checkKelp();
     }
     if (this.haenyeo) this.mulT += dt;
     if (this.phase !== 'intro') this.logDepth = Math.max(this.logDepth, this.body.depth);
@@ -803,6 +827,8 @@ export class DiveFlow {
     }
     this.o2 -= rate * dt;
 
+    this.checkKelp();
+
     // 횡격막 수축: 몸이 움찔하고 둔한 소리
     if (this.o2 < CONTRACTION_AT) {
       this.nextContraction -= dt;
@@ -820,12 +846,12 @@ export class DiveFlow {
 
     // 깊이 다녀오면 해솔이 마지막 구간을 마중 나와요.
     // 돌아서 올라오기 시작하면 바로 출발해서, 5m 근처에서 만나요
-    // Lv.2는 깊이 내려가 있는 동안 수면에서 기다렸다가, 10m 위로 올라오면 내려가 1/3 지점(6m쯤)에서 만나요
-    if (!this.met && this.maxDepth > 5.5 && b.velocity.y > 0.05 && depth < (this.level === 2 ? 10 : 99)) {
+    // Lv.2·3은 깊이 내려가 있는 동안 수면에서 기다렸다가, 올라오는 게 보이면 내려가 1/3 지점쯤(Lv.2 6m, Lv.3 10m)에서 만나요
+    if (!this.met && this.maxDepth > 5.5 && b.velocity.y > 0.05 && depth < ({ 1: 99, 2: 10, 3: 15 } as const)[this.level]) {
       this.met = true;
       this.buddy.mode = 'meet';
       this.say({ text: '해솔이 마중 나와요' }, 2.5);
-      if (this.level === 2) this.learn('buddy-third');
+      if (this.level >= 2) this.learn('buddy-third');
     }
 
     // 마지막 5m
@@ -997,8 +1023,9 @@ export class DiveFlow {
 
   private log(e: Omit<LogEntry, 'at' | 'sea' | 'time'>) {
     const photos = this.shotKeys.splice(0);
-    addLog({ ...e, ...(this.wreckSeen ? { wreck: true } : {}), ...(photos.length ? { photos } : {}) });
+    addLog({ ...e, ...(this.wreckSeen ? { wreck: true } : {}), ...(this.kelpSeen ? { kelp: true } : {}), ...(photos.length ? { photos } : {}) });
     this.wreckSeen = false;
+    this.kelpSeen = false;
     const got = checkBadges();
     // 알림은 세 개까지만 보여서, 한꺼번에 많이 얻으면 하나로 모아요
     if (got.length >= 3) this.ui.toast('새 배지', `배지 ${got.length}개를 얻었어요`, got.map((b) => `${b.icon} ${b.title}`).join(' · '), 'badge');
@@ -1087,6 +1114,16 @@ export class DiveFlow {
     this.learn(id);
   }
 
+  /** 켈프 숲에 들어갔는지 남기고, 처음이면 수칙을 알려줘요 */
+  private checkKelp() {
+    if (this.kelpSeen) return;
+    const b = this.body;
+    if (b.depth > 2 && Math.hypot(b.position.x - KELP_VALLEY.x, b.position.z - KELP_VALLEY.z) < KELP_VALLEY.outer) {
+      this.kelpSeen = true;
+      this.learn('kelp-tangle');
+    }
+  }
+
   private learn(id: string, blocking = false) {
     const rule = ruleById(id);
     if (!rule) return;
@@ -1156,7 +1193,12 @@ export class DiveFlow {
       return { text: '조금 내려갈 때마다 이퀄라이징', key: 'eq' };
     }
     if (b.sinkBelow !== null && depth < this.line.plate - 0.6) {
-      // Lv.2 프리폴 안내
+      // Lv.3: 마우스필할 때가 다가오면 (내려가는 중일 때만)
+      if (this.level === 3 && !this.mouthFilled && b.velocity.y < 0) {
+        if (depth >= MOUTHFILL_FROM && depth < MOUTHFILL_BY) return { text: '지금 마우스필: 이퀄라이징으로 볼에 공기를 채워요', key: 'eq' };
+        if (depth > MOUTHFILL_FROM - 3 && depth < MOUTHFILL_FROM) return { text: '곧 마우스필: 16~24m에서 이퀄라이징하면 볼에 공기를 채워요', key: 'eq' };
+      }
+      // Lv.2·3 프리폴 안내
       if (depth > FREEFALL_AT) {
         return b.kicking
           ? { text: '이제 몸이 저절로 가라앉아요. 손을 떼고 힘을 빼요', key: 'hold' }

@@ -14,6 +14,8 @@ export interface LogEntry {
   time: 'day' | 'sunset' | 'night';
   /** 난파선 둘레를 다녀왔는지 */
   wreck?: boolean;
+  /** 켈프 숲(골짜기 안)에 들어가 봤는지 */
+  kelp?: boolean;
   /** 이번에 사진 찍은 것 (물고기 id, buddy, wreck) */
   photos?: string[];
   /** 날씨 (예전 일지엔 없어요) */
@@ -26,7 +28,7 @@ export interface LogEntry {
   fish: string[];
   rules: string[];
   /** 프리다이빙 레벨 */
-  level?: 1 | 2;
+  level?: 1 | 2 | 3;
   /** 프리다이빙: 어떻게 올라왔는지 */
   result?: 'clean' | 'late' | 'blackout';
   /** 물질: 들어간 횟수와 망사리 */
@@ -77,7 +79,7 @@ export interface SaveData {
   /** 얻은 배지 (id → 얻은 날) */
   badges: Record<string, string>;
   /** 고른 프리다이빙 레벨 */
-  level: 1 | 2;
+  level: 1 | 2 | 3;
   /** 고른 날씨 */
   weather: 'clear' | 'cloudy' | 'rain' | 'rough';
   /** 이 기기에서 마지막으로 기록을 내보낸 때 (ms) */

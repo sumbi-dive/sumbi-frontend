@@ -918,5 +918,131 @@
       "spots": "#f1d9bd"
     },
     "note": "바위나 난파선 위에 가만히 앉아 얼룩덜룩한 몸 색으로 주변에 섞여요. 지느러미 가시에 독이 있어서 만지면 안 돼요."
+  },
+  {
+    "id": "garibaldi",
+    "name": "가리발디",
+    "scientific": "Hypsypops rubicundus",
+    "seas": [
+      "tropical",
+      "jeju"
+    ],
+    "depth": [
+      10,
+      17
+    ],
+    "count": 5,
+    "size": 1.4,
+    "speed": 0.8,
+    "shyness": 0.15,
+    "look": {
+      "body": "#ff7a12",
+      "belly": "#ff9433",
+      "fin": "#ff6a00",
+      "tail": "#ff6a00"
+    },
+    "note": "켈프 숲의 주황 신호등이에요. 자리돔 무리인데 몸집이 크고, 자기 바위를 지키느라 다이버에게도 겁 없이 다가와 '꾹꾹' 소리를 내요."
+  },
+  {
+    "id": "bollak",
+    "name": "볼락",
+    "scientific": "Sebastes inermis",
+    "seas": [
+      "tropical",
+      "jeju"
+    ],
+    "depth": [
+      14,
+      26
+    ],
+    "count": 12,
+    "size": 1.1,
+    "speed": 0.6,
+    "shyness": 0.5,
+    "school": true,
+    "look": {
+      "body": "#7a7460",
+      "belly": "#c9c2aa",
+      "fin": "#5f5a48",
+      "mark": "#4f4a3a"
+    },
+    "note": "눈이 크고 볼이 불룩해서 볼락이에요. 켈프와 바위 사이에 머리를 비스듬히 위로 든 채 무리 지어 가만히 떠 있어요."
+  },
+  {
+    "id": "sheephead",
+    "name": "양놀래기",
+    "scientific": "Semicossyphus pulcher",
+    "seas": [
+      "tropical",
+      "jeju"
+    ],
+    "depth": [
+      18,
+      29
+    ],
+    "count": 2,
+    "size": 2.2,
+    "speed": 0.8,
+    "shyness": 0.45,
+    "tailShape": "round",
+    "look": {
+      "body": "#c2402e",
+      "belly": "#f0ece6",
+      "fin": "#24211f",
+      "tail": "#24211f",
+      "mark": "#24211f"
+    },
+    "note": "머리와 꼬리는 까맣고 가운데는 빨간, 턱만 하얀 큰 놀래기예요. 튼튼한 이빨로 성게를 깨 먹어서, 성게가 켈프를 다 먹어 치우지 못하게 숲을 지켜요."
+  },
+  {
+    "id": "giantoctopus",
+    "name": "대왕문어",
+    "scientific": "Enteroctopus dofleini",
+    "seas": [
+      "tropical",
+      "jeju"
+    ],
+    "depth": [
+      29,
+      32
+    ],
+    "count": 1,
+    "size": 2.8,
+    "speed": 0.5,
+    "shyness": 0.5,
+    "shape": "octopus",
+    "rule": "no-reach",
+    "look": {
+      "body": "#a8432e",
+      "belly": "#e8c2b0",
+      "fin": "#a8432e"
+    },
+    "note": "다리를 펴면 3m가 넘는 가장 큰 문어예요. 깊고 차가운 바닥의 바위 틈에 살아요. 아주 영리해서 가만히 있으면 다리 끝으로 살짝 살펴보기도 해요."
+  },
+  {
+    "id": "seaotter",
+    "name": "해달",
+    "scientific": "Enhydra lutris",
+    "seas": [
+      "tropical",
+      "jeju"
+    ],
+    "depth": [
+      0,
+      0.3
+    ],
+    "count": 2,
+    "size": 3.0,
+    "speed": 0.3,
+    "shyness": 0.6,
+    "shape": "otter",
+    "tailShape": "none",
+    "rule": "otter-space",
+    "look": {
+      "body": "#5a4130",
+      "belly": "#6e5341",
+      "fin": "#cdbba3"
+    },
+    "note": "켈프 지붕 위에 배를 내놓고 누워 떠 있어요. 떠내려가지 않게 켈프를 몸에 감고 자고, 배 위에 돌을 올려 조개를 깨 먹어요. 성게를 먹어 켈프 숲을 지키는 친구예요."
   }
 ]

@@ -38,7 +38,7 @@ export interface FishSpecies {
   spiny?: boolean;
   crawler?: boolean;
   /** 몸 윤곽. 없으면 보통 물고기 */
-  shape?: 'disc' | 'round' | 'box' | 'slim' | 'ray' | 'eel' | 'octopus' | 'urchin' | 'feather' | 'cuttle' | 'lobster' | 'shell';
+  shape?: 'disc' | 'round' | 'box' | 'slim' | 'ray' | 'eel' | 'octopus' | 'urchin' | 'feather' | 'cuttle' | 'lobster' | 'shell' | 'otter';
   /** 밤에는: sleep 바위 가까이에서 잠들어요 · hide 숨어서 안 보여요 · only 밤에만 나와요 */
   night?: 'sleep' | 'hide' | 'only';
   /** 밤에 다시 만났을 때 보여 주는 말 */

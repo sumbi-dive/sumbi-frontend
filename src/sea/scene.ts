@@ -17,6 +17,11 @@ export const LINE_POS = new THREE.Vector2(0, 0);
  */
 export const BLUE_HOLE = { x: 25, z: -4, inner: 6, outer: 9.5, depth: 22 };
 /**
+ * 켈프 골짜기: 산호초 서쪽의 넓고 깊은 골짜기. 바닥이 depth(m)이고, 큰 켈프가 수면 가까이까지 자라 숲을 이뤄요.
+ * Lv.3 줄이 한가운데에 내려가요 (kelp.ts)
+ */
+export const KELP_VALLEY = { x: -20, z: -12, inner: 8, outer: 12.5, depth: 32 };
+/**
  * 난파선: 줄에서 18m쯤 떨어진 모래밭. 길이 10m 배가 0.6m 묻혀 옆으로 0.2 라디안 기울었어요.
  * yaw는 뱃머리가 보는 방향, depth는 뱃전에서 용골까지
  */
@@ -24,13 +29,14 @@ export const WRECK = { x: -14, z: 12, yaw: 0.5, list: 0.2, len: 10, beam: 3.2, d
 
 /** 레벨마다 다이빙 줄: 위치와 끝 플레이트 수심 */
 export interface DiveLine {
-  level: 1 | 2;
+  level: 1 | 2 | 3;
   pos: THREE.Vector2;
   plate: number;
 }
 export const LINES: DiveLine[] = [
   { level: 1, pos: LINE_POS, plate: 10 },
   { level: 2, pos: new THREE.Vector2(BLUE_HOLE.x, BLUE_HOLE.z), plate: 20 },
+  { level: 3, pos: new THREE.Vector2(KELP_VALLEY.x, KELP_VALLEY.z), plate: 30 },
 ];
 /** 이만큼 넘어서는 못 가요 (m) */
 export const WORLD_RADIUS = 40;
@@ -148,13 +154,13 @@ export class SeaScene {
     weight.position.set(pos.x, -depth - 0.3, pos.y);
     s.add(weight);
 
-    // 수면 부이 (주황). Lv.2 부이는 흰 줄무늬가 있어요
+    // 수면 부이 (주황). Lv.2 부이는 흰 줄무늬, Lv.3 부이는 초록 줄무늬가 있어요
     const buoy = new THREE.Mesh(new THREE.SphereGeometry(0.35, 24, 16), lambert(0xff6a2b));
     buoy.position.set(pos.x, 0.05, pos.y);
     buoy.scale.y = 0.6;
     s.add(buoy);
-    if (line.level === 2) {
-      const band = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.045, 8, 24), lambert(0xffffff));
+    if (line.level >= 2) {
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.33, 0.045, 8, 24), lambert(line.level === 3 ? 0x3fae5a : 0xffffff));
       band.rotation.x = Math.PI / 2;
       band.position.set(pos.x, 0.07, pos.y);
       s.add(band);
@@ -194,8 +200,10 @@ export class SeaScene {
       this.fog.far = 1e5;
     }
 
-    // 깊어질수록 주변 빛도 줄어요
-    const dim = Math.exp(-Math.max(0, depth) * 0.06);
+    // 깊어질수록 주변 빛도 줄어요. 켈프 숲 안은 잎이 해를 가려 더 어둑해요
+    const kd = Math.hypot(camera.position.x - KELP_VALLEY.x, camera.position.z - KELP_VALLEY.z);
+    const canopy = under ? THREE.MathUtils.clamp((KELP_VALLEY.outer + 2 - kd) / 5, 0, 1) * THREE.MathUtils.clamp(depth / 4, 0, 1) : 0;
+    const dim = Math.exp(-Math.max(0, depth) * 0.06) * (1 - 0.4 * canopy);
     this.hemi.intensity = 1.5 * TIME.light * (under ? 0.75 + 0.25 * dim : 1);
     this.sun.intensity = 1.8 * TIME.light * (under ? dim : 1);
     waterUniforms.uCaustic.value = t.caustics * TIME.caustics;
@@ -230,7 +238,8 @@ export class SeaScene {
     this.surfaceBottom.uniforms.uDeep.value.copy(waterColorAt(Math.max(0, depth) + 6)).multiplyScalar(0.9);
 
     this.shafts.group.visible = under;
-    this.shafts.uniforms.uStrength.value = t.rays * TIME.shafts.strength;
+    // 켈프 사이로 새어 드는 빛줄기는 가늘어요
+    this.shafts.uniforms.uStrength.value = t.rays * TIME.shafts.strength * (1 - 0.45 * canopy);
     this.shafts.update(camera, time);
     this.particles.update(camera, time);
     this.bubbles.update(time);
