@@ -80,6 +80,8 @@ export interface SaveData {
   level: 1 | 2;
   /** 고른 날씨 */
   weather: 'clear' | 'cloudy' | 'rain' | 'rough';
+  /** 인터넷 없이 열리게 받아 두었다고 알렸는지 */
+  offlineReady?: boolean;
   /** 홈 화면에 추가 안내를 "다음에"로 접었는지 */
   installHidden?: boolean;
   /** 해솔에게 최근에 들은 이야기 (다시 하지 않게) */

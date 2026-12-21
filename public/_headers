@@ -10,6 +10,10 @@
 /og.jpg
   Cache-Control: public, max-age=86400
 
+# 서비스 워커는 매번 확인해요. 그래야 새 버전을 바로 알아채요
+/sw.js
+  Cache-Control: no-cache
+
 # 첫 페이지는 매번 확인해요. 그래야 고친 게 바로 보여요
 /
   Cache-Control: no-cache

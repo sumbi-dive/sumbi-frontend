@@ -681,3 +681,8 @@ body[data-phase='float'] .readout { opacity: 0; transition: opacity 1s; }
 .install.ios ol { margin: 8px 4px 8px; padding-left: 20px; font-size: 13px; line-height: 1.7; }
 .install.ios ol i { font-style: normal; display: inline-block; padding: 0 5px; border-radius: 6px; background: #eef2f3; }
 .install.ios .install-later { padding: 8px 12px; }
+
+/* 새 버전 띠: 메뉴가 떠 있을 때만 (다이빙 중엔 가리지 않아요) */
+.update-bar { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40; display: none; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); white-space: nowrap; }
+body.menu-open .update-bar { display: flex; }
+.update-bar button { padding: 8px 14px; border-radius: 999px; background: #2ec4b6; color: #fff; font-weight: 700; font-size: 13.5px; }

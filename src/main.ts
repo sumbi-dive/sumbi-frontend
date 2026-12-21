@@ -25,9 +25,29 @@ import { funSummaryView, haenyeoSummaryView, summaryView } from './ui/menu';
 import { Overlay, typing } from './ui/overlay';
 import './style.css';
 import { watchInstall } from './install';
+import { registerServiceWorker } from './update';
 
 // 홈 화면에 추가: 브라우저가 주는 설치 신호를 먼저 받아 둬요
 watchInstall();
+// 인터넷 없이 열기와 새 버전 알림 (새 버전 띠는 메뉴가 떠 있을 때만 보여요)
+registerServiceWorker({
+  onReady: () => {
+    if (save.offlineReady) return;
+    save.offlineReady = true;
+    persist();
+    overlay.toast('숨비', '이제 인터넷 없이도 열려요', '바다를 이 기기에 받아 두었어요. 바닷가처럼 인터넷이 약한 곳에서도 들어올 수 있어요.');
+  },
+  onUpdate: (apply) => {
+    const bar = document.createElement('div');
+    bar.className = 'update-bar';
+    bar.innerHTML = '<span>🌊 새 바다가 준비됐어요</span><button type="button">다시 열기</button>';
+    bar.querySelector('button')!.addEventListener('click', () => {
+      bar.querySelector('button')!.textContent = '여는 중…';
+      apply();
+    });
+    document.body.appendChild(bar);
+  },
+});
 import { Samchon, Tewak } from './sea/haenyeo';
 import { ROUGH, SEA, TIME, WEATHER } from './seas';
 import { addPhoto, grab, type PhotoSubject } from './photos';
