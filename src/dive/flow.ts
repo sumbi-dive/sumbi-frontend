@@ -3,6 +3,7 @@ import { restTalk } from './talk';
 import type { PhotoSubject } from '../photos';
 import { checkGoals, todayGoals } from '../goals';
 import * as THREE from 'three';
+import { HEALTH_NAMES, PLANT_PER_DIVE, healthRose, refreshClarity } from '../health';
 import { SoundEngine } from '../audio/sound';
 import { ruleById } from '../data';
 import { journey, reach } from '../journey';
@@ -209,9 +210,11 @@ export class DiveFlow {
 
   // 바다 지키기 (펀다이빙)
   /** 손 닿는 쓰레기·거북 (바깥에서 매 프레임 알려줘요). home은 안에 사는 친구 */
-  care: { name: string; home: string | null; turtle: boolean; left?: number } | null = null;
+  care: { name: string; home: string | null; turtle: boolean; left?: number; plot?: { kind: 'empty' | 'coral'; stage: number } } | null = null;
   /** 이번에 주운 쓰레기 수 */
   private litter = 0;
+  /** 이번에 심은 산호 조각 수 */
+  private planted = 0;
   private freed = false;
   private sumbiT = 0;
   private sumbiHeld = false;
@@ -379,6 +382,7 @@ export class DiveFlow {
     this.funT = 0;
     this.litter = 0;
     this.freed = false;
+    this.planted = 0;
     this.care = null;
     this.diveTime = 0;
     this.fishAtGo = save.fish.length;
@@ -564,6 +568,7 @@ export class DiveFlow {
       rules: save.rules.slice(this.rulesAtGo),
       ...(this.litter ? { litter: this.litter } : {}),
       ...(this.freed ? { freed: true } : {}),
+      ...(this.planted ? { corals: this.planted } : {}),
     });
     this.care = null;
     this.setPhase('intro');
@@ -1053,6 +1058,17 @@ export class DiveFlow {
     addLog({ ...e, ...(this.wreckSeen ? { wreck: true } : {}), ...(this.kelpSeen ? { kelp: true } : {}), ...(photos.length ? { photos } : {}) });
     this.wreckSeen = false;
     this.kelpSeen = false;
+    // 바다 건강이 한 단계 오르면 물이 바로 맑아져요
+    const rose = healthRose();
+    if (rose !== null) {
+      refreshClarity();
+      this.ui.toast(
+        '바다 건강',
+        `${rose}단계 · 산호초가 ${HEALTH_NAMES[rose]}`,
+        '물이 조금 더 멀리 보여요. 다음에 들어오면 떼 지어 다니는 친구도 늘어 있을 거예요.',
+        'badge',
+      );
+    }
     const got = checkBadges();
     // 알림은 세 개까지만 보여서, 한꺼번에 많이 얻으면 하나로 모아요
     if (got.length >= 3) this.ui.toast('새 배지', `배지 ${got.length}개를 얻었어요`, got.map((b) => `${b.icon} ${b.title}`).join(' · '), 'badge');
@@ -1168,6 +1184,29 @@ export class DiveFlow {
     this.ui.toast('해솔', '거북이 자유로워졌어요', '줄은 끊지 않고 천천히 풀어 줬어요. 버려진 낚싯줄 하나가 바다 친구를 오래 괴롭혀요.');
   }
 
+  /** 이번 다이빙에 더 심을 수 있는지 */
+  get canPlant() {
+    return this.planted < PLANT_PER_DIVE;
+  }
+
+  /** 빈자리에 산호 조각을 심었어요 */
+  plantCoral(plot: number) {
+    if (!this.canPlant) return;
+    const list = save.corals ?? (save.corals = []);
+    if (list.some((c) => c.plot === plot)) return;
+    this.planted++;
+    list.push({ plot, at: Date.now(), seen: 0 });
+    persist();
+    this.learn('coral-restore');
+    this.say({ text: '산호 조각을 심었어요 · 다이빙할 때마다 조금씩 자라요', tone: 'say' }, 2.6);
+  }
+
+  /** 산호 묘목장에 처음 왔어요 */
+  nearNursery() {
+    const none = !(save.corals ?? []).length;
+    this.say({ text: none ? '산호 묘목장이에요. 나무에서 기른 조각을 둘레 빈자리에 심어요' : '산호 묘목장이에요. 심은 산호가 얼마나 자랐나 봐요', tone: 'say' }, 3);
+  }
+
   /** 너무 빨리 다가갔어요: 거북이 놀라지 않게 멈추라고 해요 */
   tooFast() {
     this.say({ text: '거북이 놀라요. 핀킥을 멈추고 천천히 손을 뻗어요', tone: 'warn' }, 2.2);
@@ -1232,6 +1271,12 @@ export class DiveFlow {
     }
     if (this.phase === 'fun') {
       const c = this.care;
+      if (c?.plot?.kind === 'empty') {
+        return this.canPlant
+          ? { text: '빈자리 · 산호 조각 심기', key: 'care' }
+          : { text: `오늘은 ${PLANT_PER_DIVE}조각까지 · 산호가 자리 잡을 시간을 줘요` };
+      }
+      if (c?.plot) return { text: `심은 산호 · ${CORAL_STAGE[c.plot.stage]}`, tone: 'name' };
       if (c?.turtle) return { text: `거북 앞발의 줄 · 풀기 (${c.left}바퀴)`, key: 'care' };
       if (c?.home) return { text: `${c.name} 안에 ${c.home}가 살아요 · 그대로 두기`, key: 'care' };
       if (c) return { text: `${c.name} · 줍기`, key: 'care' };
@@ -1289,6 +1334,9 @@ export class DiveFlow {
   }
 
 }
+
+/** 심은 산호가 자란 정도 */
+const CORAL_STAGE = ['갓 심은 조각이에요', '조금 자랐어요', '반쯤 자랐어요', '다 자랐어요 · 작은 물고기가 모였어요'];
 
 /** 받침이 있는지 (을/를 고르기) */
 function hasBatchim(word: string) {

@@ -1,5 +1,6 @@
 import { FISH, SEAS } from './data';
 import { levelOpen } from './badges';
+import { PLOTS } from './health';
 import { dayKey, persist, save, today, type LogEntry, type SaveData } from './save';
 
 /**
@@ -81,6 +82,15 @@ export const GOALS: Goal[] = [
     how: '펀다이빙에서 바닥을 살펴요 · 누가 사는 병과 캔은 그대로',
     kind: 'care',
     done: (t) => t.some((e) => e.mode === 'fun' && (e.litter ?? 0) >= 3),
+  },
+  {
+    id: 'plant-coral',
+    icon: '🪸',
+    title: '산호 한 조각 심기',
+    how: '펀다이빙으로 줄 남쪽 묘목장 · 나무에서 기른 조각을 빈자리에',
+    kind: 'care',
+    can: (s) => (s.corals ?? []).length < PLOTS,
+    done: (t) => t.some((e) => (e.corals ?? 0) > 0),
   },
   {
     id: 'turtle-free',

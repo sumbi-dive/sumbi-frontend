@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { BLUE_HOLE, KELP_VALLEY, SEABED_DEPTH, WRECK } from './scene';
+import { BLUE_HOLE, KELP_VALLEY, NURSERY, SEABED_DEPTH, WRECK } from './scene';
 import { OBSTACLES, bedHeight } from './reef';
 import { waterize } from './water';
 
@@ -177,10 +177,11 @@ function makeLitter(kind: LitterKind, home: boolean): THREE.Object3D {
 }
 
 /** 바닥에서 쓰레기를 둘 수 있는 자리인지 (구멍·골짜기 깊은 곳, 난파선, 바위 안은 피해요) */
-function freeSpot(x: number, z: number) {
+export function freeSpot(x: number, z: number, nurseryOk = false) {
   if (Math.hypot(x - BLUE_HOLE.x, z - BLUE_HOLE.z) < BLUE_HOLE.outer + 1) return false;
   if (Math.hypot(x - KELP_VALLEY.x, z - KELP_VALLEY.z) < KELP_VALLEY.inner + 1.5) return false;
   if (Math.hypot(x - WRECK.x, z - WRECK.z) < WRECK.len * 0.6 + 1) return false;
+  if (!nurseryOk && Math.hypot(x - NURSERY.x, z - NURSERY.z) < 3.6) return false;
   const y = BED_Y + bedHeight(x, z);
   for (const o of OBSTACLES) {
     const q = Math.hypot((x - o.c.x) / (o.r.x + 0.25), (y - o.c.y) / (o.r.y + 0.25), (z - o.c.z) / (o.r.z + 0.25));

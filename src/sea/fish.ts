@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SCHOOL_BOOST } from '../health';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FISH, livesIn, type FishSpecies } from '../data';
 import { SEA, TIME } from '../seas';
@@ -1012,7 +1013,8 @@ class Species {
     }
 
     // 가벼움 화질에서는 마릿수를 줄여요. 짝 짓는 종은 짝수로
-    let count = Math.max(1, Math.round(sp.count * QUALITY.fishScale));
+    // 바다가 살아나면 떼 지어 다니는 친구가 늘어요 (health.ts)
+    let count = Math.max(1, Math.round(sp.count * QUALITY.fishScale * (sp.school ? SCHOOL_BOOST : 1)));
     if (this.kind === 'pair' && count > 1) count -= count % 2;
 
     const geo = makeGeometry(sp, this.len);

@@ -1,5 +1,6 @@
 import { BADGES, FISH, RULES, type Badge } from './data';
 import { persist, save, today, type SaveData } from './save';
+import { PLOTS, seaHealth } from './health';
 
 /** 켈프 숲에 사는 친구들 */
 const KELP_FRIENDS = ['garibaldi', 'bollak', 'sheephead', 'giantoctopus', 'seaotter'];
@@ -18,6 +19,8 @@ const WHEN: Record<string, (s: SaveData) => boolean> = {
   wreck: (s) => s.log.some((e) => e.wreck),
   'clean-sea': (s) => (s.cleaned ?? 0) >= 20,
   'turtle-free': (s) => s.log.some((e) => e.freed),
+  'coral-garden': (s) => (s.corals ?? []).length >= PLOTS,
+  'reef-alive': (s) => seaHealth(s).level >= 3,
   'good-buddy': (s) => s.log.some((e) => !!e.buddy && e.buddy.watched >= 0.95 && e.buddy.met && (e.buddy.judge === 'ok' || e.buddy.judge === 'helped')),
   'photo-10': (s) => (s.photoOf ?? []).filter((k) => k !== 'buddy' && k !== 'wreck').length >= 10,
   'still-water': (s) => s.log.some((e) => e.mode === 'float' && e.sec >= 180 && (e.float?.calm ?? 0) >= 0.7),

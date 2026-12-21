@@ -4,6 +4,7 @@ import { pickedLevel } from './badges';
 import { DiveFlow, type DiveMode } from './dive/flow';
 import { FISH } from './data';
 import { meetFish, persist, save } from './save';
+import { coralStage } from './health';
 import { Controls, isTouch } from './sea/controls';
 import { DiverBody } from './sea/diver';
 import { Buddy } from './sea/buddy';
@@ -12,6 +13,7 @@ import { Hands } from './sea/hands';
 import { WRECK_OPENINGS, bedHeight, createReef } from './sea/reef';
 import { createKelpForest } from './sea/kelp';
 import { Litter } from './sea/litter';
+import { Nursery } from './sea/nursery';
 import { Hud } from './sea/hud';
 import { BUBBLE_VENT, SEABED_DEPTH, SeaScene, WRECK } from './sea/scene';
 import { Splash } from './sea/splash';
@@ -140,6 +142,23 @@ function startDive(mode: DiveMode) {
       litter.reset();
       litterSpotted = false;
       turtleNoticed = false;
+      nurseryNoticed = false;
+      // 지난번에 심은 산호가 자랐으면 해솔이 알려줘요
+      const grew = nursery.refresh();
+      if (grew.length) {
+        const top = Math.max(...grew.map((c) => coralStage(c)));
+        for (const c of grew) c.seen = coralStage(c);
+        persist();
+        setTimeout(
+          () =>
+            overlay.toast(
+              '해솔',
+              top >= 3 ? '심은 산호가 다 자랐어요!' : '지난번에 심은 산호가 자랐어요',
+              top >= 3 ? '작은 물고기들이 찾아와 둘레를 맴돌아요. 줄 남쪽 묘목장에 가 봐요.' : `산호 ${grew.length}그루가 조금 더 컸어요. 줄 남쪽 묘목장에 들러 봐요.`,
+            ),
+          3500,
+        );
+      }
     }
     if (mode === 'haenyeo') {
       tewak.show(body);
@@ -293,10 +312,22 @@ world.scene.add(litter.group);
 let litterSpotted = false;
 let turtleNoticed = false;
 let lastLoosen = 0;
+// 산호 묘목장: 줄 남쪽 모래밭
+const nursery = new Nursery();
+world.scene.add(nursery.group);
+let nurseryNoticed = false;
 function care() {
   if (flow.paused) return;
   const t = litter.target(camera);
-  if (!t) return;
+  if (!t) {
+    const p = nursery.target(camera);
+    if (p?.kind === 'empty' && flow.canPlant) {
+      flow.plantCoral(p.plot);
+      nursery.refresh();
+      sound.pop();
+    }
+    return;
+  }
   if (t.kind === 'turtle') {
     // 빨리 다가가면 거북이 놀라요: 거의 멈춰야 풀 수 있어요
     if (body.speed > 0.6) {
@@ -465,11 +496,25 @@ renderer.setAnimationLoop((now: number) => {
 
   // 바다 지키기: 손 닿는 쓰레기·거북 알려주기
   litter.show(flow.phase === 'fun');
+  nursery.show(flow.phase === 'fun');
   if (flow.phase === 'fun') {
-    if (active) litter.update(dt, body.position);
+    if (active) {
+      litter.update(dt, body.position);
+      nursery.update(dt);
+    }
     const t = litter.target(camera);
-    flow.care = t ? { name: t.name, home: t.home, turtle: t.kind === 'turtle', left: litter.turtleLeft } : null;
-    overlay.setPick(!!t && running, !t ? '줍기' : t.kind === 'turtle' ? '풀기' : t.home ? '두기' : '줍기');
+    const p = t ? null : nursery.target(camera);
+    flow.care = t
+      ? { name: t.name, home: t.home, turtle: t.kind === 'turtle', left: litter.turtleLeft }
+      : p
+        ? { name: '산호', home: null, turtle: false, plot: { kind: p.kind, stage: p.stage } }
+        : null;
+    const canPlant = p?.kind === 'empty' && flow.canPlant;
+    overlay.setPick((!!t || canPlant) && running, canPlant ? '심기' : !t ? '줍기' : t.kind === 'turtle' ? '풀기' : t.home ? '두기' : '줍기');
+    if (!nurseryNoticed && nursery.near(body.position)) {
+      nurseryNoticed = true;
+      flow.nearNursery();
+    }
     if (!litterSpotted && !t && body.depth > 2) {
       const seen = litter.spotted(camera);
       if (seen) {
@@ -545,4 +590,4 @@ Promise.race([Promise.all([drawn, loadHuman()]), new Promise((r) => setTimeout(r
 });
 
 // 개발 중에만: 콘솔에서 위치를 바로 옮겨 확인할 수 있게 (예: __sumbi.body.position.y = -5)
-if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands, renderer, world, reefMs, autoRes, QUALITY, gyro, controls, samchon, tewak, litter } });
+if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands, renderer, world, reefMs, autoRes, QUALITY, gyro, controls, samchon, tewak, litter, nursery } });

@@ -360,6 +360,10 @@ body[data-phase='watch']:has(.protocol:not(.hidden)) .hint { bottom: calc(max(70
 .goals li i { flex: none; width: 26px; height: 26px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-style: normal; font-size: 14px; }
 .goals li b { display: block; font-size: 13.5px; }
 .goals li span { display: block; font-size: 11.5px; line-height: 1.4; color: var(--ink-soft); }
+.reef-health { margin: -6px 0 14px; padding: 10px 12px; border-radius: 14px; background: #eef6f5; }
+.reef-bar { height: 6px; border-radius: 3px; background: #d6e6e3; overflow: hidden; }
+.reef-bar i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #6cc6b4, #f0925c); }
+.reef-what { margin: 6px 0 0; font-size: 11.5px; line-height: 1.4; color: var(--ink-soft); }
 .goals li.done i { background: #2ec4b6; color: #fff; font-weight: 700; }
 .goals li.done b { color: var(--ink-soft); text-decoration: line-through; text-decoration-color: rgba(0, 0, 0, 0.25); }
 .goals li.done span { display: none; }

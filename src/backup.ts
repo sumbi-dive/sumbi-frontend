@@ -131,11 +131,23 @@ export function mergeSaves(cur: SaveData, inc: SaveData): SaveData {
     funTime: Math.max(cur.funTime, inc.funTime),
     shots: Math.max(cur.shots ?? 0, inc.shots ?? 0),
     cleaned: Math.max(cur.cleaned ?? 0, inc.cleaned ?? 0),
+    corals: mergeCorals(cur.corals ?? [], inc.corals ?? []),
+    healthSeen: Math.max(cur.healthSeen ?? 0, inc.healthSeen ?? 0),
     photoOf: union(cur.photoOf ?? [], inc.photoOf ?? []),
     safetySeen: cur.safetySeen || inc.safetySeen,
     funSeen: cur.funSeen || inc.funSeen,
     haenyeoSeen: cur.haenyeoSeen || inc.haenyeoSeen,
   };
+}
+
+/** 산호는 자리마다 먼저 심은 것을 남겨요 */
+function mergeCorals(a: NonNullable<SaveData['corals']>, b: NonNullable<SaveData['corals']>) {
+  const byPlot = new Map<number, NonNullable<SaveData['corals']>[number]>();
+  for (const c of [...a, ...b]) {
+    const had = byPlot.get(c.plot);
+    if (!had || c.at < had.at) byPlot.set(c.plot, c);
+  }
+  return [...byPlot.values()].sort((x, y) => x.plot - y.plot);
 }
 
 /** 바꾸기: 불러온 기록을 그대로 쓰되, 기기 설정은 지금 기기 것을 둬요 */
