@@ -390,6 +390,11 @@ body[data-phase='watch']:has(.protocol:not(.hidden)) .hint { bottom: calc(max(70
 .fish-cell { position: relative; }
 .fish-cell .moon { position: absolute; top: 4px; right: 6px; font-style: normal; font-size: 12px; }
 .fish-cell .moon.hint { opacity: 0.45; filter: grayscale(1); }
+.dex-sec { margin: 16px 0 8px; font-size: 13px; font-weight: 700; color: var(--ink-soft); display: flex; justify-content: space-between; }
+.dex-sec em { font-style: normal; font-weight: 500; }
+.rare-cell { background: #fff4e0; }
+.rare-icon { font-style: normal; font-size: 34px; line-height: 42px; }
+.rare-cell.unknown .rare-icon { filter: grayscale(1) brightness(0.35); opacity: 0.35; }
 .dex-detail .night-note { margin-top: 6px; color: #3b4f8f; }
 .dex-detail .rule-link { margin-top: 6px; color: #0f9488; font-weight: 600; }
 

@@ -3,6 +3,7 @@ import { restTalk } from './talk';
 import type { PhotoSubject } from '../photos';
 import { checkGoals, todayGoals } from '../goals';
 import * as THREE from 'three';
+import { RARE, type RareDef } from '../sea/rare';
 import { HEALTH_NAMES, PLANT_PER_DIVE, healthRose, refreshClarity } from '../health';
 import { SoundEngine } from '../audio/sound';
 import { ruleById } from '../data';
@@ -1205,9 +1206,14 @@ export class DiveFlow {
   }
 
   // ── 드문 만남 ──────────────────────────────────────
-  /** 멀리서 혹등고래 노래가 들리기 시작했어요 */
-  rareSong() {
-    const first = !save.rare?.humpback;
+  /** 소리가 먼저 들리기 시작했어요 (고래 노래, 돌고래 휘파람) */
+  rareSong(def: RareDef) {
+    const first = !save.rare?.[def.id];
+    if (def.sound === 'dolphin') {
+      this.say({ text: '휘파람 소리가 가까워져요 · 가만히 기다려요', tone: 'say' }, 4);
+      this.ui.toast('해솔', first ? '들려요? 돌고래 휘파람이에요' : '돌고래들이 와요', first ? '제주 바다에 사는 남방큰돌고래예요. 서로 휘파람으로 부르며 다녀요.' : '이번엔 몇 마리일까요?', 'soft');
+      return;
+    }
     this.say({ text: '멀리서 노래가 들려요 · 가만히 떠서 귀 기울여요', tone: 'say' }, 4);
     this.ui.toast(
       '해솔',
@@ -1217,26 +1223,29 @@ export class DiveFlow {
     );
   }
 
-  /** 큰 그림자가 지나가기 시작해요 */
-  rarePass() {
-    this.say({ text: '저 멀리 큰 그림자가 지나가요 · 천천히 둘러봐요', tone: 'say' }, 3.5);
+  /** 손님이 지나가기 시작해요 */
+  rarePass(def: RareDef) {
+    this.say({ text: def.spot, tone: 'say' }, 3.5);
   }
 
-  /** 고래를 쫓아 너무 가까이 갔어요 */
-  rareClose() {
-    this.learn('whale-distance');
-    this.say({ text: '고래가 비켜 가요. 쫓지 말고 멈춰서 지나가게 둬요', tone: 'warn' }, 3);
+  /** 쫓아가 너무 가까이 갔어요 */
+  rareClose(def: RareDef) {
+    this.learn(def.rule);
+    this.say({ text: `${def.name}${hasBatchim(def.name) ? '이' : '가'} 비켜 가요. 쫓지 말고 멈춰서 지나가게 둬요`, tone: 'warn' }, 3);
   }
 
-  /** 고래를 눈으로 만났어요 */
-  meetRare(id: string, name: string) {
-    if (!this.rareKeys.includes(id)) this.rareKeys.push(id);
+  /** 드문 친구를 눈으로 만났어요 */
+  meetRare(def: RareDef) {
+    if (!this.rareKeys.includes(def.id)) this.rareKeys.push(def.id);
     const met = save.rare ?? (save.rare = {});
-    const first = !met[id];
-    if (first) met[id] = today();
+    const first = !met[def.id];
+    if (first) met[def.id] = today();
     persist();
     this.sound.chime();
-    this.ui.toast(first ? '드문 만남 · 처음' : '드문 만남', name, first ? '길이 10m가 넘는 고래가 천천히 지나갔어요. 오늘은 운이 좋은 날이에요.' : '다시 만났어요. 볼 때마다 커다랗고 조용해요.', 'badge');
+    const n = RARE.filter((d) => met[d.id]).length;
+    this.ui.toast(first ? `드문 친구 · 도감 ${n} / ${RARE.length}` : '드문 만남', `${def.icon} ${def.name}`, first ? def.note : '다시 만났어요. 오늘은 운이 좋은 날이에요.', 'badge');
+    // 처음 만나면 그 친구의 수칙도 알려줘요 (가까이 가지 않아도)
+    if (first) this.learn(def.rule);
   }
 
   /** 산호 묘목장에 처음 왔어요 */

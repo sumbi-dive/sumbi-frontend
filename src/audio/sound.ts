@@ -805,6 +805,14 @@ export class SoundEngine {
     this.whale(ctx.currentTime + 0.05, this.rareBus);
   }
 
+  /** 드문 만남: 가까이 오는 남방큰돌고래 무리의 휘파람과 딸깍 소리 (volume 0~1) */
+  dolphinCall(volume = 1) {
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running') return;
+    this.rareBus.gain.setValueAtTime(Math.max(0.05, Math.min(1, volume)) * 2.2, ctx.currentTime);
+    this.dolphins(ctx.currentTime + 0.05, this.rareBus);
+  }
+
   /** 혹등고래 노래 한 소절: 낮게 시작해 올라갔다 내려오는 긴 울음 두세 번 */
   private whale(now: number, bus: GainNode = this.deepBus) {
     const ctx = this.ctx!;
@@ -842,7 +850,7 @@ export class SoundEngine {
   }
 
   /** 남방큰돌고래 무리: 높게 휘는 휘파람 몇 번과 빠른 딸깍 소리 (먹이 찾는 소리) */
-  private dolphins(now: number) {
+  private dolphins(now: number, bus: GainNode = this.deepBus) {
     const ctx = this.ctx!;
     const whistles = Math.floor(rand(2, 6));
     for (let i = 0; i < whistles; i++) {
@@ -861,7 +869,7 @@ export class SoundEngine {
       g.gain.setValueAtTime(0.0001, t);
       g.gain.exponentialRampToValueAtTime(0.12, t + 0.04);
       g.gain.exponentialRampToValueAtTime(0.0001, t + len);
-      o.connect(g).connect(this.deepBus);
+      o.connect(g).connect(bus);
       o.start(t);
       o.stop(t + len + 0.05);
     }
@@ -873,7 +881,7 @@ export class SoundEngine {
       const src = ctx.createBufferSource();
       src.buffer = this.click;
       src.playbackRate.value = rand(1.4, 2);
-      src.connect(this.gain(rand(0.08, 0.16), this.deepBus));
+      src.connect(this.gain(rand(0.08, 0.16), bus));
       src.start(t);
       t += gap;
       gap = Math.max(0.006, gap * 0.9);

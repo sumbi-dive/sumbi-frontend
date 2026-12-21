@@ -360,12 +360,12 @@ function care() {
 // ── 드문 만남: 멀리서 노래하며 지나가는 혹등고래 ────────────
 const rare = new RareVisitors();
 world.scene.add(rare.group);
-rare.onSong = (v) => sound.whaleSong(v);
-rare.onEvent = (e) => {
-  if (e === 'song') flow.rareSong();
-  else if (e === 'pass') flow.rarePass();
-  else if (e === 'close') flow.rareClose();
-  else if (e === 'met') flow.meetRare('humpback', '혹등고래');
+rare.onSound = (kind, v) => (kind === 'whale' ? sound.whaleSong(v) : sound.dolphinCall(v));
+rare.onEvent = (e, def) => {
+  if (e === 'song') flow.rareSong(def);
+  else if (e === 'pass') flow.rarePass(def);
+  else if (e === 'close') flow.rareClose(def);
+  else if (e === 'met') flow.meetRare(def);
 };
 
 // ── 수중 카메라 ───────────────────────────────────────
@@ -389,7 +389,8 @@ function photoSubject(): PhotoSubject {
     return d < maxD && v.divideScalar(d).dot(camDir) > Math.cos(THREE.MathUtils.degToRad(deg));
   };
   if (buddy.group.visible && inView(buddy.position, 8, 20)) return { kind: 'buddy', name: '해솔' };
-  if (rare.inView(camera)) return { kind: 'rare', id: 'humpback', name: '혹등고래' };
+  const guest = rare.inView(camera);
+  if (guest) return { kind: 'rare', id: guest.id, name: guest.name };
   if (body.depth > 3 && inView(new THREE.Vector3(WRECK.x, -SEABED_DEPTH + 1, WRECK.z), 16, 35)) return { kind: 'wreck', name: '난파선' };
   return { kind: 'sea', name: `${SEA.name} ${body.depth.toFixed(1)}m` };
 }
