@@ -34,7 +34,7 @@ export interface LogEntry {
   net?: Record<string, number>;
 }
 /** 일지는 최근 것만 이만큼 남겨요 (저장 공간) */
-const LOG_MAX = 300;
+export const LOG_MAX = 300;
 
 export interface SaveData {
   fish: string[];
@@ -80,6 +80,8 @@ export interface SaveData {
   level: 1 | 2;
   /** 고른 날씨 */
   weather: 'clear' | 'cloudy' | 'rain' | 'rough';
+  /** 이 기기에서 마지막으로 기록을 내보낸 때 (ms) */
+  lastBackup?: number;
   /** 인터넷 없이 열리게 받아 두었다고 알렸는지 */
   offlineReady?: boolean;
   /** 홈 화면에 추가 안내를 "다음에"로 접었는지 */
@@ -94,7 +96,7 @@ export interface SaveData {
   goals?: { day: string; ids: string[]; done: string[] };
 }
 
-const empty: SaveData = {
+export const EMPTY_SAVE: SaveData = {
   fish: [],
   met: {},
   rules: [],
@@ -125,13 +127,19 @@ const empty: SaveData = {
 function load(): SaveData {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? { ...empty, ...JSON.parse(raw) } : { ...empty };
+    return raw ? { ...EMPTY_SAVE, ...JSON.parse(raw) } : { ...EMPTY_SAVE };
   } catch {
-    return { ...empty };
+    return { ...EMPTY_SAVE };
   }
 }
 
 export const save: SaveData = load();
+
+/** 기록을 통째로 바꾸고 다시 열어요 (불러오기) */
+export function replaceSave(next: SaveData) {
+  localStorage.setItem(KEY, JSON.stringify(next));
+  location.reload();
+}
 
 export function persist() {
   try {

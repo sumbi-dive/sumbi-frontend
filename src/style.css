@@ -686,3 +686,30 @@ body[data-phase='float'] .readout { opacity: 0; transition: opacity 1s; }
 .update-bar { position: fixed; left: 50%; bottom: max(14px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 40; display: none; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 600; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25); white-space: nowrap; }
 body.menu-open .update-bar { display: flex; }
 .update-bar button { padding: 8px 14px; border-radius: 999px; background: #2ec4b6; color: #fff; font-weight: 700; font-size: 13.5px; }
+
+/* 기록 옮기기 */
+.backup-link { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin-top: 10px; padding: 11px 14px; border-radius: 14px; background: #eef2f3; font-weight: 700; font-size: 14px; text-align: left; }
+.backup-link em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--ink-soft); }
+.lead.small { font-size: 14px; line-height: 1.6; }
+.backup-table { width: 100%; margin: 10px 0 12px; border-collapse: separate; border-spacing: 0; font-size: 13.5px; font-variant-numeric: tabular-nums; background: #f3f7f8; border-radius: 14px; overflow: hidden; }
+.backup-table th, .backup-table td { padding: 7px 12px; text-align: right; }
+.backup-table th:first-child { text-align: left; font-weight: 500; color: var(--ink-soft); }
+.backup-table thead th { font-size: 12px; font-weight: 700; color: var(--ink-soft); background: #e8eff1; }
+.backup-table tbody tr + tr th, .backup-table tbody tr + tr td { border-top: 1px solid rgba(0, 0, 0, 0.05); }
+.backup-actions, .backup-choice { display: flex; flex-direction: column; gap: 8px; }
+.backup-pick { display: block; text-align: center; cursor: pointer; }
+.backup-choice .start { display: flex; flex-direction: column; gap: 3px; align-items: center; }
+.backup-choice .start span { font-size: 12px; font-weight: 500; opacity: 0.8; }
+.backup-note { margin: 0 0 10px; padding: 9px 12px; border-radius: 12px; background: #e6f6f3; font-size: 13px; line-height: 1.5; color: #1f6f66; }
+.backup-note.warn { background: #fff1e6; color: #a55a1c; }
+
+.backup-check { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #f3f7f8; font-size: 14px; font-weight: 600; }
+.backup-check input { width: 18px; height: 18px; accent-color: #2ec4b6; }
+.backup-check em { margin-left: auto; font-style: normal; font-weight: 500; font-size: 12px; color: var(--ink-soft); }
+.backup-last { margin: 2px 0 6px; font-size: 12.5px; color: var(--ink-soft); text-align: center; }
+.backup-storage { margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #f3f7f8; display: flex; flex-direction: column; gap: 8px; }
+.backup-keep, .backup-keep p { margin: 0; font-size: 14px; font-weight: 700; display: flex; flex-direction: column; gap: 2px; }
+.backup-keep { gap: 8px; }
+.backup-keep em { font-style: normal; font-weight: 500; font-size: 12px; color: var(--ink-soft); line-height: 1.5; }
+.backup-keep.on { color: #1f6f66; }
+.backup-usage { margin: 0; font-size: 12.5px; color: var(--ink-soft); }

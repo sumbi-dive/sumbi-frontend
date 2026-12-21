@@ -43,23 +43,51 @@ function done<T>(req: IDBRequest<T>): Promise<T> {
   });
 }
 
+/** 같은 사진인지 알아보는 열쇠 (찍은 때와 찍은 것) */
+export const photoKey = (p: Pick<Photo, 'at' | 'subject'>) => `${p.at}-${p.subject.name}`;
+
+/** 넘치면 찍은 때가 오래된 것부터 지워요 (불러온 옛 사진이 뒤에 들어와도 맞게). 남은 장수를 돌려줘요 */
+async function trim(store: IDBObjectStore): Promise<number> {
+  const all = (await done(store.getAll())) as Photo[];
+  all.sort((a, b) => a.at - b.at);
+  const over = all.slice(0, Math.max(0, all.length - PHOTO_MAX));
+  for (const p of over) await done(store.delete(p.id));
+  return all.length - over.length;
+}
+
 /** 새 사진을 넣고, 넘치면 오래된 것부터 지워요. 지금 장수를 돌려줘요 */
 export async function addPhoto(p: Omit<Photo, 'id'>): Promise<number> {
   const db = await open();
   const store = db.transaction(STORE, 'readwrite').objectStore(STORE);
   await done(store.add(p));
-  const keys = (await done(store.getAllKeys())) as number[];
-  for (const k of keys.slice(0, Math.max(0, keys.length - PHOTO_MAX))) await done(store.delete(k));
+  const n = await trim(store);
   db.close();
-  return Math.min(keys.length, PHOTO_MAX);
+  return n;
 }
 
-/** 사진 모두 (새것부터) */
+/** 다른 기기에서 가져온 사진을 더해요 (이미 있는 사진은 건너뛰어요). 새로 더한 장수를 돌려줘요 */
+export async function importPhotos(list: Omit<Photo, 'id'>[]): Promise<number> {
+  const db = await open();
+  const store = db.transaction(STORE, 'readwrite').objectStore(STORE);
+  const have = new Set(((await done(store.getAll())) as Photo[]).map(photoKey));
+  let added = 0;
+  for (const p of list) {
+    if (have.has(photoKey(p))) continue;
+    have.add(photoKey(p));
+    await done(store.add(p));
+    added++;
+  }
+  await trim(store);
+  db.close();
+  return added;
+}
+
+/** 사진 모두 (새로 찍은 것부터) */
 export async function listPhotos(): Promise<Photo[]> {
   const db = await open();
   const all = (await done(db.transaction(STORE).objectStore(STORE).getAll())) as Photo[];
   db.close();
-  return all.reverse();
+  return all.sort((a, b) => b.at - a.at);
 }
 
 export async function deletePhoto(id: number) {
