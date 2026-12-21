@@ -919,7 +919,7 @@ function logCard(e: LogEntry, no: number) {
         <b>${MODE_ICON[e.mode]} ${MODE_NAME[e.mode]}${e.mode === 'free' && (e.level ?? 1) >= 2 ? ` Lv.${e.level}` : ''}</b>
         <time>${when}</time>
       </header>
-      <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}${wx && wx.id !== 'clear' ? ` · ${wx.icon} ${esc(wx.name)}` : ''}${e.wreck ? ' · 🚢 난파선' : ''}</p>
+      <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}${wx && wx.id !== 'clear' ? ` · ${wx.icon} ${esc(wx.name)}` : ''}${e.wreck ? ' · 🚢 난파선' : ''}${e.kelp ? ' · 🌿 켈프 숲' : ''}${e.litter ? ` · 🧤 쓰레기 ${e.litter}개` : ''}${e.freed ? ' · 🐢 거북 구조' : ''}</p>
       <div class="log-stats">
         ${
           e.mode === 'float'
@@ -981,12 +981,20 @@ export function funSummaryView(s: FunSummary) {
     : '<p class="none">새 친구는 없었어요. 가만히 떠 있으면 물고기가 먼저 다가와요.</p>';
   return {
     kicker: '펀다이빙 · 오늘 만난 친구',
-    title: s.fish.length ? `새 친구 ${s.fish.length}마리를 만났어요` : '즐겁게 놀았어요',
+    title: s.fish.length
+      ? `새 친구 ${s.fish.length}마리를 만났어요`
+      : s.freed
+        ? '거북을 풀어 줬어요'
+        : s.litter
+          ? `바다 쓰레기 ${s.litter}개를 가져 나왔어요`
+          : '즐겁게 놀았어요',
     html: `
       <div class="stats">
         <div><b>${mmss(s.time)}</b><span>논 시간</span></div>
         <div><b>${save.fish.length}<small>/${FISH.length}</small></b><span>도감</span></div>
+        ${s.litter || s.freed ? `<div><b>${s.litter}<small>개</small></b><span>주운 쓰레기</span></div>` : ''}
       </div>
+      ${s.freed ? '<p class="care-note">🐢 낚싯줄에 걸린 거북을 풀어 줬어요</p>' : ''}
       <p class="sec">새 친구</p>${fish}`,
   };
 }

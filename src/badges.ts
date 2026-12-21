@@ -16,6 +16,8 @@ const WHEN: Record<string, (s: SaveData) => boolean> = {
   'kelp-friends': (s) => KELP_FRIENDS.filter((id) => s.fish.includes(id)).length >= 3,
   'big-blue': (s) => ['manta', 'trevally', 'bangeo'].some((id) => s.fish.includes(id)),
   wreck: (s) => s.log.some((e) => e.wreck),
+  'clean-sea': (s) => (s.cleaned ?? 0) >= 20,
+  'turtle-free': (s) => s.log.some((e) => e.freed),
   'good-buddy': (s) => s.log.some((e) => !!e.buddy && e.buddy.watched >= 0.95 && e.buddy.met && (e.buddy.judge === 'ok' || e.buddy.judge === 'helped')),
   'photo-10': (s) => (s.photoOf ?? []).filter((k) => k !== 'buddy' && k !== 'wreck').length >= 10,
   'still-water': (s) => s.log.some((e) => e.mode === 'float' && e.sec >= 180 && (e.float?.calm ?? 0) >= 0.7),

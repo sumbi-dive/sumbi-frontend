@@ -11,6 +11,7 @@ import { Fishes } from './sea/fish';
 import { Hands } from './sea/hands';
 import { WRECK_OPENINGS, bedHeight, createReef } from './sea/reef';
 import { createKelpForest } from './sea/kelp';
+import { Litter } from './sea/litter';
 import { Hud } from './sea/hud';
 import { BUBBLE_VENT, SEABED_DEPTH, SeaScene, WRECK } from './sea/scene';
 import { Splash } from './sea/splash';
@@ -134,6 +135,12 @@ function startDive(mode: DiveMode) {
   const levelChanged = mode === 'free' && flow.level !== pickedLevel();
   if (flow.phase === 'intro' || flow.mode !== mode || levelChanged) {
     flow.begin(mode);
+    // 펀다이빙: 바닥에 쓰레기를 새로 흩고, 낚싯줄에 걸린 거북을 둬요
+    if (mode === 'fun') {
+      litter.reset();
+      litterSpotted = false;
+      turtleNoticed = false;
+    }
     if (mode === 'haenyeo') {
       tewak.show(body);
       samchon.start(body);
@@ -266,6 +273,7 @@ flow.onHaenyeoEnd = (s) => {
   overlay.sheet(v.kicker, v.title, box, '처음으로', () => hud.showIntro(true), 'summary');
 };
 function pick() {
+  if (flow.phase === 'fun') return care();
   if (flow.mode !== 'haenyeo' || flow.phase !== 'dive' || flow.paused) return;
   const t = fishes.harvestTarget(camera);
   if (!t) return;
@@ -277,6 +285,42 @@ function pick() {
   fishes.take(t);
   tewak.add(t.species.id);
   flow.addCatch(t.species.id, t.species.name);
+}
+
+// ── 바다 지키기 (펀다이빙) ──────────────────────────────
+const litter = new Litter();
+world.scene.add(litter.group);
+let litterSpotted = false;
+let turtleNoticed = false;
+let lastLoosen = 0;
+function care() {
+  if (flow.paused) return;
+  const t = litter.target(camera);
+  if (!t) return;
+  if (t.kind === 'turtle') {
+    // 빨리 다가가면 거북이 놀라요: 거의 멈춰야 풀 수 있어요
+    if (body.speed > 0.6) {
+      flow.tooFast();
+      return;
+    }
+    // 한 바퀴씩 천천히: 바로 이어서 누르면 기다려요
+    const now = performance.now();
+    if (now - lastLoosen < 900) return;
+    lastLoosen = now;
+    const done = litter.loosen();
+    if (done) sound.chime();
+    else sound.pop();
+    flow.untangle(litter.turtleLeft);
+    return;
+  }
+  if (t.home) {
+    litter.leave(t);
+    flow.leaveHome(t.name, t.home);
+    return;
+  }
+  litter.take(t);
+  sound.pop();
+  flow.pickLitter(t.name);
 }
 
 // ── 수중 카메라 ───────────────────────────────────────
@@ -320,7 +364,7 @@ function takePhoto() {
 window.addEventListener('keydown', (e) => {
   if (e.repeat || !running || overlay.paused || typing(e)) return;
   if (e.key === 'Enter') {
-    if (flow.phase === 'dive' && flow.mode === 'haenyeo') pick();
+    if ((flow.phase === 'dive' && flow.mode === 'haenyeo') || flow.phase === 'fun') pick();
     else flow.go();
   }
   else if (e.code === 'KeyE') flow.equalize();
@@ -419,6 +463,26 @@ renderer.setAnimationLoop((now: number) => {
     if (!flow.paused) samchon.update(dt, time, body);
   }
 
+  // 바다 지키기: 손 닿는 쓰레기·거북 알려주기
+  litter.show(flow.phase === 'fun');
+  if (flow.phase === 'fun') {
+    if (active) litter.update(dt, body.position);
+    const t = litter.target(camera);
+    flow.care = t ? { name: t.name, home: t.home, turtle: t.kind === 'turtle', left: litter.turtleLeft } : null;
+    overlay.setPick(!!t && running, !t ? '줍기' : t.kind === 'turtle' ? '풀기' : t.home ? '두기' : '줍기');
+    if (!litterSpotted && !t && body.depth > 2) {
+      const seen = litter.spotted(camera);
+      if (seen) {
+        litterSpotted = true;
+        flow.spotLitter(seen);
+      }
+    }
+    if (!turtleNoticed && litter.turtleTangled && litter.turtlePos.distanceTo(body.position) < 6) {
+      turtleNoticed = true;
+      flow.nearTurtle();
+    }
+  } else flow.care = null;
+
   // 난파선 둘레 (배 가운데서 7m 안, 5m보다 깊을 때)
   if (Math.hypot(body.position.x - WRECK.x, body.position.z - WRECK.z) < 7 && body.depth > 5) {
     flow.nearWreck(Math.min(...WRECK_OPENINGS.map((p) => p.distanceTo(body.position))));
@@ -460,7 +524,7 @@ renderer.setAnimationLoop((now: number) => {
   // 카메라를 들면 이름은 뷰파인더에 보여서, 아래 줄엔 '찰칵' 안내가 나와요
   const fishName = known && !overlay.cameraOn && !flow.saying && focus.progress > 0.4 ? `${focus.species.name} · ${focus.species.scientific}` : '';
   // 물질 중 손 닿는 게 있으면 이름보다 '따기' 안내가 먼저예요
-  const cap = flow.pickable ? flow.caption : fishName ? { text: fishName, tone: 'name' as const } : flow.caption;
+  const cap = flow.pickable || flow.care ? flow.caption : fishName ? { text: fishName, tone: 'name' as const } : flow.caption;
   hud.update(body.depth, body.underwaterTime, body.speed, running ? cap : null);
   renderer.render(world.scene, camera);
   if (shotPending) takePhoto();
@@ -481,4 +545,4 @@ Promise.race([Promise.all([drawn, loadHuman()]), new Promise((r) => setTimeout(r
 });
 
 // 개발 중에만: 콘솔에서 위치를 바로 옮겨 확인할 수 있게 (예: __sumbi.body.position.y = -5)
-if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands, renderer, world, reefMs, autoRes, QUALITY, gyro, controls, samchon, tewak } });
+if (import.meta.env.DEV) Object.assign(window, { __sumbi: { body, tuning, sound, flow, buddy, fishes, hands, renderer, world, reefMs, autoRes, QUALITY, gyro, controls, samchon, tewak, litter } });

@@ -130,6 +130,7 @@ export function mergeSaves(cur: SaveData, inc: SaveData): SaveData {
     mulgilDays: Math.max(cur.mulgilDays, inc.mulgilDays),
     funTime: Math.max(cur.funTime, inc.funTime),
     shots: Math.max(cur.shots ?? 0, inc.shots ?? 0),
+    cleaned: Math.max(cur.cleaned ?? 0, inc.cleaned ?? 0),
     photoOf: union(cur.photoOf ?? [], inc.photoOf ?? []),
     safetySeen: cur.safetySeen || inc.safetySeen,
     funSeen: cur.funSeen || inc.funSeen,

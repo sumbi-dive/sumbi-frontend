@@ -14,7 +14,7 @@ export interface Goal {
   /** 어떻게 하면 되는지 한 줄 */
   how: string;
   /** 같은 갈래는 하루에 하나만 골라요 */
-  kind: 'depth' | 'sea' | 'mode' | 'skill' | 'meet' | 'photo';
+  kind: 'depth' | 'sea' | 'mode' | 'skill' | 'meet' | 'photo' | 'care';
   /** 오늘 목표로 낼 수 있는지 (열린 모드, 남은 친구) */
   can?: (s: SaveData) => boolean;
   /** 오늘 일지로 해냈는지 */
@@ -74,6 +74,22 @@ export const GOALS: Goal[] = [
   { id: 'jeju', icon: '🪨', title: '제주 바다에 들어가 보기', how: '오늘의 바다에서 바다를 제주로', kind: 'sea', done: (t) => t.some((e) => e.sea === 'jeju') },
   { id: 'rain', icon: '🌧️', title: '비 오는 날 들어가 보기', how: '오늘의 바다에서 날씨를 비로 · 물속은 조용해요', kind: 'sea', done: (t) => t.some((e) => e.weather === 'rain') },
   { id: 'wreck', icon: '🚢', title: '난파선 둘레 다녀오기', how: '펀다이빙으로 난파선 쪽까지 · 안으로는 들어가지 않아요', kind: 'mode', done: (t) => t.some((e) => e.wreck) },
+  {
+    id: 'litter-3',
+    icon: '🧤',
+    title: '바다 쓰레기 세 개 줍기',
+    how: '펀다이빙에서 바닥을 살펴요 · 누가 사는 병과 캔은 그대로',
+    kind: 'care',
+    done: (t) => t.some((e) => e.mode === 'fun' && (e.litter ?? 0) >= 3),
+  },
+  {
+    id: 'turtle-free',
+    icon: '🐢',
+    title: '낚싯줄에 걸린 거북 풀어 주기',
+    how: '펀다이빙에서 산호초 둘레 모래밭 · 핀킥을 멈추고 천천히',
+    kind: 'care',
+    done: (t) => t.some((e) => e.freed),
+  },
   { id: 'float-2', icon: '☁️', title: '그냥 떠 있기 2분', how: '수면에 누워 느린 원에 맞춰 숨 쉬기', kind: 'mode', done: (t) => t.some((e) => e.mode === 'float' && e.sec >= 120) },
   { id: 'fun-3', icon: '🐠', title: '펀다이빙 3분 놀기', how: '규칙 없이 천천히 구경하며', kind: 'mode', done: (t) => t.some((e) => e.mode === 'fun' && e.sec >= 180) },
   {

@@ -57,6 +57,10 @@ export interface FunSummary {
   time: number;
   /** 이번에 처음 만난 물고기 */
   fish: string[];
+  /** 주운 쓰레기 수 */
+  litter: number;
+  /** 낚싯줄에 걸린 거북을 풀어 줬는지 */
+  freed: boolean;
 }
 
 /** 물질을 마쳤을 때 */
@@ -77,7 +81,7 @@ export interface HaenyeoSummary {
  */
 export interface Caption {
   text: string;
-  key?: 'hold' | 'go' | 'eq' | 'pick';
+  key?: 'hold' | 'go' | 'eq' | 'pick' | 'care';
   /** name은 바라보는 물고기 이름 */
   tone?: 'do' | 'say' | 'warn' | 'name';
 }
@@ -202,6 +206,13 @@ export class DiveFlow {
   private caught = 0;
   /** 손 닿는 곳에 있는 것 (바깥에서 매 프레임 알려줘요) */
   pickable: { name: string; small: boolean } | null = null;
+
+  // 바다 지키기 (펀다이빙)
+  /** 손 닿는 쓰레기·거북 (바깥에서 매 프레임 알려줘요). home은 안에 사는 친구 */
+  care: { name: string; home: string | null; turtle: boolean; left?: number } | null = null;
+  /** 이번에 주운 쓰레기 수 */
+  private litter = 0;
+  private freed = false;
   private sumbiT = 0;
   private sumbiHeld = false;
   /** 숨비소리를 낼 때 불러요 (테왁 쪽 소리, 화면 효과) */
@@ -366,6 +377,9 @@ export class DiveFlow {
     this.buddy.mode = 'follow';
     this.splash.setUnder(true);
     this.funT = 0;
+    this.litter = 0;
+    this.freed = false;
+    this.care = null;
     this.diveTime = 0;
     this.fishAtGo = save.fish.length;
     this.rulesAtGo = save.rules.length;
@@ -537,8 +551,21 @@ export class DiveFlow {
     if (this.phase !== 'fun') return;
     save.funTime += this.funT;
     persist();
-    const summary: FunSummary = { time: this.funT, fish: save.fish.slice(this.fishAtGo) };
-    this.log({ mode: 'fun', depth: this.logDepth, sec: this.funT, fish: summary.fish, rules: save.rules.slice(this.rulesAtGo) });
+    const summary: FunSummary = { time: this.funT, fish: save.fish.slice(this.fishAtGo), litter: this.litter, freed: this.freed };
+    if (this.litter) {
+      save.cleaned = (save.cleaned ?? 0) + this.litter;
+      persist();
+    }
+    this.log({
+      mode: 'fun',
+      depth: this.logDepth,
+      sec: this.funT,
+      fish: summary.fish,
+      rules: save.rules.slice(this.rulesAtGo),
+      ...(this.litter ? { litter: this.litter } : {}),
+      ...(this.freed ? { freed: true } : {}),
+    });
+    this.care = null;
     this.setPhase('intro');
     this.body.kicking = false;
     this.onFunEnd?.(summary);
@@ -1114,6 +1141,48 @@ export class DiveFlow {
     this.learn(id);
   }
 
+  // ── 바다 지키기 ─────────────────────────────────────
+  /** 쓰레기를 주웠어요 */
+  pickLitter(name: string) {
+    this.litter++;
+    this.learn('take-litter');
+    const obj = `${name}${hasBatchim(name) ? '을' : '를'}`;
+    this.say({ text: `${obj} 주웠어요 · 오늘 ${this.litter}개`, tone: 'name' }, 1.8);
+  }
+
+  /** 안에 친구가 살아서 그대로 뒀어요 */
+  leaveHome(name: string, resident: string) {
+    this.learn('litter-home');
+    this.say({ text: `${name} 안은 ${resident}의 집이에요. 그대로 둬요`, tone: 'say' }, 2.6);
+  }
+
+  /** 거북 앞발에 감긴 줄을 한 바퀴 풀었어요 (left: 남은 바퀴) */
+  untangle(left: number) {
+    if (left > 0) {
+      this.learn('entangle');
+      this.say({ text: `천천히… 한 바퀴 풀었어요 · 남은 줄 ${left}바퀴`, tone: 'say' }, 2.2);
+      return;
+    }
+    this.freed = true;
+    this.say({ text: '다 풀었어요! 거북이 천천히 헤엄쳐 가요', tone: 'say' }, 3);
+    this.ui.toast('해솔', '거북이 자유로워졌어요', '줄은 끊지 않고 천천히 풀어 줬어요. 버려진 낚싯줄 하나가 바다 친구를 오래 괴롭혀요.');
+  }
+
+  /** 너무 빨리 다가갔어요: 거북이 놀라지 않게 멈추라고 해요 */
+  tooFast() {
+    this.say({ text: '거북이 놀라요. 핀킥을 멈추고 천천히 손을 뻗어요', tone: 'warn' }, 2.2);
+  }
+
+  /** 멀리 쓰레기가 처음 보이면 한 번 알려줘요 */
+  spotLitter(name: string) {
+    this.say({ text: `바닥에 ${name}${hasBatchim(name) ? '이' : '가'} 있어요. 가까이 가서 주워요`, tone: 'say' }, 2.6);
+  }
+
+  /** 걸린 거북 가까이 왔어요 */
+  nearTurtle() {
+    this.say({ text: '거북 앞발에 낚싯줄이 감겼어요. 천천히 다가가 바라봐요', tone: 'say' }, 3);
+  }
+
   /** 켈프 숲에 들어갔는지 남기고, 처음이면 수칙을 알려줘요 */
   private checkKelp() {
     if (this.kelpSeen) return;
@@ -1162,6 +1231,10 @@ export class DiveFlow {
       return { text: '그대로 머물러요. 바다가 받쳐 주고 있어요' };
     }
     if (this.phase === 'fun') {
+      const c = this.care;
+      if (c?.turtle) return { text: `거북 앞발의 줄 · 풀기 (${c.left}바퀴)`, key: 'care' };
+      if (c?.home) return { text: `${c.name} 안에 ${c.home}가 살아요 · 그대로 두기`, key: 'care' };
+      if (c) return { text: `${c.name} · 줍기`, key: 'care' };
       if (this.funT < 8) return { text: '바라보는 쪽으로 누르고 있으면 헤엄쳐요', key: 'hold' };
       if (b.depth < 0.3 && !b.kicking) return { text: '아래를 보고 누르면 다시 들어가요', key: 'hold' };
       return null;
