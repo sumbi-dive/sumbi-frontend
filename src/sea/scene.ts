@@ -5,6 +5,7 @@ import { Rain } from './rain';
 import { BubbleColumn, LightShafts, Particles, SUN_DIR, createSky, createSurfaceBottom, createSurfaceTop } from './atmosphere';
 import type { Tuning } from './tuning';
 import { liveClarity } from '../health';
+import { VIEW } from './cull';
 import { BASE_ABSORB, waterColorAt, waterUniforms, waterize } from './water';
 
 /** 바닥 줄 끝(플레이트)과 모래 바닥 수심 (m) */
@@ -198,10 +199,12 @@ export class SeaScene {
       this.fog.color.copy(this.waterColor);
       this.fog.near = 0.5;
       this.fog.far = t.visibility * TIME.visibility * liveClarity.visibility;
+      VIEW.far = this.fog.far;
     } else {
       // 물 밖에서는 안개를 아주 멀리 보내 사실상 꺼요
       this.fog.near = 1e4;
       this.fog.far = 1e5;
+      VIEW.far = 1e5;
     }
 
     // 깊어질수록 주변 빛도 줄어요. 켈프 숲 안은 잎이 해를 가려 더 어둑해요

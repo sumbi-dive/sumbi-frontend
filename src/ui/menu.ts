@@ -61,6 +61,8 @@ export class Menu {
   private backupInfo: { photos: Photo[]; usage: number | null; persisted: boolean | null } | null = null;
   private withPhotos = true;
   private backupBusy = false;
+  /** 첫 화면 "오늘" 상자를 펼쳐 두었는지 (다시 그려도 그대로) */
+  private todayOpen = false;
 
   constructor(
     root: HTMLElement,
@@ -74,6 +76,15 @@ export class Menu {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-go]');
       if (btn) this.go(btn.dataset.go!, btn.dataset.id);
     });
+    // toggle은 거품처럼 올라오지 않아서 잡기 단계에서 들어요
+    this.el.addEventListener(
+      'toggle',
+      (e) => {
+        const d = e.target as HTMLDetailsElement;
+        if (d.matches?.('[data-today]')) this.todayOpen = d.open;
+      },
+      true,
+    );
     this.el.addEventListener('change', (e) => {
       const input = e.target as HTMLInputElement;
       if (input.dataset.set === 'guide') {
@@ -539,31 +550,28 @@ export class Menu {
       ? `<div class="stats">
           <div><b>${save.dives}</b><span>다이빙</span></div>
           <div><b>${save.maxDepth.toFixed(1)}<small>m</small></b><span>최고 수심</span></div>
-          <div><b>${save.fish.length}<small>/${FISH.length}</small></b><span>도감</span></div>
-          <div><b>${save.rules.length}<small>/${RULES.length}</small></b><span>수칙</span></div>
+          <div><b>${Object.keys(save.badges).length}<small>/${BADGES.length}</small></b><span>배지</span></div>
         </div>`
       : '';
     return `
       <p class="kicker">Lv.${lv.level} ${esc(lv.name)} · ${esc(lv.level === 1 ? SEA.levelSea : lv.sea)} · 최대 ${lv.maxDepth}m</p>
       <h1 class="title">${t('app.name')}</h1>
-      <p class="lead">${t('app.tagline')}. 버디 <b>해솔</b>과 함께 천천히 숨 쉬고, ${esc(SEA.name)} 바닥까지 다녀와요.</p>
+      ${
+        first
+          ? `<p class="lead">${t('app.tagline')}. 버디 <b>해솔</b>과 함께 천천히 숨 쉬고, ${esc(SEA.name)} 바닥까지 다녀와요.</p>`
+          : this.paused
+            ? ''
+            : `<p class="lead short">${t('app.tagline')}. 오늘도 해솔과 천천히.</p>`
+      }
       ${stats}
-      ${first ? '' : this.goalsBox()}
-      ${first ? '' : this.reefBox()}
       ${first ? this.firstStart() : this.startButtons()}
       ${WEATHER.id === 'rough' ? '<p class="fun-note">🌊 너울 날이에요. 어떤 다이빙을 골라도 오늘은 수면에서 바다만 바라봐요.</p>' : ''}
       <details class="pick">
         <summary>오늘의 바다 <em>${SEA.icon} ${esc(SEA.name)} · ${TIME.icon} ${esc(TIME.name)} · ${WEATHER.icon} ${esc(WEATHER.name)}</em></summary>
         ${this.seaCards()}
       </details>
-      <div class="menu-row">
-        <button data-go="dex">${t('menu.dex')} <em>${save.fish.length}/${FISH.length}</em></button>
-        <button data-go="rules">${t('menu.rules')} <em>${save.rules.length}/${RULES.length}</em></button>
-      </div>
-      <div class="menu-row">
-        <button data-go="log">📓 ${t('menu.log')} <em>${save.log.length}장 · 배지 ${Object.keys(save.badges).length}/${BADGES.length}</em></button>
-        <button data-go="album">📷 사진첩 <em>${save.photoOf?.length ? `${save.photoOf.length}종` : ''}</em></button>
-      </div>
+      ${first ? '' : this.todayBox()}
+      ${first ? '' : this.menuGrid()}
       ${first ? '' : this.installRow()}
       <details class="how" ${first ? 'open' : ''}>
         <summary>조작과 다이빙 순서</summary>
@@ -645,20 +653,25 @@ export class Menu {
         const l = LEVELS[n - 1];
         const open = levelOpen(n);
         const on = pickedLevel() === n;
-        return `<button class="level-card ${on ? 'on' : ''}" data-go="level" data-id="${n}" ${open ? '' : 'disabled'} aria-pressed="${on}">
-          <b>${open ? '' : '🔒 '}Lv.${n} ${esc(l.name)}</b><span>${open ? `${l.maxDepth}m · ${esc(l.learn)}` : n === 2 ? '10m 바닥에 닿으면 열려요' : '20m 블루홀 플레이트에 닿으면 열려요'}</span>
+        return `<button class="level-chip ${on ? 'on' : ''}" data-go="level" data-id="${n}" ${open ? '' : 'disabled'} aria-pressed="${on}" title="${esc(l.name)}">
+          ${open ? '' : '<i aria-hidden="true">🔒</i>'}Lv.${n} ${esc(l.name)}
         </button>`;
       })
       .join('');
+    // 고른 레벨에서 배우는 것, 그리고 다음 레벨이 열리는 조건 한 줄
+    const nextLocked = ([2, 3] as const).find((n) => !levelOpen(n));
+    const unlock = nextLocked === 2 ? '10m 바닥에 닿으면 Lv.2가 열려요' : nextLocked === 3 ? '20m 블루홀 플레이트에 닿으면 Lv.3이 열려요' : '';
     return `
-      <p class="pick-label">프리다이빙 레벨</p>
-      <div class="levels">${levels}</div>
+      <div class="levels-row">
+        <div class="level-chips" role="group" aria-label="프리다이빙 레벨">${levels}</div>
+        <p class="level-note">${lv.maxDepth}m · ${esc(lv.learn)}${unlock ? `<br /><span>🔒 ${unlock}</span>` : ''}</p>
+      </div>
       <div class="modes">
         ${card('free', `프리다이빙 Lv.${lv.level}`, lv.level === 1 ? `숨 고르고 줄 따라 ${lv.maxDepth}m 바닥까지` : lv.level === 2 ? `블루홀 줄 따라 ${lv.maxDepth}m까지 · 프리폴` : `켈프 숲 줄 따라 ${lv.maxDepth}m까지 · 긴 프리폴`)}
         ${card('fun', '펀다이빙', '규칙 없이 자유롭게 헤엄치며 구경')}
         ${SEA.id === 'jeju' ? this.haenyeoCard() : ''}
         ${this.buddyCard()}
-        <button class="mode-card wide ${save.lastMode === 'float' ? 'last' : ''}" data-go="start" data-id="float"><b>☁️ 그냥 떠 있기</b><span>수면에 누워 하늘을 보며, 느린 원에 맞춰 숨만 쉬어요</span></button>
+        <button class="mode-card ${save.lastMode === 'float' ? 'last' : ''}" data-go="start" data-id="float"><b>☁️ 그냥 떠 있기</b><span>수면에 누워 느린 원에 맞춰 숨만 쉬어요</span></button>
       </div>
       <p class="fun-note">펀다이빙은 게임 속 상상 바다예요. 실제 바다에선 이퀄라이징·버디·숨 관리가 꼭 필요해요.</p>`;
   }
@@ -678,6 +691,41 @@ export class Menu {
           <li>오른쪽 위 <b>추가</b>를 누르면 홈 화면에 숨비 아이콘이 생겨요</li>
         </ol>
         ${later}
+      </details>`;
+  }
+
+  /** 도감·수칙·일지·사진첩 한 줄 (처음 온 사람은 아직 담긴 게 없어서 숨겨요) */
+  private menuGrid() {
+    return `<nav class="menu-grid" aria-label="기록">
+        <button data-go="dex"><i aria-hidden="true">🐠</i><b>${t('menu.dex')}</b><em>${save.fish.length}/${FISH.length}</em></button>
+        <button data-go="rules"><i aria-hidden="true">📘</i><b>${t('menu.rules')}</b><em>${save.rules.length}/${RULES.length}</em></button>
+        <button data-go="log"><i aria-hidden="true">📓</i><b>${t('menu.log')}</b><em>${save.log.length}장</em></button>
+        <button data-go="album"><i aria-hidden="true">📷</i><b>사진첩</b><em>${save.photoOf?.length ? `${save.photoOf.length}종` : '아직'}</em></button>
+      </nav>`;
+  }
+
+  /**
+   * 오늘: 목표와 우리 산호초를 한 상자에. 접혀 있을 땐 한 줄씩만 (다음 목표, 산호초 단계)
+   */
+  private todayBox() {
+    const goals = todayGoals();
+    const done = save.goals?.done ?? [];
+    const n = goals.filter((g) => done.includes(g.id)).length;
+    const next = goals.find((g) => !done.includes(g.id));
+    const goalLine = goals.length
+      ? `<span class="today-line"><b>오늘의 목표 ${n}/${goals.length}</b>${next ? ` · ${next.icon} ${esc(next.title)}` : ' · 다 해냈어요 🎉'}</span>`
+      : '';
+    let reefLine = '';
+    if (save.funSeen) {
+      const h = seaHealth();
+      const pct = h.next ? Math.round((100 * (h.points - h.from)) / (h.next - h.from)) : 100;
+      reefLine = `<span class="today-line"><b>🪸 우리 산호초 ${h.level}/3</b> · ${esc(HEALTH_NAMES[h.level])}<i class="reef-bar mini" role="img" aria-label="다음 단계까지 ${pct}%"><i style="width:${pct}%"></i></i></span>`;
+    }
+    if (!goalLine && !reefLine) return '';
+    return `<details class="today ${goals.length && n === goals.length ? 'all' : ''}" ${this.todayOpen ? 'open' : ''} data-today>
+        <summary>${goalLine}${reefLine}</summary>
+        ${this.goalsBox()}
+        ${this.reefBox()}
       </details>`;
   }
 
@@ -716,8 +764,9 @@ export class Menu {
 
   /** 버디 되기: 프리다이빙을 한 번 해 보면 열려요 */
   private buddyCard() {
-    if (!save.dives) return `<button class="mode-card wide" disabled><b>🤝 버디 되기</b><span>프리다이빙을 한 번 해 보면 열려요</span></button>`;
-    return `<button class="mode-card wide ${save.lastMode === 'buddy' ? 'last' : ''}" data-go="start" data-id="buddy"><b>🤝 버디 되기</b><span>해솔이 내려가고, 나는 수면에서 끝까지 지켜봐요</span></button>`;
+    // 아직 잠겼으면 카드 대신 아무것도 (프리다이빙을 한 번 하면 나타나요)
+    if (!save.dives) return '';
+    return `<button class="mode-card ${save.lastMode === 'buddy' ? 'last' : ''}" data-go="start" data-id="buddy"><b>🤝 버디 되기</b><span>해솔이 내려가고, 나는 수면에서 지켜봐요</span></button>`;
   }
 
   /** 처음 온 사람의 시작: 큰 버튼 하나와, 구경만 하는 길 하나 */
@@ -731,9 +780,9 @@ export class Menu {
   /** 제주 바다에서만: 해녀처럼 물질하기. 밤엔 물질하지 않아요 */
   private haenyeoCard() {
     if (TIME.id === 'night') {
-      return `<button class="mode-card wide" disabled><b>🤿 물질</b><span>해녀는 밤엔 물질하지 않아요 · 낮이나 노을에 만나요</span></button>`;
+      return `<button class="mode-card" disabled><b>🤿 물질</b><span>해녀는 밤엔 쉬어요 · 낮이나 노을에</span></button>`;
     }
-    return `<button class="mode-card wide ${save.lastMode === 'haenyeo' ? 'last' : ''}" data-go="start" data-id="haenyeo"><b>🤿 물질</b><span>해녀처럼 성게·소라를 따고, 올라와 숨비소리</span></button>`;
+    return `<button class="mode-card ${save.lastMode === 'haenyeo' ? 'last' : ''}" data-go="start" data-id="haenyeo"><b>🤿 물질</b><span>해녀처럼 성게·소라를 따고, 올라와 숨비소리</span></button>`;
   }
 
   private safety() {

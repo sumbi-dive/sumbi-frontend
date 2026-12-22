@@ -65,6 +65,8 @@ export interface ShaderExtra {
   uniforms?: Record<string, { value: unknown }>;
   header?: string;
   vertex?: string;
+  /** 조각 셰이더: 빛 계산 직전(emissive 자리)에 들어가요 */
+  fragment?: string;
 }
 
 export function waterize<T extends THREE.Material>(material: T, causticsWanted = false, extra?: ShaderExtra): T {
@@ -94,7 +96,7 @@ export function waterize<T extends THREE.Material>(material: T, causticsWanted =
       );
     shader.fragmentShader =
       `uniform vec3 uAbsorb;\nuniform float uTime;\nuniform float uCaustic;\nuniform float uTorch;\nvarying vec3 vWPos;\nvarying vec3 vWNormal;\n${CAUSTIC_GLSL}\n` +
-      shader.fragmentShader.replace(
+      shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n${extra?.fragment ?? ''}`).replace(
         '#include <opaque_fragment>',
         `#include <opaque_fragment>
         {

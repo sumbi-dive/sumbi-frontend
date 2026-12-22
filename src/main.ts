@@ -13,6 +13,7 @@ import { Hands } from './sea/hands';
 import { WRECK_OPENINGS, bedHeight, createReef } from './sea/reef';
 import { createKelpForest } from './sea/kelp';
 import { Litter } from './sea/litter';
+import { updateCull } from './sea/cull';
 import { Nursery } from './sea/nursery';
 import { RareVisitors } from './sea/rare';
 import { Hud } from './sea/hud';
@@ -588,6 +589,7 @@ renderer.setAnimationLoop((now: number) => {
   // 물질 중 손 닿는 게 있으면 이름보다 '따기' 안내가 먼저예요
   const cap = flow.pickable || flow.care ? flow.caption : fishName ? { text: fishName, tone: 'name' as const } : flow.caption;
   hud.update(body.depth, body.underwaterTime, body.speed, running ? cap : null);
+  updateCull(camera.position);
   renderer.render(world.scene, camera);
   if (shotPending) takePhoto();
   if (overlay.cameraOn) {

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BLUE_HOLE, KELP_VALLEY, NURSERY, SEABED_DEPTH, WRECK } from './scene';
 import { OBSTACLES, bedHeight } from './reef';
 import { waterize } from './water';
+import { bakeStatic } from './bake';
 
 /**
  * 27-1단계 바다 지키기: 펀다이빙 중 바닥에 떨어진 쓰레기를 줍고, 낚싯줄에 걸린 거북을 풀어 줘요.
@@ -385,6 +386,8 @@ export class Litter {
       const home = (kind === 'bottle' || kind === 'can') && homes < 2 && Math.random() < 0.6 ? RESIDENT[kind] : null;
       if (home) homes++;
       const mesh = makeLitter(kind, !!home);
+      // 조각을 하나로 (비닐봉지 막은 따로 살랑여요)
+      bakeStatic(mesh, kind === 'bag' ? [mesh.children[0]] : []);
       const pos = new THREE.Vector3(x, BED_Y + bedHeight(x, z), z);
       mesh.position.copy(pos);
       mesh.rotation.y = Math.random() * Math.PI * 2;
