@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { SCHOOL_BOOST } from '../health';
+import { VIEW } from './cull';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FISH, livesIn, type FishSpecies } from '../data';
 import { SEA, TIME } from '../seas';
@@ -1739,6 +1740,16 @@ export class Fishes {
     if (startled) this.calm = 0;
 
     for (const s of this.species) s.update(dt, time, diver, eye, this.calm, startled);
+    // 29-1: 무리 전체가 안개 너머에 있으면 그 종은 안 그려요
+    const far = VIEW.far + 2;
+    for (const s of this.species) {
+      let near = Infinity;
+      for (const a of s.agents) {
+        const d = a.pos.distanceToSquared(eye);
+        if (d < near) near = d;
+      }
+      s.mesh.visible = Math.sqrt(near) - s.len < far;
+    }
     this.updateFocus(dt, camera, under);
   }
 

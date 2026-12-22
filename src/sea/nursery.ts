@@ -6,6 +6,7 @@ import { freeSpot } from './litter';
 import { bedHeight } from './reef';
 import { NURSERY, SEABED_DEPTH } from './scene';
 import { waterize } from './water';
+import { bakeStatic } from './bake';
 
 /**
  * 27-2단계 산호 심기: 줄 남쪽 모래밭의 산호 묘목장.
@@ -101,6 +102,9 @@ export class Nursery {
     for (let i = 0; i < PLOTS; i++) this.coralGeo.push(branchCoral(i + 1));
     this.buildTree(bed);
     this.buildPlots();
+    // 자리 여섯의 돌·말뚝·이름표도 하나로 (심은 산호는 따로 보였다 숨어요)
+    this.group.updateWorldMatrix(true, true);
+    bakeStatic(this.group, [this.group.children[0], ...this.plots.map((p) => p.coral)]);
     this.group.visible = false;
   }
 
@@ -143,6 +147,8 @@ export class Nursery {
         k++;
       }
     }
+    // 기둥·부표·가로대는 하나로 합쳐요 (매달린 조각과 줄은 따로 보였다 숨어요)
+    bakeStatic(tree, [...this.hanging, ...this.hanging.map((h) => h.userData.line as THREE.Object3D)]);
     this.group.add(tree);
   }
 

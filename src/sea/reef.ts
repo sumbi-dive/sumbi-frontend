@@ -6,6 +6,13 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { BLUE_HOLE, KELP_VALLEY, PILLAR, SEABED_DEPTH, WRECK } from './scene';
 import { wreckCoralSpots, wreckGeometry, wreckObstacles, wreckOpenings, wreckTransform } from './wreck';
 import { waterize } from './water';
+import { cullByDistance } from './cull';
+
+/**
+ * 산호를 나눠 담는 칸 크기 (m).
+ * 가벼움 모드는 삼각형이 적어서 칸을 크게 잡아 그리기 횟수를 줄여요
+ */
+const CELL = QUALITY.mode === 'light' ? 24 : 12;
 
 /**
  * 6-1단계 산호초. 모두 코드로 만들어요.
@@ -463,7 +470,8 @@ export function createReef() {
   const rockMat = waterize(new THREE.MeshLambertMaterial({ color: SEA.rock, flatShading: true }), true);
 
   // 산호 기둥
-  group.add(new THREE.Mesh(pinnacleGeometry(), rockMat));
+  const pinnacle = new THREE.Mesh(pinnacleGeometry(), rockMat);
+  group.add(pinnacle);
   for (let y = BED_Y + 0.6; y < PINNACLE.top - 0.8; y += 0.6) {
     const k = (y - BED_Y) / (PINNACLE.top - BED_Y);
     const r = PINNACLE.rBottom + (PINNACLE.rTop - PINNACLE.rBottom) * k + 0.12;
@@ -662,10 +670,12 @@ export function createReef() {
   const softMat = waterize(new THREE.MeshLambertMaterial({ vertexColors: true }), false, swayExtra('soft', 0.35));
   const kelpMat = waterize(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), false, swayExtra('kelp', 0.55));
 
+  // 29-1: 같은 모양도 CELL 칸마다 나눠 담아요. 화면 밖·안개 너머 칸은 통째로 안 그려요 (cull.ts)
+  const chunks: THREE.Mesh[] = [];
   const groups = new Map<string, Placement[]>();
   for (const p of placements) {
     const variant = p.kind === 'soft' ? p.variant % 2 : ['table', 'brain', 'fan', 'kelp', 'urchin'].includes(p.kind) ? 0 : p.variant;
-    const key = `${p.kind}-${variant}`;
+    const key = `${p.kind}-${variant}|${Math.floor(p.pos.x / CELL)},${Math.floor(p.pos.z / CELL)}`;
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key)!.push(p);
   }
@@ -673,7 +683,8 @@ export function createReef() {
   const q = new THREE.Quaternion();
   const s = new THREE.Vector3();
   const color = new THREE.Color();
-  for (const [key, list] of groups) {
+  for (const [cellKey, list] of groups) {
+    const key = cellKey.split('|')[0];
     const kind = key.split('-')[0] as CoralKind;
     const mat = kind === 'fan' ? fanMat : kind === 'finger' ? fingerMat : kind === 'soft' ? softMat : kind === 'kelp' ? kelpMat : coralMat;
     const mesh = new THREE.InstancedMesh(geos[key], mat, list.length);
@@ -695,7 +706,10 @@ export function createReef() {
     });
     mesh.instanceMatrix.needsUpdate = true;
     if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingBox();
+    mesh.computeBoundingSphere();
     group.add(mesh);
+    chunks.push(mesh);
   }
 
   // 해초 밭
@@ -745,5 +759,29 @@ export function createReef() {
   }
   group.add(pebbles);
 
+  // 바위도 칸마다 하나로 합쳐 그려요. 물고기·해녀가 쓰는 바위 정보(ROCKS)는 그대로 남아요
+  group.updateMatrixWorld(true);
+  const rockCells = new Map<string, THREE.BufferGeometry[]>();
+  for (const o of [...group.children]) {
+    if (!(o instanceof THREE.Mesh) || o instanceof THREE.InstancedMesh || o.material !== rockMat || o === pinnacle) continue;
+    const key = `${Math.floor(o.position.x / CELL)},${Math.floor(o.position.z / CELL)}`;
+    let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+    for (const name of Object.keys(g.attributes)) if (name !== 'position' && name !== 'normal') g.deleteAttribute(name);
+    g = g.applyMatrix4(o.matrixWorld);
+    if (!rockCells.has(key)) rockCells.set(key, []);
+    rockCells.get(key)!.push(g);
+    group.remove(o);
+  }
+  for (const geos of rockCells.values()) {
+    const merged = mergeGeometries(geos);
+    geos.forEach((g) => g.dispose());
+    if (!merged) continue;
+    const m = new THREE.Mesh(merged, rockMat);
+    group.add(m);
+    chunks.push(m);
+  }
+
+  // 산호·바위 칸은 멀어지면 안 그려요 (안개 너머라 어차피 안 보여요)
+  for (const c of chunks) cullByDistance(c);
   return group;
 }
