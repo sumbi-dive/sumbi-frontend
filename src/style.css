@@ -724,3 +724,33 @@ body.menu-open .update-bar { display: flex; }
 .backup-keep.on { color: #1f6f66; }
 .backup-usage { margin: 0; font-size: 12.5px; color: var(--ink-soft); }
 .levels .level-card:nth-child(3) { grid-column: 1 / -1; }
+
+/* 29-2 첫 화면 정리 */
+.lead.short { font-size: 14px; margin-bottom: 10px; }
+.levels-row { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 10px; }
+.level-chips { display: flex; gap: 6px; }
+.level-chip { flex: 1; padding: 8px 6px; border-radius: 12px; background: #eef2f3; border: 2px solid transparent; font-size: 13px; font-weight: 700; white-space: nowrap; }
+.level-chip i { font-style: normal; font-size: 11px; margin-right: 2px; }
+.level-chip.on { border-color: #2ec4b6; background: #e6f7f5; }
+.level-chip:disabled { opacity: 0.5; cursor: default; font-weight: 500; }
+.level-note { margin: 0 2px; font-size: 12px; line-height: 1.5; color: var(--ink-soft); }
+.level-note span { opacity: 0.85; }
+.modes .mode-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+details.today { margin-top: 12px; padding: 10px 14px; border-radius: 14px; background: #f3f7f2; }
+details.today.all { background: #e6f6f3; }
+details.today > summary { cursor: pointer; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+details.today > summary::-webkit-details-marker { display: none; }
+details.today > summary::after { content: '자세히 ▾'; align-self: flex-end; margin-top: -2px; font-size: 11px; color: var(--ink-soft); }
+details.today[open] > summary::after { content: '접기 ▴'; }
+details.today[open] > summary { margin-bottom: 10px; }
+.today-line { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--ink-soft); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.today-line b { color: var(--ink); font-weight: 700; flex: none; }
+.reef-bar.mini { flex: 1; min-width: 40px; max-width: 90px; height: 5px; margin-left: 6px; display: inline-block; }
+details.today .goals,
+details.today .reef-health { margin: 0 0 8px; background: #fff; }
+details.today .reef-health { margin-bottom: 0; }
+.menu-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 12px; }
+.menu-grid button { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 10px 4px; border-radius: 14px; background: #eef2f3; min-width: 0; }
+.menu-grid i { font-style: normal; font-size: 20px; line-height: 1.2; }
+.menu-grid b { font-size: 13px; white-space: nowrap; }
+.menu-grid em { font-style: normal; font-size: 11px; color: var(--ink-soft); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
