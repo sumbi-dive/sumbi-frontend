@@ -111,6 +111,12 @@ export interface SaveData {
   rare?: Record<string, string>;
   /** 드문 손님이 오지 않고 지나간 횟수 (쌓일수록 다음엔 더 잘 와요) */
   rarePity?: number;
+  /** 글자 크기 (메뉴·카드) */
+  textSize?: 'normal' | 'large' | 'xlarge';
+  /** 물속 자막을 크고 진하게 */
+  bigCaptions?: boolean;
+  /** 움직임 줄이기. 없으면 기기의 동작 줄이기 설정을 따라요 */
+  calm?: boolean;
   /** 오늘의 목표 (날짜, 고른 목표, 해낸 목표) */
   goals?: { day: string; ids: string[]; done: string[] };
 }

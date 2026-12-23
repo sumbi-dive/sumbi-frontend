@@ -3,6 +3,7 @@ import { bedHeight, pushOut } from './reef';
 import { LINE_POS, SEABED_DEPTH, WORLD_RADIUS } from './scene';
 import type { Tuning } from './tuning';
 import { WEATHER, heave } from '../seas';
+import { MOTION } from '../access';
 
 /** 수면에 떠 있을 때 눈 높이 (m). 머리가 살짝 물 밖에 나와 있어요 */
 export const FLOAT_EYE = 0.25;
@@ -186,15 +187,17 @@ export class DiverBody {
 
   /** 카메라에 위치와 방향을 옮겨요 */
   applyTo(camera: THREE.PerspectiveCamera, t: Tuning, time: number) {
-    const bob = t.bob * this.kickAmount;
-    const floatBob = this.mode === 'float' ? Math.sin(time * 1.4) * 0.025 : 0;
+    // 움직임 줄이기: 핀킥 출렁임·움찔·너울 기우뚱을 작게
+    const k = MOTION.k;
+    const bob = t.bob * this.kickAmount * k;
+    const floatBob = this.mode === 'float' ? Math.sin(time * 1.4) * 0.025 * k : 0;
     // 움찔: 아래로 툭 떨어졌다 돌아와요
-    const jolt = this.shake * this.shake;
+    const jolt = this.shake * this.shake * k;
     // 너울: 수면 가까이에선 몸이 물결 따라 오르내리고 기우뚱해요 (0.8m 아래로 가면 사라져요)
     const surf = THREE.MathUtils.clamp(1 + this.position.y / 0.8, 0, 1);
-    const sway = WEATHER.swell * surf;
+    const sway = WEATHER.swell * surf * k;
     camera.position.copy(this.position);
-    camera.position.y += Math.sin(this.kickPhase * 2) * 0.03 * bob + floatBob - jolt * 0.035 + heave(time) * surf;
+    camera.position.y += Math.sin(this.kickPhase * 2) * 0.03 * bob + floatBob - jolt * 0.035 + heave(time) * surf * (0.4 + 0.6 * k);
     camera.rotation.order = 'YXZ';
     camera.rotation.set(
       this.pitch + Math.sin(this.kickPhase * 2 + 0.6) * 0.006 * bob - jolt * 0.05,

@@ -60,6 +60,10 @@ registerServiceWorker({
 import { Samchon, Tewak } from './sea/haenyeo';
 import { ROUGH, SEA, TIME, WEATHER } from './seas';
 import { addPhoto, grab, type PhotoSubject } from './photos';
+import { applyAccess } from './access';
+
+// 글자 크기·자막·움직임 줄이기를 먼저 반영해요 (첫 화면부터)
+applyAccess();
 
 // 8단계: 화질 모드 · 로딩 · 폰 기울여 둘러보기 · 오른쪽 절반 핀킥 · 30fps 아끼기
 
