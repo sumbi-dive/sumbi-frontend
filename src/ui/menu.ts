@@ -95,8 +95,11 @@ export class Menu {
         persist();
       }
       // 편하게 하기: 바로 반영하고 메뉴도 새 글자 크기로 다시 그려요
-      if (input.dataset.set === 'captions' || input.dataset.set === 'calm' || input.name === 'textsize') {
+      const accessKeys = ['captions', 'calm', 'soundcc', 'contrast'];
+      if (accessKeys.includes(input.dataset.set ?? '') || input.name === 'textsize') {
         if (input.dataset.set === 'captions') save.bigCaptions = input.checked;
+        if (input.dataset.set === 'soundcc') save.soundCaptions = input.checked;
+        if (input.dataset.set === 'contrast') save.contrast = input.checked;
         if (input.dataset.set === 'calm') save.calm = input.checked;
         if (input.name === 'textsize') save.textSize = input.value as TextSize;
         persist();
@@ -716,13 +719,21 @@ export class Menu {
     ).join('');
     const calm = calmOn();
     const sizeName = TEXT_SIZES.find((z) => z.id === size)!.name;
-    const what = [size === 'normal' ? '' : `글자 ${sizeName}`, save.bigCaptions ? '자막 크게' : '', calm ? '움직임 줄임' : '']
+    const what = [
+      size === 'normal' ? '' : `글자 ${sizeName}`,
+      save.bigCaptions ? '자막 크게' : '',
+      save.soundCaptions ? '소리 자막' : '',
+      save.contrast ? '대비 높임' : '',
+      calm ? '움직임 줄임' : '',
+    ]
       .filter(Boolean)
       .join(' · ');
     return `<details class="pick access" ${this.accessOpen ? 'open' : ''} data-access>
-      <summary>👀 편하게 하기 <em>${what || '글자 크기 · 자막 크게 · 움직임 줄이기'}</em></summary>
+      <summary>👀 편하게 하기 <em>${what || '글자 크기 · 자막 · 소리 자막 · 대비 · 움직임'}</em></summary>
       <div class="quality textsize"><span>글자 크기</span>${sizes}</div>
       <label class="switch"><input type="checkbox" data-set="captions" ${save.bigCaptions ? 'checked' : ''} /><span></span>자막 크게<em>물속 안내 한 줄, 해솔의 말, 알림을 크고 진하게</em></label>
+      <label class="switch"><input type="checkbox" data-set="soundcc" ${save.soundCaptions ? 'checked' : ''} /><span></span>소리 자막<em>고래 노래, 귀 울림, 배 꿀렁임 같은 소리를 화면에 한 줄로 · 소리를 끄면 저절로 켜져요</em></label>
+      <label class="switch"><input type="checkbox" data-set="contrast" ${save.contrast ? 'checked' : ''} /><span></span>대비 높이기<em>반투명한 판과 흐린 글자를 진하게</em></label>
       <label class="switch"><input type="checkbox" data-set="calm" ${calm ? 'checked' : ''} /><span></span>움직임 줄이기<em>화면 출렁임·너울·물방울·번쩍임을 약하게${save.calm === undefined ? ' · 지금은 기기 설정을 따라요' : ''}</em></label>
     </details>`;
   }

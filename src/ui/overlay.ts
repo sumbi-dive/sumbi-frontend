@@ -61,6 +61,7 @@ export class Overlay {
         <p class="vf-name" data-o="vfName"></p>
       </div>
       <div class="flash" data-o="flash"></div>
+      <div class="sound-cc" data-o="soundCc" role="status" aria-live="polite"></div>
       <button class="shutter hidden" data-o="shutter" aria-label="찍기"></button>
 
       <div class="breath hidden" data-o="breath">
@@ -287,6 +288,32 @@ export class Overlay {
     const life = 4000 + body.length * 45;
     setTimeout(() => e.classList.add('out'), life);
     setTimeout(() => e.remove(), life + 600);
+  }
+
+  /**
+   * 소리 자막: [고래 노래] 같은 한 줄. 같은 소리는 한 줄을 다시 써요 (깜박이지 않게).
+   * hold면 null이 올 때까지, 아니면 3.5초 떠 있어요
+   */
+  private ccTimers = new Map<string, number>();
+  soundCaption(key: string, text: string | null, hold = false) {
+    const box = this.el.soundCc;
+    let row = box.querySelector<HTMLElement>(`[data-cc="${key}"]`);
+    clearTimeout(this.ccTimers.get(key));
+    if (!text) {
+      row?.classList.add('out');
+      if (row) this.ccTimers.set(key, window.setTimeout(() => row!.remove(), 400));
+      return;
+    }
+    if (!row) {
+      row = document.createElement('p');
+      row.dataset.cc = key;
+      box.appendChild(row);
+      while (box.children.length > 3) box.firstElementChild!.remove();
+    }
+    row.classList.remove('out');
+    row.classList.toggle('hold', hold);
+    row.textContent = text;
+    if (!hold) this.ccTimers.set(key, window.setTimeout(() => this.soundCaption(key, null), 3500));
   }
 
   /** 그냥 떠 있기: 숨이 맞을수록 가장자리가 부드럽게 어두워지고 화면이 차분해져요 (0~1) */

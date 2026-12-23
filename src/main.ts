@@ -60,7 +60,7 @@ registerServiceWorker({
 import { Samchon, Tewak } from './sea/haenyeo';
 import { ROUGH, SEA, TIME, WEATHER } from './seas';
 import { addPhoto, grab, type PhotoSubject } from './photos';
-import { applyAccess } from './access';
+import { applyAccess, soundCaptionsOn } from './access';
 
 // 글자 크기·자막·움직임 줄이기를 먼저 반영해요 (첫 화면부터)
 applyAccess();
@@ -209,6 +209,8 @@ const overlay = new Overlay(
   },
   touch,
 );
+// 소리 자막: 켜 두었거나 소리를 껐을 때 들리는 소리를 화면에 한 줄로
+sound.onCaption = (key, text, hold) => overlay.soundCaption(key, soundCaptionsOn() ? text : null, hold);
 const flow = new DiveFlow(body, sound, splash, overlay, buddy);
 // 다이빙을 마치면 오늘 본 바다를 보여줘요
 flow.onDiveEnd = (s) => {

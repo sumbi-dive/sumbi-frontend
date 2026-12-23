@@ -115,6 +115,10 @@ export interface SaveData {
   textSize?: 'normal' | 'large' | 'xlarge';
   /** 물속 자막을 크고 진하게 */
   bigCaptions?: boolean;
+  /** 소리 자막 (소리를 껐을 땐 이 값과 상관없이 보여요) */
+  soundCaptions?: boolean;
+  /** 대비 높이기 */
+  contrast?: boolean;
   /** 움직임 줄이기. 없으면 기기의 동작 줄이기 설정을 따라요 */
   calm?: boolean;
   /** 오늘의 목표 (날짜, 고른 목표, 해낸 목표) */
