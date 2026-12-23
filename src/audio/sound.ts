@@ -47,6 +47,15 @@ const rand = (a: number, b: number) => a + Math.random() * (b - a);
 export class SoundEngine {
   private ctx?: AudioContext;
   private muted = false;
+  /**
+   * 30-2 소리 자막: 들리는 소리를 화면에 한 줄로 (소리를 꺼도, 못 들어도 알 수 있게).
+   * text가 null이면 그 자막을 내려요. hold면 내릴 때까지 떠 있어요
+   */
+  onCaption: ((key: string, text: string | null, hold?: boolean) => void) | null = null;
+  private ringing = false;
+  private cc(key: string, text: string | null, hold = false) {
+    this.onCaption?.(key, text, hold);
+  }
 
   // 층
   private master!: GainNode;
@@ -264,6 +273,11 @@ export class SoundEngine {
 
   /** 귀 울림 (0~1): 압력이 쌓이면 가늘고 높은 소리가 들려요 */
   setRinging(level: number) {
+    const ring = level >= 0.6;
+    if (ring !== this.ringing) {
+      this.ringing = ring;
+      this.cc('ear', ring ? '👂 귀에서 삐— 울려요 · 이퀄라이징' : null, true);
+    }
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     if (!this.ringGain) {
@@ -286,6 +300,7 @@ export class SoundEngine {
 
   /** 이퀄라이징: 귀에서 작게 '뽁' */
   pop() {
+    this.cc('pop', '👂 뽁 · 귀가 뚫렸어요');
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime;
@@ -314,6 +329,7 @@ export class SoundEngine {
 
   /** 횡격막 수축: 몸 안에서 울리는 둔한 '쿵' */
   contraction() {
+    this.cc('contraction', '💓 꿀렁 · 배가 숨을 찾아요');
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     const t = ctx.currentTime;
@@ -363,6 +379,7 @@ export class SoundEngine {
 
   /** 버디가 얼굴에 '후~' 하고 바람을 불어요 */
   blow() {
+    this.cc('blow', '💨 훅 · 후크 호흡');
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     for (const at of [0, 1.1]) {
@@ -407,6 +424,7 @@ export class SoundEngine {
    * 좁은 대역의 바람 소리와 가는 휘파람 음을 같은 높낮이로 움직여요
    */
   sumbi(volume = 1, tone = 1) {
+    this.cc('sumbi', volume < 0.5 ? '🌬️ 멀리서 휘이— 숨비소리' : '🌬️ 휘이— 숨비소리');
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running' || volume < 0.02) return;
     const t = ctx.currentTime + 0.02;
@@ -799,6 +817,7 @@ export class SoundEngine {
    * 블루홀의 먼 소리와 같은 노래를, 어디서나 들리는 따로 된 길로 보내요. 물 밖에선 안 들려요
    */
   whaleSong(volume = 1) {
+    this.cc('whale', volume < 0.4 ? '🎵 아주 멀리서 고래 노래' : '🎵 고래 노래가 가까워요');
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     this.rareBus.gain.setValueAtTime(Math.max(0.05, Math.min(1, volume)), ctx.currentTime);
@@ -807,6 +826,7 @@ export class SoundEngine {
 
   /** 드문 만남: 가까이 오는 남방큰돌고래 무리의 휘파람과 딸깍 소리 (volume 0~1) */
   dolphinCall(volume = 1) {
+    this.cc('dolphin', '🎵 휘익 딸깍 · 돌고래 휘파람');
     const ctx = this.ctx;
     if (!ctx || ctx.state !== 'running') return;
     this.rareBus.gain.setValueAtTime(Math.max(0.05, Math.min(1, volume)) * 2.2, ctx.currentTime);
@@ -936,6 +956,7 @@ export class SoundEngine {
   /** 잡음을 짧게 거른 소리 (쏴아, 쉬익) */
   /** 파도가 얼굴을 덮을 때: 철썩, 그리고 쏴아 빠지는 소리 */
   waveSlap() {
+    this.cc('wave', '🌊 철썩 · 파도');
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
     this.burst(now, this.brown, 420, 0.5, 0.8, this.surface);

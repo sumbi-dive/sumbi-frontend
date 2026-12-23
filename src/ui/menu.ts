@@ -1,4 +1,5 @@
 import { todayGoals } from '../goals';
+import { TEXT_SIZES, applyAccess, calmOn, type TextSize } from '../access';
 import { HEALTH_NAMES, PLOTS, seaHealth } from '../health';
 import { RARE } from '../sea/rare';
 import { askPersist, bytes, decodePhotos, exportBackup, mergeSaves, parseBackup, replaceWith, storageInfo, summarize, type BackupFile } from '../backup';
@@ -63,6 +64,7 @@ export class Menu {
   private backupBusy = false;
   /** 첫 화면 "오늘" 상자를 펼쳐 두었는지 (다시 그려도 그대로) */
   private todayOpen = false;
+  private accessOpen = false;
 
   constructor(
     root: HTMLElement,
@@ -82,6 +84,7 @@ export class Menu {
       (e) => {
         const d = e.target as HTMLDetailsElement;
         if (d.matches?.('[data-today]')) this.todayOpen = d.open;
+        if (d.matches?.('[data-access]')) this.accessOpen = d.open;
       },
       true,
     );
@@ -90,6 +93,19 @@ export class Menu {
       if (input.dataset.set === 'guide') {
         save.guide = input.checked;
         persist();
+      }
+      // 편하게 하기: 바로 반영하고 메뉴도 새 글자 크기로 다시 그려요
+      const accessKeys = ['captions', 'calm', 'soundcc', 'contrast'];
+      if (accessKeys.includes(input.dataset.set ?? '') || input.name === 'textsize') {
+        if (input.dataset.set === 'captions') save.bigCaptions = input.checked;
+        if (input.dataset.set === 'soundcc') save.soundCaptions = input.checked;
+        if (input.dataset.set === 'contrast') save.contrast = input.checked;
+        if (input.dataset.set === 'calm') save.calm = input.checked;
+        if (input.name === 'textsize') save.textSize = input.value as TextSize;
+        persist();
+        applyAccess();
+        this.render();
+        return;
       }
       if (input.dataset.set === 'gyro' || input.dataset.set === 'saver') {
         save[input.dataset.set] = input.checked;
@@ -582,6 +598,7 @@ export class Menu {
           <li><b>올라오기</b> 배가 꿀렁이면 돌아갈 때. 수면에선 후크 호흡 → 마스크 → OK</li>
         </ul>
       </details>
+      ${this.accessBox()}
       <details class="pick">
       <summary>설정 <em>안내 자막 · 배터리 · 화질 · 기록 옮기기</em></summary>
       <label class="switch"><input type="checkbox" data-set="guide" ${save.guide ? 'checked' : ''} /><span></span>안내 자막<em>화면 아래 "지금 할 일" 한 줄 · 위험 신호는 꺼도 보여요</em></label>
@@ -692,6 +709,33 @@ export class Menu {
         </ol>
         ${later}
       </details>`;
+  }
+
+  /** 편하게 하기: 글자 크기, 자막 크게, 움직임 줄이기 */
+  private accessBox() {
+    const size = save.textSize ?? 'normal';
+    const sizes = TEXT_SIZES.map(
+      (z) => `<label><input type="radio" name="textsize" value="${z.id}" ${size === z.id ? 'checked' : ''} /><b>${z.name}</b></label>`,
+    ).join('');
+    const calm = calmOn();
+    const sizeName = TEXT_SIZES.find((z) => z.id === size)!.name;
+    const what = [
+      size === 'normal' ? '' : `글자 ${sizeName}`,
+      save.bigCaptions ? '자막 크게' : '',
+      save.soundCaptions ? '소리 자막' : '',
+      save.contrast ? '대비 높임' : '',
+      calm ? '움직임 줄임' : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    return `<details class="pick access" ${this.accessOpen ? 'open' : ''} data-access>
+      <summary>👀 편하게 하기 <em>${what || '글자 크기 · 자막 · 소리 자막 · 대비 · 움직임'}</em></summary>
+      <div class="quality textsize"><span>글자 크기</span>${sizes}</div>
+      <label class="switch"><input type="checkbox" data-set="captions" ${save.bigCaptions ? 'checked' : ''} /><span></span>자막 크게<em>물속 안내 한 줄, 해솔의 말, 알림을 크고 진하게</em></label>
+      <label class="switch"><input type="checkbox" data-set="soundcc" ${save.soundCaptions ? 'checked' : ''} /><span></span>소리 자막<em>고래 노래, 귀 울림, 배 꿀렁임 같은 소리를 화면에 한 줄로 · 소리를 끄면 저절로 켜져요</em></label>
+      <label class="switch"><input type="checkbox" data-set="contrast" ${save.contrast ? 'checked' : ''} /><span></span>대비 높이기<em>반투명한 판과 흐린 글자를 진하게</em></label>
+      <label class="switch"><input type="checkbox" data-set="calm" ${calm ? 'checked' : ''} /><span></span>움직임 줄이기<em>화면 출렁임·너울·물방울·번쩍임을 약하게${save.calm === undefined ? ' · 지금은 기기 설정을 따라요' : ''}</em></label>
+    </details>`;
   }
 
   /** 도감·수칙·일지·사진첩 한 줄 (처음 온 사람은 아직 담긴 게 없어서 숨겨요) */

@@ -1,3 +1,4 @@
+import { calmOn } from '../access';
 /**
  * 수면을 지나는 순간의 연출 (화면 위 DOM으로)
  * - 들어갈 때: 화면이 잠깐 뿌옇다가 맑아지고, 얼굴 주변 공기방울이 위로 올라가요
@@ -38,7 +39,8 @@ export class Splash {
   }
 
   update(dt: number) {
-    if (!this.wet) return;
+    // 움직임 줄이기에선 유리 물방울이 맺히지도 흘러내리지도 않아요
+    if (!this.wet || calmOn()) return;
     // 물방울이 하나씩 다시 맺혀요
     this.spawnT -= dt;
     const live = this.glass.querySelectorAll('.gdrop:not(.run)').length;
@@ -84,6 +86,8 @@ export class Splash {
   }
 
   enter() {
+    // 움직임 줄이기: 흐림만 짧게, 번쩍임·물방울 없이
+    if (calmOn()) return this.blur(4, 400);
     this.blur(9, 900);
     this.flash('enter');
     for (let i = 0; i < 26; i++) {
@@ -101,6 +105,7 @@ export class Splash {
   }
 
   exit() {
+    if (calmOn()) return this.blur(3, 300);
     this.blur(5, 700);
     this.flash('exit');
     for (let i = 0; i < 18; i++) {
