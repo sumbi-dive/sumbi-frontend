@@ -809,3 +809,15 @@ body[data-contrast='high'] .depth,
 body[data-contrast='high'] .meta { text-shadow: 0 0 3px #000, 0 1px 6px rgba(0, 0, 0, 0.8); }
 body[data-contrast='high'] .act { box-shadow: inset 0 0 0 2px #000; }
 body[data-contrast='high'] .sound-cc p { background: rgba(0, 0, 0, 0.9); }
+
+/* 31 오늘의 카드 */
+.card-open { display: block; width: 100%; margin-top: 12px; padding: 12px; border-radius: 14px; background: #e6f6f3; color: #136b62; font-weight: 700; font-size: 15px; }
+.card.card-sheet { width: min(420px, 100%); }
+.today-card img { display: block; width: 100%; aspect-ratio: 4 / 5; border-radius: 16px; box-shadow: 0 8px 24px rgba(0, 30, 45, 0.25); background: #2aa3bf; }
+.card-actions { display: flex; gap: 8px; margin-top: 12px; }
+.card-actions button { flex: 1; padding: 11px 8px; border-radius: 14px; background: #eef2f3; font-weight: 700; font-size: 14px; }
+.card-note { margin: 8px 0 0; min-height: 1em; font-size: 12.5px; color: var(--ink-soft); text-align: center; }
+.card-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.card-day { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 9px 10px; border-radius: 12px; background: #eef6f5; text-align: left; }
+.card-day b { font-size: 13.5px; }
+.card-day span { font-size: 11.5px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }

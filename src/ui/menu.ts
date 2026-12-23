@@ -30,6 +30,8 @@ export interface MenuHandlers {
   endFloat(): void;
   /** 지금 하고 있는 모드 (아직 시작 전이면 null) */
   current(): DiveMode | null;
+  /** 그날의 카드 띄우기 (날짜 예: 2026-12-23) */
+  openCard(day: string): void;
 }
 
 /** 지금 고른 레벨 (열리지 않았으면 Lv.1) */
@@ -179,6 +181,10 @@ export class Menu {
         persist();
         location.reload();
       }
+      return;
+    }
+    if (action === 'card' && id) {
+      this.on.openCard(id);
       return;
     }
     if (action === 'level') {
@@ -922,8 +928,29 @@ export class Menu {
           .map(([e, n]) => logCard(e, n))
           .join('')}</ol>`
       : '<p class="none">아직 일지가 비어 있어요. 프리다이빙 한 번, 펀다이빙이나 물질을 마치면 한 장씩 남아요.</p>';
-    return `${this.back(t('menu.log'), `${log.length}장`)}${weekView()}${badgeShelf()}${depthGraph()}<p class="sec-title">일지</p>${body}`;
+    return `${this.back(t('menu.log'), `${log.length}장`)}${weekView()}${cardDays()}${badgeShelf()}${depthGraph()}<p class="sec-title">일지</p>${body}`;
   }
+}
+
+/** 지난 카드: 들어간 날마다 그날의 카드 (최근 것부터 12일) */
+function cardDays() {
+  const days = [...new Set(save.log.map((e) => dayKey(new Date(e.at))))].reverse().slice(0, 12);
+  if (!days.length) return '';
+  const names = '일월화수목금토';
+  const now = dayKey(new Date());
+  const chips = days
+    .map((key) => {
+      const d = new Date(`${key}T12:00:00`);
+      const list = save.log.filter((e) => dayKey(new Date(e.at)) === key);
+      const deep = Math.max(...list.map((e) => e.depth));
+      const rare = list.some((e) => e.rare?.length);
+      return `<button class="card-day" data-go="card" data-id="${key}">
+        <b>${key === now ? '오늘' : `${d.getMonth() + 1}/${d.getDate()} ${names[d.getDay()]}`}${rare ? ' ✨' : ''}</b>
+        <span>${list.length}장 · ${deep.toFixed(1)}m</span>
+      </button>`;
+    })
+    .join('');
+  return `<p class="sec-title">오늘의 카드 <em>날짜를 누르면 그날 카드</em></p><div class="card-days">${chips}</div>`;
 }
 
 /** 이번 주 바다: 최근 7일 중 들어간 날, 이어서 들어간 날, 새 친구, 가장 깊이 간 곳 */
