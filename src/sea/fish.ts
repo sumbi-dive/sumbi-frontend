@@ -3,7 +3,8 @@ import { SCHOOL_BOOST } from '../health';
 import { VIEW } from './cull';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { FISH, livesIn, type FishSpecies } from '../data';
-import { SEA, TIME } from '../seas';
+import { SEA, SEASON, TIME } from '../seas';
+import { seasonCount } from '../season';
 import type { DiverBody } from './diver';
 import { CHROMIS_HIDE, CORAL_SPOTS, PINNACLE, ROCKS, WRECK_OPENINGS, bedHeight, pushOut } from './reef';
 import { BLUE_HOLE, KELP_VALLEY, PILLAR, SEABED_DEPTH, WRECK } from './scene';
@@ -44,7 +45,7 @@ const BED_Y = -SEABED_DEPTH;
 /** 말미잘 자리: 바닥 플레이트에서 둘러보면 보이는 곳 */
 export const ANEMONE_POS = new THREE.Vector3(-1.8, BED_Y + 0.32, 1.6);
 
-type Kind = 'school' | 'forage' | 'cruise' | 'wander' | 'pair' | 'grazer' | 'hover' | 'anemone' | 'crawl' | 'ray' | 'moray' | 'octopus' | 'still' | 'walk';
+type Kind = 'school' | 'forage' | 'cruise' | 'wander' | 'pair' | 'grazer' | 'hover' | 'anemone' | 'crawl' | 'ray' | 'moray' | 'octopus' | 'still' | 'walk' | 'drift';
 
 const KIND: Record<string, Kind> = {
   chromis: 'school',
@@ -89,6 +90,9 @@ const KIND: Record<string, Kind> = {
   sheephead: 'wander',
   giantoctopus: 'octopus',
   seaotter: 'hover',
+  // 계절 친구 (32-2): 해파리는 물결 따라 떠다니고, 전갱이는 떼 지어 다녀요
+  moonjelly: 'drift',
+  jeongaengi: 'school',
 };
 
 /** 물질로 딸 수 있는 것 */
@@ -194,6 +198,9 @@ function spotsOf(id: string): Spot[] {
     case 'sheephead': return [spot(V.x, V.z, 5, 1, { y: [-29.5, -22] })];
     case 'giantoctopus': return [spot(V.x + 2.8, V.z - 2.2, 1.2)];
     case 'seaotter': return [spot(V.x - 2, V.z + 3, 3, 1, { y: [-0.06, -0.03] })];
+    // 계절 친구: 해파리는 줄 둘레 얕은 물에 흩어져 떠다니고, 전갱이는 암초 위를 떼 지어 돌아요
+    case 'moonjelly': return [spot(1.5, -1, 4.5, 2, { y: [-6, -1.5] }), spot(-4, 3, 4, 1, { y: [-5, -2] })];
+    case 'jeongaengi': return [spot(P.x, P.z, 3.5, 2), onRock(2, 1, 3)];
     default: return [spot(0, 0, 6)];
   }
 }
@@ -729,7 +736,54 @@ function otterGeometry(sp: FishSpecies, L: number) {
   return mergeParts(parts);
 }
 
+/**
+ * 보름달물해파리: 얕은 우산, 속에 비치는 분홍 네잎 무늬, 가장자리의 가는 촉수와 네 갈래 입팔.
+ * 우산이 +y(위)를 봐요. 오므렸다 펴는 건 셰이더에서 (uJelly)
+ */
+function jellyGeometry(sp: FishSpecies, L: number) {
+  const bell = col(sp.look.body);
+  const inner = col(sp.look.belly);
+  const pink = col(sp.look.fin);
+  const R = 0.5 * L;
+  const dome = new THREE.SphereGeometry(R, 20, 8, 0, Math.PI * 2, 0, Math.PI / 2).scale(1, 0.42, 1).toNonIndexed();
+  const dp = dome.attributes.position;
+  const dc = new Float32Array(dp.count * 3);
+  const c = new THREE.Color();
+  // 가장자리로 갈수록 투명한 흰빛
+  for (let i = 0; i < dp.count; i++) c.copy(bell).lerp(inner, 1 - dp.getY(i) / (0.42 * R)).toArray(dc, i * 3);
+  dome.setAttribute('color', new THREE.BufferAttribute(dc, 3));
+  const parts: THREE.BufferGeometry[] = [dome];
+  // 우산 속 네잎 무늬 (말굽 모양 넷)
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2 + Math.PI / 4;
+    const g = new THREE.TorusGeometry(0.1 * L, 0.022 * L, 5, 12, Math.PI * 1.4)
+      .rotateZ(a + Math.PI * 0.8)
+      .rotateX(-Math.PI / 2)
+      .translate(Math.cos(a) * 0.13 * L, 0.1 * L, -Math.sin(a) * 0.13 * L);
+    parts.push(paint(g.toNonIndexed(), pink));
+  }
+  // 가장자리 가는 촉수
+  const n = QUALITY.mode === 'light' ? 16 : 28;
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2;
+    const x = Math.cos(a) * R * 0.97;
+    const z = Math.sin(a) * R * 0.97;
+    parts.push(limb(new THREE.Vector3(x, 0, z), new THREE.Vector3(x * 0.98, -0.32 * L, z * 0.98), 0.005 * L, 0.003 * L, inner));
+  }
+  // 네 갈래 입팔: 가운데서 아래로 하늘하늘
+  for (let k = 0; k < 4; k++) {
+    const a = (k / 4) * Math.PI * 2;
+    const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    const p0 = new THREE.Vector3(0, -0.01 * L, 0);
+    const p1 = out.clone().multiplyScalar(0.06 * L).setY(-0.22 * L);
+    const p2 = out.clone().multiplyScalar(0.1 * L).setY(-0.48 * L);
+    parts.push(limb(p0, p1, 0.035 * L, 0.025 * L, inner), limb(p1, p2, 0.025 * L, 0.008 * L, bell));
+  }
+  return mergeParts(parts);
+}
+
 function makeGeometry(sp: FishSpecies, L: number) {
+  if (sp.shape === 'jelly') return jellyGeometry(sp, L);
   if (sp.shape === 'otter') return otterGeometry(sp, L);
   if (sp.shape === 'shell') return shellGeometry(sp, L);
   if (sp.shape === 'feather') return featherGeometry(sp, L);
@@ -1030,22 +1084,37 @@ class Species {
         uWave: { value: sp.shape === 'eel' ? 10 : 5 },
         uJaw: { value: this.kind === 'moray' ? 1 : 0 },
         uArms: { value: sp.shape === 'octopus' || sp.shape === 'feather' ? 1 : 0 },
+        uJelly: { value: sp.shape === 'jelly' ? 1 : 0 },
       },
-      header: 'attribute vec2 aSwim;\nuniform float uFishLen;\nuniform float uFlap;\nuniform float uWave;\nuniform float uJaw;\nuniform float uArms;',
+      header: 'attribute vec2 aSwim;\nuniform float uFishLen;\nuniform float uFlap;\nuniform float uWave;\nuniform float uJaw;\nuniform float uArms;\nuniform float uJelly;',
       // 꼬리 쪽으로 갈수록 크게 좌우로 휘어요 (파도가 머리에서 꼬리로 지나가요)
       // 가오리는 대신 양 날개 끝이 위아래로 물결쳐요. 곰치는 아래턱을 벌렸다 닫아요
       vertex: `
         float tailK = clamp(0.3 - position.z / uFishLen, 0.0, 1.6);
-        transformed.x += (1.0 - uFlap - uArms) * sin(aSwim.x - position.z / uFishLen * uWave) * aSwim.y * uFishLen * tailK * tailK;
+        transformed.x += (1.0 - uFlap - uArms - uJelly) * sin(aSwim.x - position.z / uFishLen * uWave) * aSwim.y * uFishLen * tailK * tailK;
         float wingK = abs(position.x) / uFishLen;
         transformed.y += uFlap * sin(aSwim.x - wingK * 4.0 - position.z / uFishLen * 2.0) * aSwim.y * uFishLen * wingK * 2.0;
         float jaw = step(0.3 * uFishLen, position.z) * step(position.y, -0.002 * uFishLen);
         // 문어 다리: 끝으로 갈수록 크게 꿈틀거려요
         float reach = length(position.xz) / uFishLen;
         transformed.y += uArms * sin(aSwim.x * 1.7 + reach * 7.0 + atan(position.x, position.z) * 3.0) * aSwim.y * uFishLen * reach * step(0.15, reach);
+        // 해파리: 우산을 오므렸다 펴고(오므릴 때 조금 길쭉), 촉수는 뒤늦게 하늘거려요
+        float squeeze = max(0.0, sin(aSwim.x)) * aSwim.y;
+        float rim = clamp(length(position.xz) / (0.5 * uFishLen), 0.0, 1.0);
+        transformed.xz *= 1.0 - uJelly * squeeze * 0.22 * rim;
+        transformed.y += uJelly * squeeze * 0.06 * uFishLen * step(0.0, position.y);
+        float hang = clamp(-position.y / uFishLen, 0.0, 1.0);
+        transformed.x += uJelly * sin(aSwim.x * 0.8 - hang * 6.0) * 0.06 * uFishLen * hang;
+        transformed.z += uJelly * cos(aSwim.x * 0.7 - hang * 5.0) * 0.05 * uFishLen * hang;
         transformed.y -= uJaw * jaw * (0.5 + 0.5 * sin(aSwim.x * 1.3)) * 0.045 * uFishLen * (position.z / uFishLen - 0.3) * 6.0;
       `,
     });
+    // 해파리는 비쳐 보여요
+    if (sp.shape === 'jelly') {
+      mat.transparent = true;
+      mat.opacity = 0.62;
+      mat.depthWrite = false;
+    }
     this.mesh = new THREE.InstancedMesh(geo, mat, count);
     this.mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.mesh.frustumCulled = false;
@@ -1334,6 +1403,9 @@ class Species {
         case 'walk':
           this.walk(a, i, dt, eye, under);
           continue;
+        case 'drift':
+          this.drift(a, i, dt, time);
+          continue;
       }
       if (this.sp.id === 'porcupinefish') {
         // 너무 가까이 오면 공처럼 부풀어요. 부풀면 거의 멈추고, 몇 초 뒤 천천히 줄어요
@@ -1429,6 +1501,30 @@ class Species {
     this.mesh.instanceMatrix.needsUpdate = true;
     this.swim.needsUpdate = true;
     if (this.kind === 'octopus' && this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+
+  /**
+   * 해파리: 물결 따라 천천히 흘러가고, 우산을 오므릴 때마다 살짝 올라갔다 조금씩 가라앉아요.
+   * 사람을 피하지 않아서, 비켜 가는 건 사람 몫이에요
+   */
+  private drift(a: Agent, i: number, dt: number, time: number) {
+    const prev = a.phase;
+    a.phase += dt * (1.4 + (i % 3) * 0.15);
+    // 오므리는 순간(위상이 한 바퀴 돌 때)마다 위로 툭
+    if (Math.floor(prev / (Math.PI * 2)) !== Math.floor(a.phase / (Math.PI * 2))) a.vel.y = 0.09;
+    a.vel.y = Math.max(-0.035, a.vel.y - dt * 0.06);
+    const s = this.spots[a.spot];
+    const [lo, hi] = this.yRange(a.spot);
+    // 물결: 사는 곳 안을 천천히 큰 원을 그리며 흘러요
+    const fx = s.x + Math.sin(time * 0.035 + i * 2.3) * s.r * 0.8 + a.offset.x;
+    const fz = s.z + Math.cos(time * 0.03 + i * 1.7) * s.r * 0.8 + a.offset.z;
+    a.pos.x += (fx - a.pos.x) * Math.min(1, dt * 0.05);
+    a.pos.z += (fz - a.pos.z) * Math.min(1, dt * 0.05);
+    a.pos.y = clamp(a.pos.y + a.vel.y * dt, lo, hi);
+    if (a.pos.y <= lo + 0.01) a.vel.y = Math.max(a.vel.y, 0.02);
+    // 우산은 늘 위를 보고, 아주 천천히 돌아요
+    a.face.set(Math.sin(time * 0.1 + i), 0, Math.cos(time * 0.1 + i));
+    this.swim.setXY(i, a.phase, 1);
   }
 
   private ray?: THREE.Raycaster;
@@ -1723,7 +1819,10 @@ export class Fishes {
       const night = TIME.id === 'night';
       if (sp.night === 'only' && !night) continue;
       if (sp.night === 'hide' && night) continue;
-      const s = new Species(sp);
+      // 계절 친구: 철이 아니면 오지 않고, 제철엔 더 많이 와요
+      const k = seasonCount(sp, SEASON);
+      if (k <= 0) continue;
+      const s = new Species(k === 1 ? sp : { ...sp, count: Math.max(1, Math.round(sp.count * k)) });
       this.species.push(s);
       this.group.add(s.mesh);
     }

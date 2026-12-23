@@ -1,4 +1,4 @@
-import type { SeaId } from './data';
+import type { FishSpecies, SeaId } from './data';
 
 /**
  * 계절. 실제 날짜를 따라가요 (3~5월 봄, 6~8월 여름, 9~11월 가을, 12~2월 겨울).
@@ -139,3 +139,26 @@ export const eulReul = (word: string) => {
 
 /** 그날 그 바다의 수온 */
 export const tempOf = (season: Season, sea: SeaId) => season.temp[sea];
+
+/** 이 계절에 이 친구가 몇 배나 오는지 (0이면 안 와요) */
+export const seasonCount = (f: FishSpecies, season: Season) => f.seasons?.[season.id] ?? 1;
+
+/**
+ * 도감에 적는 만나는 철. 계절 차이가 없으면 null
+ * 예: "🌻 여름·🍂 가을에만 와요" / "❄️ 겨울에 많아요 · 🌻 여름엔 드물어요"
+ */
+export function seasonHint(f: FishSpecies): string | null {
+  if (!f.seasons) return null;
+  const k = (s: Season) => f.seasons?.[s.id] ?? 1;
+  const name = (list: Season[]) => list.map((s) => `${s.icon} ${s.name}`).join('·');
+  const here = SEASONS.filter((s) => k(s) > 0);
+  if (here.length < SEASONS.length) {
+    const main = here.filter((s) => k(s) >= 1);
+    const few = here.filter((s) => k(s) < 1);
+    if (main.length && few.length) return `${name(main)}에 와요 · ${name(few)}엔 가끔`;
+    return `${name(here)}에만 와요`;
+  }
+  const many = SEASONS.filter((s) => k(s) > 1);
+  const few = SEASONS.filter((s) => k(s) < 1);
+  return [many.length ? `${name(many)}에 많아요` : '', few.length ? `${name(few)}엔 드물어요` : ''].filter(Boolean).join(' · ') || null;
+}

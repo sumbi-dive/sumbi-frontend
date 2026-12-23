@@ -826,3 +826,5 @@ body[data-contrast='high'] .sound-cc p { background: rgba(0, 0, 0, 0.9); }
 .season-note { margin: 0 0 12px; padding: 10px 12px; border-radius: 14px; background: #eef5f6; font-size: 13px; line-height: 1.5; }
 .season-note b { margin-right: 4px; }
 .season-note span { color: #5a6b70; font-size: 12px; }
+.season-line { margin: 6px 0 0; font-size: 13px; color: #3d6b5e; }
+.fish-cell .season-mark { position: absolute; top: 4px; left: 6px; font-style: normal; font-size: 12px; opacity: 0.85; }

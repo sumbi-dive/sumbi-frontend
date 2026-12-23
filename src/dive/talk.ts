@@ -58,6 +58,14 @@ function seaLines(): Line[] {
   });
   // 계절 이야기는 계절이 뚜렷한 제주에서만
   if (SEA.id === 'jeju') SEASON.lines.forEach((text, i) => out.push({ id: `season-${SEASON.id}${i}`, text, weight: 1 }));
+  // 계절 친구 이야기 (제주)
+  const friends: Record<string, string> = {
+    spring: '봄엔 자리돔 떼가 부쩍 늘어요. 제주 사람들은 이맘때 자리물회를 먹어요.',
+    summer: '여름엔 보름달물해파리가 떠다녀요. 보이면 손을 몸에 붙이고 천천히 비켜 가요.',
+    autumn: '가을엔 전갱이 떼가 찾아와요. 은빛이 한꺼번에 번쩍이면 그쪽을 봐요.',
+    winter: '겨울엔 깊은 블루홀에 방어 떼가 몰려와요. 자리돔은 바위 틈에서 겨울을 나요.',
+  };
+  if (SEA.id === 'jeju') out.push({ id: `season-friend-${seasonKey(SEASON)}`, text: friends[SEASON.id], weight: 4 });
   if (TIME.id === 'sunset') out.push({ id: 'sea-sunset', text: '해가 수평선에 닿으면 물빛이 금색이 돼요. 이 시간 바다를 제일 좋아해요.', weight: 2 });
   if (TIME.id === 'night') out.push({ id: 'sea-night', text: '밤바다는 소리가 더 크게 들려요. 귀 기울이면 딱딱 새우 소리가 나요.', weight: 2 });
   if (TIME.id === 'day') out.push({ id: 'sea-day', text: '물 밑에서 올려다보면 햇빛이 커튼처럼 내려와요. 다음엔 한번 올려다봐요.', weight: 1 });
