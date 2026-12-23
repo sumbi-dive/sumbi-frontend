@@ -1,3 +1,4 @@
+import { seasonOf, tempOf } from './season';
 import { SEAS, TIMES, WEATHERS, fishById } from './data';
 import { RARE } from './sea/rare';
 import { listPhotos, type Photo } from './photos';
@@ -156,7 +157,11 @@ export async function drawTodayCard(day?: string): Promise<{ blob: Blob; stats: 
   g.fillText(`${date.getMonth() + 1}월 ${date.getDate()}일 ${dayName}요일`, pad, 192);
   g.font = `600 36px ${FONT}`;
   g.globalAlpha = 0.92;
-  g.fillText(`${sea.icon} ${sea.name}  ·  ${time.icon} ${time.name}  ·  ${weather.icon} ${weather.name}`, pad, 250);
+  const season = seasonOf(date);
+  const where = `${season.icon} ${season.name} ${tempOf(season, sea.id)}°C  ·  ${sea.icon} ${sea.name}  ·  ${time.icon} ${time.name}  ·  ${weather.icon} ${weather.name}`;
+  // 길면 글자를 줄여 한 줄에 맞춰요
+  for (let size = 36; size > 26 && g.measureText(where).width > CARD_W - pad * 2; size -= 2) g.font = `600 ${size - 2}px ${FONT}`;
+  g.fillText(where, pad, 250);
   g.globalAlpha = 1;
 
   // 가운데: 그날 사진 (없으면 바다 그림)

@@ -10,7 +10,7 @@ import type { DiveMode, DiveSummary, FunSummary, HaenyeoSummary } from '../dive/
 import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
 import { dayKey, persist, replaceSave, save, type LogEntry, type SaveData } from '../save';
-import { SEA, TIME, WEATHER } from '../seas';
+import { SEA, SEASON, SEASON_TEXT, SUIT, TIME, WATER_TEMP, WEATHER } from '../seas';
 import { levelOpen, pickedLevel, type LevelN } from '../badges';
 import { openFeedback } from './feedback';
 import { fishIcon } from './fishIcon';
@@ -589,7 +589,7 @@ export class Menu {
       ${first ? this.firstStart() : this.startButtons()}
       ${WEATHER.id === 'rough' ? '<p class="fun-note">🌊 너울 날이에요. 어떤 다이빙을 골라도 오늘은 수면에서 바다만 바라봐요.</p>' : ''}
       <details class="pick">
-        <summary>오늘의 바다 <em>${SEA.icon} ${esc(SEA.name)} · ${TIME.icon} ${esc(TIME.name)} · ${WEATHER.icon} ${esc(WEATHER.name)}</em></summary>
+        <summary>오늘의 바다 <em>${SEASON.icon} ${SEASON.name} ${WATER_TEMP}°C · ${SEA.icon} ${esc(SEA.name)} · ${TIME.icon} ${esc(TIME.name)} · ${WEATHER.icon} ${esc(WEATHER.name)}</em></summary>
         ${this.seaCards()}
       </details>
       ${first ? '' : this.todayBox()}
@@ -649,7 +649,8 @@ export class Menu {
           <i aria-hidden="true">${w.icon}</i><b>${esc(w.name)}</b>
         </button>`,
     ).join('');
-    return `<p class="pick-label">어느 바다로 갈까요?</p><div class="seas">${cards}</div>
+    return `<p class="season-note"><b>${SEASON.icon} 지금은 ${SEASON.name} 바다</b> ${esc(SEASON_TEXT.tagline)}<br /><span>물 ${WATER_TEMP}°C · ${esc(SUIT.name)}${SUIT.gloves ? '와 장갑' : ''} · 계절은 오늘 날짜를 따라가요</span></p>
+      <p class="pick-label">어느 바다로 갈까요?</p><div class="seas">${cards}</div>
       <p class="pick-label">언제 들어갈까요? <span class="pick-hint">${esc(TIME.tagline)}</span></p><div class="times">${times}</div>
       <p class="pick-label">날씨는요? <span class="pick-hint">${esc(WEATHER.tagline)}</span></p><div class="times four">${weathers}</div>
       ${this.paused ? '<p class="fun-note">다른 바다나 시간, 날씨를 고르면 처음부터 다시 시작해요.</p>' : ''}`;

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { HUMAN_SCALE, Rig, eyeCenter, loadHuman } from './human';
+import { HUMAN_SCALE, Rig, eyeCenter, loadHuman, wearGloves } from './human';
+import { SUIT } from '../seas';
 import { waterize } from './water';
 
 /**
@@ -94,6 +95,8 @@ export class Hands {
       if (isArm(src[t]) || isArm(src[t + 1]) || isArm(src[t + 2])) keep.push(src[t], src[t + 1], src[t + 2]);
     }
     geo.setIndex(keep);
+    // 찬물에선 장갑을 껴요
+    if (SUIT.gloves) wearGloves(mesh);
 
     // 카메라 기준으로: 몸의 앞(+z)이 카메라 앞(-z)이 되게 돌리고, 눈이 카메라 자리에 오게.
     // 이 모델은 고개를 앞으로 내민 자세라 어깨가 눈보다 한참 뒤에 있어서, 몸을 조금 앞으로 당겨요

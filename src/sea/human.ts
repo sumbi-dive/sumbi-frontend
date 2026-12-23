@@ -154,3 +154,33 @@ export class Rig {
     outBack.crossVectors(outFwd, thumb).multiplyScalar(side).normalize();
   }
 }
+
+/**
+ * 찬물에서 끼는 장갑: 손 뼈(손가락 포함)에 묶인 살색 꼭짓점을 검은 네오프렌 색으로 칠해요.
+ * 모델끼리 꼭짓점 색을 같이 쓰니까 기하를 복제해서 칠해요
+ */
+export function wearGloves(mesh: THREE.SkinnedMesh) {
+  const geo = mesh.geometry.clone();
+  const names = mesh.skeleton.bones.map((b) => b.name);
+  const c = geo.attributes.color;
+  const si = geo.attributes.skinIndex;
+  const sw = geo.attributes.skinWeight;
+  for (let i = 0; i < c.count; i++) {
+    let best = 0;
+    let bw = -1;
+    for (let k = 0; k < 4; k++) {
+      const w = sw.getComponent(i, k);
+      if (w > bw) {
+        bw = w;
+        best = si.getComponent(i, k);
+      }
+    }
+    if (!/Hand/.test(names[best] ?? '')) continue;
+    const r = c.getX(i);
+    const g = c.getY(i);
+    const b = c.getZ(i);
+    if (r > 0.45 && r > b + 0.12 && g > b) c.setXYZ(i, 0.07, 0.08, 0.1);
+  }
+  c.needsUpdate = true;
+  mesh.geometry = geo;
+}

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { DiverBody } from './diver';
-import { HUMAN_SCALE, Rig, eyeCenter, loadHuman } from './human';
+import { HUMAN_SCALE, Rig, eyeCenter, loadHuman, wearGloves } from './human';
+import { SUIT } from '../seas';
 import { waterize } from './water';
 
 /**
@@ -103,6 +104,7 @@ export class Buddy {
     const mat = (c: number) => waterize(new THREE.MeshLambertMaterial({ color: c }));
     const haenyeo = this.look === 'haenyeo';
     if (haenyeo) this.dressHaenyeo(rig);
+    if (SUIT.gloves) wearGloves(rig.mesh);
     const place = (obj: THREE.Object3D, at: THREE.Vector3, fwd: THREE.Vector3, bone: string) => {
       const z = fwd.clone().normalize();
       const x = new THREE.Vector3(1, 0, 0).addScaledVector(z, -z.x).normalize();
