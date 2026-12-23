@@ -11,7 +11,7 @@ import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
 import { dayKey, persist, replaceSave, save, type LogEntry, type SaveData } from '../save';
 import { seasonCount, seasonHint, SEASONS } from '../season';
-import { bests, buckets, minSec, type Bucket, type Range } from '../progress';
+import { bests, buckets, minSec, recordMarks, type Bucket, type Range } from '../progress';
 import { SEA, SEASON, SEASON_TEXT, SUIT, TIME, WATER_TEMP, WEATHER } from '../seas';
 import { levelOpen, pickedLevel, type LevelN } from '../badges';
 import { openFeedback } from './feedback';
@@ -953,11 +953,12 @@ export class Menu {
 
   private logbook() {
     const log = save.log;
+    const marks = recordMarks(log);
     const body = log.length
       ? `<ol class="log-list">${log
           .map((e, i) => [e, i + 1] as const)
           .reverse()
-          .map(([e, n]) => logCard(e, n))
+          .map(([e, n]) => logCard(e, n, marks.get(e.at)))
           .join('')}</ol>`
       : '<p class="none">아직 일지가 비어 있어요. 프리다이빙 한 번, 펀다이빙이나 물질을 마치면 한 장씩 남아요.</p>';
     return `${this.back(t('menu.log'), `${log.length}장`)}${weekView()}${progressView(this.range)}${cardDays()}${badgeShelf()}${depthGraph()}<p class="sec-title">일지</p>${body}`;
@@ -1053,6 +1054,7 @@ function progressView(range: Range) {
       <tbody>${[...list].reverse().map((b) => `<tr><td>${b.long}</td><td>${b.depth ? m(b.depth) : '–'}</td><td>${b.hold ? s(b.hold) : '–'}</td><td>${b.days}일</td><td>${b.minutes}분</td></tr>`).join('')}</tbody>
     </table></details>`;
   const best = bests(save.log);
+  const raised = recordMarks(save.log).size;
   const bestList = best.length
     ? `<ul class="best-list">${best.map((b) => `<li><i aria-hidden="true">${b.icon}</i><span>${esc(b.title)}<em>${esc(b.note)}</em></span><b>${esc(b.value)}</b></li>`).join('')}</ul>`
     : '';
@@ -1068,7 +1070,7 @@ function progressView(range: Range) {
       ${charts}
       ${table}
     </section>
-    ${best.length ? `<p class="sec-title">나의 최고 기록 <em>일지 ${save.log.length}장에서</em></p>${bestList}` : ''}`;
+    ${best.length ? `<p class="sec-title">나의 최고 기록 <em>일지 ${save.log.length}장에서${raised ? ` · 기록을 ${raised}번 넘었어요` : ''}</em></p>${bestList}` : ''}`;
 }
 
 /** 지난 카드: 들어간 날마다 그날의 카드 (최근 것부터 12일) */
@@ -1195,7 +1197,7 @@ const MODE_ICON: Record<LogEntry['mode'], string> = { free: '🫧', fun: '🐠',
 const RESULT_NOTE = { clean: '잘 다녀왔어요', late: '수면 호흡이 조금 늦었어요', blackout: '해솔이 구해 줬어요' };
 
 /** 일지 한 장 */
-function logCard(e: LogEntry, no: number) {
+function logCard(e: LogEntry, no: number, mark?: { depth?: boolean; hold?: boolean }) {
   const d = new Date(e.at);
   const h = d.getHours();
   const when = `${d.getMonth() + 1}월 ${d.getDate()}일 ${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -1222,14 +1224,15 @@ function logCard(e: LogEntry, no: number) {
         <b>${MODE_ICON[e.mode]} ${MODE_NAME[e.mode]}${e.mode === 'free' && (e.level ?? 1) >= 2 ? ` Lv.${e.level}` : ''}</b>
         <time>${when}</time>
       </header>
+      ${mark ? `<p class="log-record">🏅 ${[mark.depth ? '가장 깊이' : '', mark.hold ? '숨 참기' : ''].filter(Boolean).join(' · ')} 새 기록</p>` : ''}
       <p class="log-where">${sea ? `${sea.icon} ${esc(sea.name)}` : ''}${tod ? ` · ${tod.icon} ${esc(tod.name)}` : ''}${wx && wx.id !== 'clear' ? ` · ${wx.icon} ${esc(wx.name)}` : ''}${e.wreck ? ' · 🚢 난파선' : ''}${e.kelp ? ' · 🌿 켈프 숲' : ''}${e.litter ? ` · 🧤 쓰레기 ${e.litter}개` : ''}${e.freed ? ' · 🐢 거북 구조' : ''}${(e.rare ?? []).map((id) => RARE.find((d) => d.id === id)).filter(Boolean).map((d) => ` · ${d!.icon} ${esc(d!.name)}`).join('')}</p>
       <div class="log-stats">
         ${
           e.mode === 'float'
             ? `<div><b>${Math.round((e.float?.calm ?? 0) * 100)}<small>%</small></b><span>숨 맞춘 정도</span></div>`
-            : `<div><b>${e.depth.toFixed(1)}<small>m</small></b><span>가장 깊이</span></div>`
+            : `<div${mark?.depth ? ' class="rec"' : ''}><b>${e.depth.toFixed(1)}<small>m</small></b><span>가장 깊이</span></div>`
         }
-        <div><b>${mmss(e.sec)}</b><span>${{ free: '숨 참은 시간', fun: '논 시간', haenyeo: '물질한 시간', buddy: '해솔이 다녀온 시간', float: '떠 있은 시간' }[e.mode]}</span></div>
+        <div${mark?.hold ? ' class="rec"' : ''}><b>${mmss(e.sec)}</b><span>${{ free: '숨 참은 시간', fun: '논 시간', haenyeo: '물질한 시간', buddy: '해솔이 다녀온 시간', float: '떠 있은 시간' }[e.mode]}</span></div>
         ${e.mode === 'haenyeo' ? `<div><b>${e.dives ?? 0}</b><span>들어간 횟수</span></div>` : ''}
       </div>
       ${lines.join('')}
@@ -1318,15 +1321,27 @@ export function summaryView(s: DiveSummary) {
   const rules = s.rules.length
     ? `<ul class="new-rules">${s.rules.map((id) => `<li>${esc(ruleById(id)?.title ?? id)}</li>`).join('')}</ul>`
     : '<p class="none">새로 배운 수칙은 없어요.</p>';
+  // 새 기록은 깔끔하게 올라왔을 때만 축하해요 (무리해서 넘은 기록은 축하하지 않아요)
+  const depthBest = s.best && s.result === 'clean';
+  const recLines = [
+    depthBest ? `🫧 가장 깊이 <b>${s.maxDepth.toFixed(1)}m</b>` : '',
+    s.holdBest ? `⏱️ 숨 참기 <b>${mmss(s.prevHold)} → ${mmss(s.diveTime)}</b> (+${Math.round(s.diveTime - s.prevHold)}초)` : '',
+  ].filter(Boolean);
+  const records = recLines.length
+    ? `<div class="record-note"><p class="ttl">🏅 나의 새 기록</p>${recLines.map((l) => `<p>${l}</p>`).join('')}<p class="sub">애써 버틴 게 아니라 편하게 닿은 기록이에요. 일지의 나의 숨 기록에 남았어요.</p></div>`
+    : s.best && s.result !== 'clean'
+      ? '<p class="record-note soft">가장 깊이 갔지만, 올라오는 숨이 힘들었어요. 기록은 편하게 올라온 날 다시 세요.</p>'
+      : '';
   return {
     kicker: `오늘 본 바다 · ${s.number}번째 다이빙`,
     title,
     html: `
       <div class="stats">
-        <div><b>${s.maxDepth.toFixed(1)}<small>m</small></b><span>최대 수심${s.best ? ' <em class="best">새 기록</em>' : ''}</span></div>
-        <div><b>${mmss(s.diveTime)}</b><span>잠수 시간</span></div>
+        <div><b>${s.maxDepth.toFixed(1)}<small>m</small></b><span>최대 수심${depthBest ? ' <em class="best">새 기록</em>' : ''}</span></div>
+        <div><b>${mmss(s.diveTime)}</b><span>잠수 시간${s.holdBest ? ' <em class="best">새 기록</em>' : ''}</span></div>
         <div><b>${save.fish.length}<small>/${FISH.length}</small></b><span>도감</span></div>
       </div>
+      ${records}
       <p class="sec">새 친구</p>${fish}
       <p class="sec">새로 배운 수칙</p>${rules}
       ${s.number === 3 && save.guide ? '<p class="tip">이제 조금 익숙해졌다면, 첫 화면(Esc)에서 안내 자막을 끌 수 있어요.</p>' : ''}`,

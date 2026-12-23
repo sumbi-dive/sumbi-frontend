@@ -368,7 +368,8 @@ body[data-phase='watch']:has(.protocol:not(.hidden)) .hint { bottom: calc(max(70
 .goals li.done b { color: var(--ink-soft); text-decoration: line-through; text-decoration-color: rgba(0, 0, 0, 0.25); }
 .goals li.done span { display: none; }
 .goals.all { background: #e6f6f3; }
-.best { font-style: normal; color: #0f9488; font-weight: 700; }
+.best { font-style: normal; color: #0f9488; font-weight: 700; white-space: nowrap; }
+.stats .best { display: block; }
 
 .sub { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .sub h2 { flex: 1; }
@@ -866,3 +867,11 @@ body[data-contrast='high'] .sound-cc p { background: rgba(0, 0, 0, 0.9); }
 .best-list b { font-size: 16px; font-variant-numeric: tabular-nums; }
 .tiles-when { margin: 0 0 4px; font-size: 12px; font-weight: 700; }
 .tiles-when em { font-style: normal; font-weight: 400; color: var(--ink-soft); margin-left: 4px; }
+/* 33-2: 새 기록 */
+.record-note { margin: 10px 0 4px; padding: 10px 12px; border-radius: 14px; background: #fff6dc; font-size: 13px; line-height: 1.6; }
+.record-note p { margin: 0; }
+.record-note .ttl { font-weight: 700; margin-bottom: 2px; }
+.record-note .sub { margin-top: 4px; font-size: 12px; color: var(--ink-soft); }
+.record-note.soft { background: #f1f4f5; color: var(--ink-soft); }
+.log-record { margin: 2px 0 4px; font-size: 12px; font-weight: 700; color: #8a6400; }
+.log-stats .rec b { color: #8a6400; }

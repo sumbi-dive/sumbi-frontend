@@ -121,6 +121,8 @@ export interface SaveData {
   contrast?: boolean;
   /** 움직임 줄이기. 없으면 기기의 동작 줄이기 설정을 따라요 */
   calm?: boolean;
+  /** 프리다이빙 중 가장 오래 숨 참은 시간 (초) */
+  maxHold?: number;
   /** 오늘의 목표 (날짜, 고른 목표, 해낸 목표) */
   goals?: { day: string; ids: string[]; done: string[] };
 }

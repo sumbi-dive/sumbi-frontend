@@ -134,3 +134,39 @@ export function bests(log: LogEntry[]): Best[] {
   }
   return out;
 }
+
+/**
+ * 기록을 넘은 다이빙 (일지의 at → 넘은 것).
+ * 그 전의 모든 프리다이빙을 넘어야 기록이에요. 첫 프리다이빙은 빼고,
+ * 깔끔하게 올라왔을 때만 표시해요 (무리해서 넘은 기록은 축하하지 않아요)
+ */
+export function recordMarks(log: LogEntry[]) {
+  const marks = new Map<number, { depth?: boolean; hold?: boolean }>();
+  let depth = 0;
+  let hold = 0;
+  for (const e of log) {
+    if (e.mode !== 'free') continue;
+    if ((e.result ?? 'clean') === 'clean') {
+      const m: { depth?: boolean; hold?: boolean } = {};
+      if (depth && e.depth > depth + 0.05) m.depth = true;
+      if (hold && e.sec > hold + 1) m.hold = true;
+      if (m.depth || m.hold) marks.set(e.at, m);
+    }
+    depth = Math.max(depth, e.depth);
+    hold = Math.max(hold, e.sec);
+  }
+  return marks;
+}
+
+/** 프리다이빙 중 가장 오래 숨 참은 시간 (초) */
+export const bestHold = (log: LogEntry[]) => log.reduce((m, e) => (e.mode === 'free' ? Math.max(m, e.sec) : m), 0);
+
+/** 이번 달과 지난달의 가장 깊이·숨 참기 차이. 둘 다 프리다이빙을 했을 때만 */
+export function monthGain(log: LogEntry[], now = new Date()) {
+  const [prev, cur] = buckets(log, 'month', now, 2);
+  return {
+    depth: prev.depth && cur.depth ? cur.depth - prev.depth : 0,
+    hold: prev.hold && cur.hold ? cur.hold - prev.hold : 0,
+    month: cur.label,
+  };
+}

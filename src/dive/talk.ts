@@ -1,5 +1,6 @@
 import { FISH } from '../data';
 import { todayGoals } from '../goals';
+import { monthGain } from '../progress';
 import { persist, save, today } from '../save';
 import { SEA, SEASON, SEASON_TEXT, SUIT, TIME, WATER_TEMP, WEATHER } from '../seas';
 import { eulReul, seasonKey } from '../season';
@@ -13,6 +14,9 @@ export interface TalkContext {
   depth: number;
   time: number;
   best: boolean;
+  /** 숨 참기 기록을 넘었는지, 지난 기록보다 몇 초 더인지 */
+  holdBest?: boolean;
+  holdGain?: number;
   result: 'clean' | 'late' | 'blackout';
   /** 이번에 처음 만난 친구 */
   fish: string[];
@@ -113,6 +117,8 @@ export function restTalk(c: TalkContext): string[] {
   if (c.result === 'blackout') lines.push({ id: '', text: '괜찮아요, 내가 옆에 있었어요. 오늘은 길게 쉬고, 다음엔 조금 덜 내려가요.', weight: 10 });
   else if (c.result === 'late') lines.push({ id: '', text: '올라오면 숨부터요. 후크 호흡 한 번이면 몸이 금방 알아들어요.', weight: 8 });
   else if (c.best) lines.push({ id: '', text: `오늘 가장 깊이 갔어요, ${c.depth.toFixed(1)}m! 그런데 숫자보다 편했는지가 더 중요해요.`, weight: 9 });
+  else if (c.holdBest)
+    lines.push({ id: '', text: `숨을 지난 기록보다 ${Math.round(c.holdGain ?? 0)}초 더 참았어요. 애써 버틴 게 아니라 편하게 늘어난 숨이라 더 좋아요.`, weight: 9 });
   else if (c.time >= 40) lines.push({ id: 'dive-long', text: '꽤 오래 있었어요. 그만큼 천천히, 푹 쉬어요.', weight: 3 });
   else
     lines.push(
@@ -127,6 +133,14 @@ export function restTalk(c: TalkContext): string[] {
   if (sp) lines.push({ id: '', text: `아까 ${sp.name} 봤죠? ${sp.note.split(/(?<=[.!?요])\s/)[0]}`, weight: 7 });
 
   // 사진
+  // 한 달 동안 늘어난 만큼 (늘었을 때만, 달마다 한 번)
+  if (c.result === 'clean') {
+    const g = monthGain(save.log);
+    if (g.depth >= 0.5)
+      lines.push({ id: `month-depth-${today().slice(0, 7)}`, text: `이번 달엔 지난달보다 ${g.depth.toFixed(1)}m 더 내려갔어요. 조금씩, 그게 제일 빨라요.`, weight: 5 });
+    else if (g.hold >= 5)
+      lines.push({ id: `month-hold-${today().slice(0, 7)}`, text: `이번 달엔 지난달보다 숨을 ${Math.round(g.hold)}초 더 참았어요. 몸이 바다에 익숙해지고 있어요.`, weight: 5 });
+  }
   if (c.photos.includes('buddy')) lines.push({ id: '', text: '아까 나 찍었죠? 다음엔 같이 찍어요.', weight: 6 });
   else if (c.photos.length) lines.push({ id: '', text: '사진 잘 나왔어요? 사진첩에서 다시 보면 또 다르게 보여요.', weight: 4 });
 

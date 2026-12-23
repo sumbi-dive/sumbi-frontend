@@ -126,6 +126,7 @@ export function mergeSaves(cur: SaveData, inc: SaveData): SaveData {
     log: log.slice(-LOG_MAX),
     dives: Math.max(cur.dives, inc.dives),
     maxDepth: Math.max(cur.maxDepth, inc.maxDepth),
+    maxHold: Math.max(cur.maxHold ?? 0, inc.maxHold ?? 0) || undefined,
     catch: catchAll,
     mulgilDays: Math.max(cur.mulgilDays, inc.mulgilDays),
     funTime: Math.max(cur.funTime, inc.funTime),
