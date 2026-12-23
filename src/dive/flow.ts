@@ -9,6 +9,7 @@ import { SoundEngine } from '../audio/sound';
 import { ruleById } from '../data';
 import { journey, reach } from '../journey';
 import { checkBadges } from '../badges';
+import { bestHold } from '../progress';
 import { addLog, dayKey, learnRule, persist, recordDive, save, today, type LogEntry } from '../save';
 import { DiverBody, FLOAT_EYE } from '../sea/diver';
 import type { Buddy } from '../sea/buddy';
@@ -96,6 +97,9 @@ export interface DiveSummary {
   diveTime: number;
   /** 최고 수심을 새로 넘었는지 */
   best: boolean;
+  /** 숨 참기 기록을 새로 넘었는지 (깔끔하게 올라왔을 때만), 넘기 전 기록 (초) */
+  holdBest: boolean;
+  prevHold: number;
   /** 이번 다이빙에서 처음 만난 물고기와 처음 배운 수칙 */
   fish: string[];
   rules: string[];
@@ -1027,12 +1031,18 @@ export class DiveFlow {
   /** 기록을 남기고 요약을 넘겨요. 요약 카드가 떠 있는 동안은 게임이 멈춰요 */
   private finishDive() {
     const best = recordDive(this.maxDepth);
+    // 숨 참기 기록: 넘은 건 늘 남기고, 축하는 깔끔하게 올라왔을 때만
+    const prevHold = save.maxHold ?? bestHold(save.log);
+    const holdBest = this.result === 'clean' && prevHold > 0 && this.diveTime > prevHold + 1;
+    save.maxHold = Math.max(prevHold, Math.round(this.diveTime));
     const photos = [...this.shotKeys];
     const summary: DiveSummary = {
       number: save.dives,
       maxDepth: this.maxDepth,
       diveTime: this.diveTime,
       best,
+      holdBest,
+      prevHold,
       fish: save.fish.slice(this.fishAtGo),
       rules: save.rules.slice(this.rulesAtGo),
       result: this.result,
@@ -1040,7 +1050,7 @@ export class DiveFlow {
     this.log({ mode: 'free', level: this.level, depth: this.maxDepth, sec: this.diveTime, fish: summary.fish, rules: summary.rules, result: this.result });
     // 쉬는 동안 해솔이 들려줄 이야기 (요약 창을 닫고 쉬기 시작하면)
     const todayN = save.log.filter((e) => e.mode === 'free' && dayKey(new Date(e.at)) === today()).length;
-    this.talkQueue = restTalk({ depth: this.maxDepth, time: this.diveTime, best, result: this.result, fish: summary.fish, photos, today: todayN });
+    this.talkQueue = restTalk({ depth: this.maxDepth, time: this.diveTime, best, holdBest, holdGain: this.diveTime - prevHold, result: this.result, fish: summary.fish, photos, today: todayN });
     this.talkT = 0;
     this.talkNext = 2.5;
     this.onDiveEnd?.(summary);
