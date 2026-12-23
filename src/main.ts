@@ -58,7 +58,7 @@ registerServiceWorker({
   },
 });
 import { Samchon, Tewak } from './sea/haenyeo';
-import { ROUGH, SEA, TIME, WEATHER } from './seas';
+import { ROUGH, SEA, SUIT, TIME, WATER_TEMP, WEATHER } from './seas';
 import { addPhoto, grab, type PhotoSubject } from './photos';
 import { applyAccess, soundCaptionsOn } from './access';
 import { dayStats, drawTodayCard } from './todayCard';
@@ -521,6 +521,8 @@ window.addEventListener('resize', () => {
 
 const clock = new THREE.Clock();
 let wasUnder = false;
+/** 찬물에 처음 얼굴을 담갔는지 (페이지마다 한 번) */
+let coldFelt = false;
 let lastCross = -10;
 let lastFov = -1;
 autoRes.target = saverOn() ? 30 : 60;
@@ -610,6 +612,12 @@ renderer.setAnimationLoop((now: number) => {
   if (under !== wasUnder && time - lastCross > 0.6) {
     lastCross = time;
     if (under) splash.enter();
+    // 찬물에 처음 얼굴을 담그면 움찔해요
+    if (under && SUIT.cold && !coldFelt) {
+      coldFelt = true;
+      body.jolt(WATER_TEMP <= 16 ? 0.7 : 0.45);
+      overlay.talk('해솔', `물이 ${WATER_TEMP}도라 차갑죠? 숨이 훅 들어오면 길게 내쉬어요. 금방 익숙해져요.`);
+    }
     // 밤 첫 입수: 강사가 밤 다이빙 수칙을 알려줘요
     if (under && atNight) flow.teach('night-buddy');
     else splash.exit();

@@ -1,12 +1,39 @@
 import * as THREE from 'three';
 import { SEAS, TIMES, WEATHERS, type Sea, type TimeOfDay, type Weather } from './data';
 import { save } from './save';
+import { SEASON, suitFor, tempOf, type Season } from './season';
 
 /**
  * 지금 고른 바다. 산호초는 처음에 한 번 만들어 두는 거라,
  * 바다를 바꾸면 화질처럼 페이지를 다시 불러요.
  */
-export const SEA: Sea = SEAS.find((s) => s.id === save.sea) ?? SEAS[0];
+const BASE_SEA: Sea = SEAS.find((s) => s.id === save.sea) ?? SEAS[0];
+
+/** 계절을 얼마나 세게 입힐지. 열대는 일 년 내내 비슷해요 */
+const SEASON_K = BASE_SEA.id === 'tropical' ? 0.35 : 1;
+
+/** 바다에 계절 물빛을 입혀요 (봄엔 푸릇, 겨울엔 차고 파랗게) */
+function withSeasonSea(sea: Sea, s: Season): Sea {
+  if (!s.mix) return sea;
+  const tint = new THREE.Color(s.tint);
+  const k = s.mix * SEASON_K;
+  const mixTo = (c: string, f = 1) => `#${new THREE.Color(c).lerp(tint, k * f).getHexString()}`;
+  return {
+    ...sea,
+    // 얕은 물빛에 더, 깊은 곳엔 덜
+    water: sea.water.map((c, i) => mixTo(c, 1 - (0.6 * i) / (sea.water.length - 1))),
+    surface: { ...sea.surface, water: mixTo(sea.surface.water, 0.6) },
+  };
+}
+
+export const SEA: Sea = withSeasonSea(BASE_SEA, SEASON);
+
+/** 오늘의 계절과 이 바다의 수온·슈트 */
+export { SEASON };
+export const WATER_TEMP = tempOf(SEASON, BASE_SEA.id);
+export const SUIT = suitFor(WATER_TEMP);
+/** 이 바다의 계절 한 줄과 해솔 인사 (열대는 따로) */
+export const SEASON_TEXT = BASE_SEA.id === 'tropical' ? SEASON.tropical : { tagline: SEASON.tagline, hello: SEASON.hello };
 
 /** 지금 고른 날씨. 바다처럼 바꾸면 다시 불러요 */
 export const WEATHER: Weather = WEATHERS.find((w) => w.id === save.weather) ?? WEATHERS[0];
@@ -52,4 +79,18 @@ function withWeather(t: TimeOfDay, w: Weather): TimeOfDay {
 }
 
 /** 지금 고른 시간대 (날씨까지 입힌 값). 바다처럼 바꾸면 다시 불러요 */
-export const TIME: TimeOfDay = withWeather(BASE_TIME, WEATHER);
+/** 계절: 시야·빛 세기·해 높이 (열대는 조금만) */
+function withSeason(t: TimeOfDay, s: Season): TimeOfDay {
+  const f = (v: number) => 1 + (v - 1) * SEASON_K;
+  const [x, y, z] = t.sun;
+  return {
+    ...t,
+    sun: [x, y * f(s.sunHeight), z],
+    light: t.light * f(s.light),
+    visibility: t.visibility * f(s.visibility),
+    // 해가 낮으면 빛줄기도 비스듬해요
+    shafts: { ...t.shafts, tilt: t.shafts.tilt + (1 - f(s.sunHeight)) * 0.5 },
+  };
+}
+
+export const TIME: TimeOfDay = withSeason(withWeather(BASE_TIME, WEATHER), SEASON);

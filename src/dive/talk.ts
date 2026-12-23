@@ -1,7 +1,8 @@
 import { FISH } from '../data';
 import { todayGoals } from '../goals';
 import { persist, save, today } from '../save';
-import { SEA, TIME, WEATHER } from '../seas';
+import { SEA, SEASON, SEASON_TEXT, SUIT, TIME, WATER_TEMP, WEATHER } from '../seas';
+import { eulReul, seasonKey } from '../season';
 
 /**
  * 쉬는 시간에 해솔이 들려주는 이야기.
@@ -49,6 +50,22 @@ const RULE_TIPS: Record<string, string> = {
 /** 오늘의 바다 (시간·날씨·바다마다) */
 function seaLines(): Line[] {
   const out: Line[] = [];
+  // 계절이 바뀌고 처음: 수온과 슈트, 이 계절 바다 이야기 (계절마다 한 번)
+  out.push({
+    id: `season-${seasonKey(SEASON)}`,
+    text: `${SEASON.name} 바다예요. 물은 ${WATER_TEMP}도, 그래서 ${SUIT.name}${eulReul(SUIT.name)} 입었어요.${SUIT.gloves ? ' 손이 시려서 장갑도 꼈어요.' : ''} ${SEASON_TEXT.hello}`,
+    weight: 6,
+  });
+  // 계절 이야기는 계절이 뚜렷한 제주에서만
+  if (SEA.id === 'jeju') SEASON.lines.forEach((text, i) => out.push({ id: `season-${SEASON.id}${i}`, text, weight: 1 }));
+  // 계절 친구 이야기 (제주)
+  const friends: Record<string, string> = {
+    spring: '봄엔 자리돔 떼가 부쩍 늘어요. 제주 사람들은 이맘때 자리물회를 먹어요.',
+    summer: '여름엔 보름달물해파리가 떠다녀요. 보이면 손을 몸에 붙이고 천천히 비켜 가요.',
+    autumn: '가을엔 전갱이 떼가 찾아와요. 은빛이 한꺼번에 번쩍이면 그쪽을 봐요.',
+    winter: '겨울엔 깊은 블루홀에 방어 떼가 몰려와요. 자리돔은 바위 틈에서 겨울을 나요.',
+  };
+  if (SEA.id === 'jeju') out.push({ id: `season-friend-${seasonKey(SEASON)}`, text: friends[SEASON.id], weight: 4 });
   if (TIME.id === 'sunset') out.push({ id: 'sea-sunset', text: '해가 수평선에 닿으면 물빛이 금색이 돼요. 이 시간 바다를 제일 좋아해요.', weight: 2 });
   if (TIME.id === 'night') out.push({ id: 'sea-night', text: '밤바다는 소리가 더 크게 들려요. 귀 기울이면 딱딱 새우 소리가 나요.', weight: 2 });
   if (TIME.id === 'day') out.push({ id: 'sea-day', text: '물 밑에서 올려다보면 햇빛이 커튼처럼 내려와요. 다음엔 한번 올려다봐요.', weight: 1 });
@@ -80,6 +97,7 @@ export function floatTalk(): string[] {
   if (TIME.id === 'night') lines.push('별이 이렇게 많은 줄 몰랐죠? 바다 위라 더 잘 보여요.', '밝은 별 하나를 보면서 숨을 길게 내쉬어 봐요.');
   if (WEATHER.id === 'rain') lines.push('빗방울이 얼굴에 톡톡 떨어지죠. 그것도 바다의 인사예요.');
   if (WEATHER.id === 'cloudy') lines.push('흐린 하늘은 눈이 편해요. 오래 올려다봐도 괜찮아요.');
+  if (SEA.id === 'jeju') lines.push(SEASON.lines[0]);
   return lines
     .map((l) => ({ l, r: Math.random() }))
     .sort((a, b) => a.r - b.r)

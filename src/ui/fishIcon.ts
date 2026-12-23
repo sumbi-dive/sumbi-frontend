@@ -16,6 +16,17 @@ export function fishIcon(sp: FishSpecies, known: boolean): string {
   const dots = (xs: number[], ys: number[], r: number, color: string) =>
     xs.flatMap((x, i) => ys.map((y, j) => `<circle cx="${x + (j % 2) * 3}" cy="${y + (i % 2) * 2}" r="${r}" fill="${color}"/>`)).join('');
 
+  if (sp.shape === 'jelly') {
+    // 해파리: 얕은 우산과 속의 네잎 무늬, 가는 촉수, 하늘거리는 입팔
+    const tent = [28, 36, 44, 56, 64, 72].map((x) => `<path d="M${x} 30 q${x < 50 ? -3 : 3} 12 0 24" stroke="${c(L.belly, gray)}" stroke-width="1.2" fill="none" opacity="0.8"/>`).join('');
+    const arms = [44, 50, 56].map((x, i) => `<path d="M${x} 30 q${i - 1 ? 6 : -6} 10 ${i - 1} 22" stroke="${c(L.body, gray)}" stroke-width="3" fill="none" stroke-linecap="round" opacity="0.9"/>`).join('');
+    const clover = [36, 46, 56].map((x) => `<path d="M${x + 1} 22 a4 4 0 1 1 6 0" stroke="${L.fin}" stroke-width="2.2" fill="none"/>`).join('');
+    return svg(`
+      ${tent}${arms}
+      <path d="M22 31 Q24 6 50 6 Q76 6 78 31 Q50 26 22 31 Z" fill="${c(L.body, gray)}" opacity="${known ? 0.85 : 1}"/>
+      ${known ? clover : ''}`);
+  }
+
   if (sp.shape === 'lobster') {
     // 닭새우: 옆에서 본 등딱지와 마디 꼬리, 앞으로 길게 뻗은 더듬이
     const legs = [44, 52, 60, 68].map((x) => `<path d="M${x} 40 l-3 9" stroke="${c(L.fin, gray)}" stroke-width="2.2" stroke-linecap="round"/>`).join('');

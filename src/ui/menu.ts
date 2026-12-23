@@ -10,7 +10,8 @@ import type { DiveMode, DiveSummary, FunSummary, HaenyeoSummary } from '../dive/
 import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
 import { dayKey, persist, replaceSave, save, type LogEntry, type SaveData } from '../save';
-import { SEA, TIME, WEATHER } from '../seas';
+import { seasonCount, seasonHint, SEASONS } from '../season';
+import { SEA, SEASON, SEASON_TEXT, SUIT, TIME, WATER_TEMP, WEATHER } from '../seas';
 import { levelOpen, pickedLevel, type LevelN } from '../badges';
 import { openFeedback } from './feedback';
 import { fishIcon } from './fishIcon';
@@ -589,7 +590,7 @@ export class Menu {
       ${first ? this.firstStart() : this.startButtons()}
       ${WEATHER.id === 'rough' ? '<p class="fun-note">🌊 너울 날이에요. 어떤 다이빙을 골라도 오늘은 수면에서 바다만 바라봐요.</p>' : ''}
       <details class="pick">
-        <summary>오늘의 바다 <em>${SEA.icon} ${esc(SEA.name)} · ${TIME.icon} ${esc(TIME.name)} · ${WEATHER.icon} ${esc(WEATHER.name)}</em></summary>
+        <summary>오늘의 바다 <em>${SEASON.icon} ${SEASON.name} ${WATER_TEMP}°C · ${SEA.icon} ${esc(SEA.name)} · ${TIME.icon} ${esc(TIME.name)} · ${WEATHER.icon} ${esc(WEATHER.name)}</em></summary>
         ${this.seaCards()}
       </details>
       ${first ? '' : this.todayBox()}
@@ -649,7 +650,8 @@ export class Menu {
           <i aria-hidden="true">${w.icon}</i><b>${esc(w.name)}</b>
         </button>`,
     ).join('');
-    return `<p class="pick-label">어느 바다로 갈까요?</p><div class="seas">${cards}</div>
+    return `<p class="season-note"><b>${SEASON.icon} 지금은 ${SEASON.name} 바다</b> ${esc(SEASON_TEXT.tagline)}<br /><span>물 ${WATER_TEMP}°C · ${esc(SUIT.name)}${SUIT.gloves ? '와 장갑' : ''} · 계절은 오늘 날짜를 따라가요</span></p>
+      <p class="pick-label">어느 바다로 갈까요?</p><div class="seas">${cards}</div>
       <p class="pick-label">언제 들어갈까요? <span class="pick-hint">${esc(TIME.tagline)}</span></p><div class="times">${times}</div>
       <p class="pick-label">날씨는요? <span class="pick-hint">${esc(WEATHER.tagline)}</span></p><div class="times four">${weathers}</div>
       ${this.paused ? '<p class="fun-note">다른 바다나 시간, 날씨를 고르면 처음부터 다시 시작해요.</p>' : ''}`;
@@ -858,8 +860,11 @@ export class Menu {
       const known = save.fish.includes(sp.id);
       const on = this.picked === sp.id ? ' on' : '';
       const moon = save.night.includes(sp.id) ? '<em class="moon" title="밤에 만남">🌙</em>' : sp.night === 'only' && !known ? '<em class="moon hint" title="밤에만 나와요">🌙</em>' : '';
+      // 지금 철이 아닌 계절 친구: 오는 계절 표시
+      const comes = seasonCount(sp, SEASON) <= 0 ? SEASONS.filter((x) => seasonCount(sp, x) >= 1) : [];
+      const season = comes.length ? `<em class="season-mark" title="${comes.map((x) => x.name).join('·')}에 와요">${comes[0].icon}</em>` : '';
       return `<button class="fish-cell${known ? '' : ' unknown'}${on}" data-go="fish" data-id="${sp.id}">
-        ${moon}${fishIcon(sp, known)}<span>${known ? esc(sp.name) : '?'}</span>
+        ${moon}${season}${fishIcon(sp, known)}<span>${known ? esc(sp.name) : '?'}</span>
       </button>`;
     }).join('');
     // 드문 친구: 운이 좋으면 지나가는 큰 손님들
@@ -876,6 +881,9 @@ export class Menu {
       .join('');
     const rarePick = this.picked?.startsWith('rare:') ? RARE.find((d) => `rare:${d.id}` === this.picked) : null;
     const sp = this.picked ? fishById(this.picked) : null;
+    // 만나는 철 (계절 친구만)
+    const hint = sp ? seasonHint(sp) : null;
+    const seasonLine = sp && hint ? `<p class="season-line">📅 ${esc(hint)}${seasonCount(sp, SEASON) <= 0 ? ` · 지금(${SEASON.name})은 철이 아니에요` : ''}</p>` : '';
     let detail = `<p class="dex-tip">물고기를 눌러 보세요. 물속에서 가만히 바라보면 도감에 담겨요.</p>`;
     if (rarePick && save.rare?.[rarePick.id]) {
       const rule = ruleById(rarePick.rule);
@@ -894,11 +902,12 @@ export class Menu {
         <p class="ttl">${esc(sp.name)} <i>${esc(sp.scientific)}</i></p>
         <p class="meta">수심 ${sp.depth[0]}–${sp.depth[1]}m · 처음 만난 날 ${save.met[sp.id] ?? '-'}</p>
         <p>${esc(sp.note)}</p>
+        ${seasonLine}
         ${save.night.includes(sp.id) && sp.nightNote ? `<p class="night-note">🌙 ${esc(sp.nightNote)}</p>` : save.night.includes(sp.id) ? '<p class="night-note">🌙 밤에도 만났어요.</p>' : ''}
         ${rule ? `<p class="rule-link">함께 배운 수칙 · ${esc(rule.title)}</p>` : ''}
       </div>`;
     } else if (sp && !rarePick) {
-      detail = `<div class="dex-detail"><p class="ttl">아직 못 만난 친구</p><p>수심 ${sp.depth[0]}–${sp.depth[1]}m 어딘가에 살아요.${sp.night === 'only' ? ' 밤에만 나와요.' : sp.night === 'hide' ? ' 낮에 만나요.' : ''}</p></div>`;
+      detail = `<div class="dex-detail"><p class="ttl">아직 못 만난 친구</p><p>수심 ${sp.depth[0]}–${sp.depth[1]}m 어딘가에 살아요.${sp.night === 'only' ? ' 밤에만 나와요.' : sp.night === 'hide' ? ' 낮에 만나요.' : ''}</p>${seasonLine}</div>`;
     }
     return `${this.back(t('menu.dex'), `${save.fish.length} / ${FISH.length}`)}
       <div class="dex-tabs">${tabs}</div>

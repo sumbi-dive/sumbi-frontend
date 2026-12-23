@@ -5,6 +5,7 @@ import seasData from './seas.json';
 import timesData from './times.json';
 import badgesData from './badges.json';
 import weathersData from './weathers.json';
+import type { SeasonId } from '../season';
 
 export interface FishLook {
   body: string;
@@ -38,7 +39,7 @@ export interface FishSpecies {
   spiny?: boolean;
   crawler?: boolean;
   /** 몸 윤곽. 없으면 보통 물고기 */
-  shape?: 'disc' | 'round' | 'box' | 'slim' | 'ray' | 'eel' | 'octopus' | 'urchin' | 'feather' | 'cuttle' | 'lobster' | 'shell' | 'otter';
+  shape?: 'disc' | 'round' | 'box' | 'slim' | 'ray' | 'eel' | 'octopus' | 'urchin' | 'feather' | 'cuttle' | 'lobster' | 'shell' | 'otter' | 'jelly';
   /** 밤에는: sleep 바위 가까이에서 잠들어요 · hide 숨어서 안 보여요 · only 밤에만 나와요 */
   night?: 'sleep' | 'hide' | 'only';
   /** 밤에 다시 만났을 때 보여 주는 말 */
@@ -49,6 +50,8 @@ export interface FishSpecies {
   tailShape?: 'fork' | 'round' | 'lunate' | 'fan' | 'whip' | 'none';
   /** 사는 바다. 없으면 열대 산호초 */
   seas?: SeaId[];
+  /** 계절마다 마릿수 배율 (없으면 1, 0이면 그 계절엔 오지 않아요) */
+  seasons?: Partial<Record<SeasonId, number>>;
   /** 처음 만났을 때 배우는 수칙 */
   rule?: string;
   look: FishLook;
