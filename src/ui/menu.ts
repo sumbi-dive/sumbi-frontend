@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import { QUALITY, saverOn } from '../quality';
 import { dayKey, persist, replaceSave, save, type LogEntry, type SaveData } from '../save';
 import { seasonCount, seasonHint, SEASONS } from '../season';
+import { bests, buckets, minSec, type Bucket, type Range } from '../progress';
 import { SEA, SEASON, SEASON_TEXT, SUIT, TIME, WATER_TEMP, WEATHER } from '../seas';
 import { levelOpen, pickedLevel, type LevelN } from '../badges';
 import { openFeedback } from './feedback';
@@ -52,6 +53,8 @@ export class Menu {
   private pendingMode: DiveMode = 'free';
   /** 도감에서 보고 있는 바다 탭 */
   private dexSea: SeaId = SEA.id;
+  /** 나의 숨 기록: 주별·달별 */
+  private range: Range = 'week';
   /** 사진첩: 보고 있는 바다 ('all'이면 모두), 불러온 사진, 크게 보는 사진 */
   private albumSea: SeaId | 'all' = 'all';
   private photos: Photo[] = [];
@@ -80,7 +83,10 @@ export class Menu {
     this.el.addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest<HTMLElement>('[data-go]');
       if (btn) this.go(btn.dataset.go!, btn.dataset.id);
+      else this.showTip(e.target as HTMLElement);
     });
+    // 그래프 막대에 손가락이나 마우스를 올리면 그 기간 숫자를 보여 줘요
+    this.el.addEventListener('pointerover', (e) => this.showTip(e.target as HTMLElement));
     // toggle은 거품처럼 올라오지 않아서 잡기 단계에서 들어요
     this.el.addEventListener(
       'toggle',
@@ -211,6 +217,11 @@ export class Menu {
         persist();
         location.reload();
       }
+      return;
+    }
+    if (action === 'range') {
+      this.range = id === 'month' ? 'month' : 'week';
+      this.render();
       return;
     }
     if (action === 'dex-sea') {
@@ -928,6 +939,18 @@ export class Menu {
   }
 
   /** 다이빙 일지: 최근 것이 위로 */
+  /** 그래프 막대의 data-tip을 그래프 아래 한 줄에 */
+  private showTip(target: HTMLElement) {
+    const bar = target.closest?.<SVGElement>('[data-tip]');
+    if (!bar) return;
+    const box = bar.closest('.progress-chart');
+    const tip = box?.querySelector<HTMLElement>('.chart-tip');
+    if (!tip) return;
+    tip.textContent = bar.dataset.tip ?? '';
+    box!.querySelectorAll('.bar-hit.on').forEach((x) => x.classList.remove('on'));
+    bar.classList.add('on');
+  }
+
   private logbook() {
     const log = save.log;
     const body = log.length
@@ -937,8 +960,115 @@ export class Menu {
           .map(([e, n]) => logCard(e, n))
           .join('')}</ol>`
       : '<p class="none">아직 일지가 비어 있어요. 프리다이빙 한 번, 펀다이빙이나 물질을 마치면 한 장씩 남아요.</p>';
-    return `${this.back(t('menu.log'), `${log.length}장`)}${weekView()}${cardDays()}${badgeShelf()}${depthGraph()}<p class="sec-title">일지</p>${body}`;
+    return `${this.back(t('menu.log'), `${log.length}장`)}${weekView()}${progressView(this.range)}${cardDays()}${badgeShelf()}${depthGraph()}<p class="sec-title">일지</p>${body}`;
   }
+}
+
+/** 지난 기간보다 늘었는지 한 줄로 (처음이거나 같으면 빈칸) */
+function delta(cur: number, prev: number, unit: (v: number) => string, word: string) {
+  if (!cur) return '';
+  if (!prev) return `<em class="up">처음</em>`;
+  const d = cur - prev;
+  if (Math.abs(d) < 0.05) return `<em>${word}${word.endsWith('주') ? '와' : '과'} 같아요</em>`;
+  return d > 0 ? `<em class="up" title="${word}보다 ${unit(d)} 더">▲ ${unit(d)}</em>` : `<em title="${word}보다 ${unit(-d)} 덜">▽ ${unit(-d)}</em>`;
+}
+
+/**
+ * 막대 그래프 하나 (한 가지 값, 한 축).
+ * down이면 위 수면에서 아래로 내려가는 막대(깊이), 아니면 바닥에서 올라가는 막대
+ */
+function barChart(list: Bucket[], value: (b: Bucket) => number, opt: { title: string; unit: (v: number) => string; step: number; min: number; down?: boolean; color: string; aria: string }) {
+  const W = 300;
+  const H = 132;
+  const pad = { l: 30, r: 6, t: opt.down ? 16 : 14, b: opt.down ? 18 : 18 };
+  const vals = list.map(value);
+  const max = Math.max(opt.min, ...vals);
+  const top = Math.ceil(max / opt.step) * opt.step;
+  const pw = W - pad.l - pad.r;
+  const ph = H - pad.t - pad.b;
+  const slot = pw / list.length;
+  const bw = Math.min(22, slot * 0.56);
+  const scale = (v: number) => (v / top) * ph;
+  const best = Math.max(...vals);
+  const bestAt = vals.lastIndexOf(best);
+  const ticks: number[] = [];
+  for (let v = 0; v <= top + 1e-6; v += opt.step) ticks.push(v);
+  // 눈금: 깊이는 위가 0, 숨 참기는 아래가 0
+  const ty = (v: number) => (opt.down ? pad.t + scale(v) : pad.t + ph - scale(v));
+  const grid = ticks
+    .map((v) => `<line x1="${pad.l}" x2="${W - pad.r}" y1="${ty(v).toFixed(1)}" y2="${ty(v).toFixed(1)}" class="${v === 0 ? 'base' : 'grid'}"/><text x="${pad.l - 4}" y="${(ty(v) + 3).toFixed(1)}" text-anchor="end">${opt.unit(v)}</text>`)
+    .join('');
+  const bars = list
+    .map((b, i) => {
+      const v = vals[i];
+      const cx = pad.l + slot * (i + 0.5);
+      const h = scale(v);
+      const r = Math.min(4, h / 2, bw / 2);
+      const x0 = cx - bw / 2;
+      // 데이터 끝만 둥글게 (기준선 쪽은 각지게)
+      const path = !v
+        ? ''
+        : opt.down
+          ? `M${x0} ${pad.t} h${bw} v${(h - r).toFixed(1)} q0 ${r} ${-r} ${r} h${-(bw - 2 * r)} q${-r} 0 ${-r} ${-r} Z`
+          : `M${x0} ${pad.t + ph} h${bw} v${-(h - r).toFixed(1)} q0 ${-r} ${-r} ${-r} h${-(bw - 2 * r)} q${-r} 0 ${-r} ${r} Z`;
+      const tip = `${b.long} · ${v ? `${opt.title} ${opt.unit(v)}` : '프리다이빙 없음'} · 들어간 날 ${b.days}일 · 물속 ${b.minutes}분`;
+      // 가장 높은 막대와 마지막 막대에만 숫자를 적어요
+      const label = v && (i === bestAt || i === list.length - 1) ? `<text class="val" x="${cx.toFixed(1)}" y="${(opt.down ? pad.t + h + 11 : pad.t + ph - h - 4).toFixed(1)}" text-anchor="middle">${opt.unit(v)}</text>` : '';
+      return `<g class="bar-hit" data-tip="${esc(tip)}" tabindex="0" role="img" aria-label="${esc(tip)}">
+        <rect x="${(pad.l + slot * i).toFixed(1)}" y="${pad.t - 6}" width="${slot.toFixed(1)}" height="${ph + 12}" fill="transparent"/>
+        ${path ? `<path d="${path}" fill="${opt.color}"/>` : `<circle cx="${cx.toFixed(1)}" cy="${(opt.down ? pad.t + 3 : pad.t + ph - 3).toFixed(1)}" r="1.6" class="empty"/>`}
+        ${label}
+        <text class="x" x="${cx.toFixed(1)}" y="${opt.down ? H - 4 : H - 4}" text-anchor="middle">${b.label}</text>
+      </g>`;
+    })
+    .join('');
+  return `<figure class="progress-chart">
+      <figcaption>${opt.title}</figcaption>
+      <svg viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(opt.aria)}">${grid}${bars}</svg>
+      <p class="chart-tip" aria-live="polite">막대를 누르면 그 기간 기록을 보여 줘요</p>
+    </figure>`;
+}
+
+/** 나의 숨 기록: 주별·달별 그래프, 이번 기간 숫자, 최고 기록 */
+function progressView(range: Range) {
+  if (!save.log.length) return '';
+  const list = buckets(save.log, range);
+  const cur = list[list.length - 1];
+  const prev = list[list.length - 2];
+  const word = range === 'week' ? '지난주' : '지난달';
+  const m = (v: number) => `${v.toFixed(1)}m`;
+  const s = (v: number) => (v >= 60 ? minSec(v) : `${Math.round(v)}초`);
+  /** 그래프 눈금과 막대 숫자: 1:30처럼 */
+  const clock = (v: number) => `${Math.floor(v / 60)}:${String(Math.round(v % 60)).padStart(2, '0')}`;
+  const tabs = (['week', 'month'] as const)
+    .map((r) => `<button class="${r === range ? 'on' : ''}" data-go="range" data-id="${r}" aria-pressed="${r === range}">${r === 'week' ? '주별' : '달별'}</button>`)
+    .join('');
+  const anyFree = list.some((b) => b.depth > 0);
+  const charts = anyFree
+    ? `${barChart(list, (b) => b.depth, { title: '가장 깊이 간 곳', unit: (v) => `${+v.toFixed(1)}m`, step: 5, min: 5, down: true, color: '#1a7fa3', aria: `${range === 'week' ? '최근 8주' : '최근 6달'} 프리다이빙 가장 깊이 간 곳` })}
+       ${barChart(list, (b) => b.hold, { title: '가장 오래 숨 참기', unit: clock, step: 30, min: 30, color: '#3a9d7a', aria: `${range === 'week' ? '최근 8주' : '최근 6달'} 프리다이빙 가장 오래 숨 참기` })}`
+    : '<p class="week-note">프리다이빙을 하면 깊이와 숨 참기 그래프가 생겨요.</p>';
+  const table = `<details class="progress-table"><summary>표로 보기</summary><table>
+      <thead><tr><th>기간</th><th>가장 깊이</th><th>숨 참기</th><th>들어간 날</th><th>물속</th></tr></thead>
+      <tbody>${[...list].reverse().map((b) => `<tr><td>${b.long}</td><td>${b.depth ? m(b.depth) : '–'}</td><td>${b.hold ? s(b.hold) : '–'}</td><td>${b.days}일</td><td>${b.minutes}분</td></tr>`).join('')}</tbody>
+    </table></details>`;
+  const best = bests(save.log);
+  const bestList = best.length
+    ? `<ul class="best-list">${best.map((b) => `<li><i aria-hidden="true">${b.icon}</i><span>${esc(b.title)}<em>${esc(b.note)}</em></span><b>${esc(b.value)}</b></li>`).join('')}</ul>`
+    : '';
+  return `<p class="sec-title">나의 숨 기록 <em>${range === 'week' ? '최근 8주' : '최근 6달'}</em></p>
+    <section class="progress">
+      <div class="range-tabs" role="group" aria-label="기간">${tabs}</div>
+      <p class="tiles-when">${range === 'week' ? '이번 주' : '이번 달'} <em>▲▽ ${word}${range === 'week' ? '와' : '과'} 견주어</em></p>
+      <div class="progress-tiles">
+        <div><b>${cur.depth ? m(cur.depth) : '–'}</b><span>가장 깊이</span>${delta(cur.depth, prev.depth, m, word)}</div>
+        <div><b>${cur.hold ? s(cur.hold) : '–'}</b><span>숨 참기</span>${delta(cur.hold, prev.hold, s, word)}</div>
+        <div><b>${cur.minutes}<small>분</small></b><span>물속 시간</span>${delta(cur.minutes, prev.minutes, (v) => `${Math.round(v)}분`, word)}</div>
+      </div>
+      ${charts}
+      ${table}
+    </section>
+    ${best.length ? `<p class="sec-title">나의 최고 기록 <em>일지 ${save.log.length}장에서</em></p>${bestList}` : ''}`;
 }
 
 /** 지난 카드: 들어간 날마다 그날의 카드 (최근 것부터 12일) */
