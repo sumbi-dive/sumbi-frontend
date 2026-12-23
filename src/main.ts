@@ -3,7 +3,7 @@ import { SoundEngine } from './audio/sound';
 import { pickedLevel } from './badges';
 import { DiveFlow, type DiveMode } from './dive/flow';
 import { FISH } from './data';
-import { meetFish, persist, save } from './save';
+import { dayKey, meetFish, persist, save } from './save';
 import { coralStage } from './health';
 import { Controls, isTouch } from './sea/controls';
 import { DiverBody } from './sea/diver';
@@ -125,6 +125,7 @@ const hud = new Hud(
       flow.endFloat();
     },
     current: () => (flow.phase === 'intro' ? null : flow.mode),
+    openCard: (day) => void openTodayCard(day),
   },
   () => {
     save.muted = !save.muted;
@@ -228,18 +229,49 @@ function summaryBox(html: string) {
   box.querySelector('.card-open')?.addEventListener('click', () => void openTodayCard());
   return box;
 }
-/** 오늘의 카드: 그날 일지를 모아 그린 그림을 카드로 띄워요 */
-async function openTodayCard() {
-  const made = await drawTodayCard();
+/**
+ * 오늘의 카드: 그날 일지를 모아 그린 그림을 카드로 띄워요 (day를 주면 그날 카드).
+ * 폰에서는 공유하기로 메신저·사진첩에 바로 보내고, 어디서나 그림 파일로 저장할 수 있어요
+ */
+async function openTodayCard(day?: string) {
+  const made = await drawTodayCard(day);
   if (!made) return;
-  const url = URL.createObjectURL(made.blob);
+  const { blob, stats } = made;
+  const url = URL.createObjectURL(blob);
+  const date = new Date(`${stats.day}T12:00:00`);
+  const isToday = stats.day === dayKey(new Date());
+  const file = new File([blob], `숨비-${stats.day}.png`, { type: 'image/png' });
+  const canShare = !!navigator.canShare?.({ files: [file] });
   const box = document.createElement('div');
   box.className = 'today-card';
-  const img = document.createElement('img');
+  box.innerHTML = `<img alt="" />
+    <div class="card-actions">
+      ${canShare ? '<button type="button" data-act="share">📤 공유하기</button>' : ''}
+      <button type="button" data-act="save">💾 그림으로 저장</button>
+    </div>
+    <p class="card-note" aria-live="polite"></p>`;
+  const img = box.querySelector('img')!;
   img.src = url;
-  img.alt = `오늘의 카드: ${made.stats.dives}번 들어가 가장 깊이 ${made.stats.maxDepth.toFixed(1)}m`;
-  box.appendChild(img);
-  overlay.sheet('오늘의 카드', '오늘 다녀온 바다', box, '닫기', () => URL.revokeObjectURL(url), 'card-sheet');
+  img.alt = `${date.getMonth() + 1}월 ${date.getDate()}일 카드: ${stats.dives}번 들어가 가장 깊이 ${stats.maxDepth.toFixed(1)}m`;
+  const note = box.querySelector<HTMLElement>('.card-note')!;
+  box.querySelector('[data-act="share"]')?.addEventListener('click', async () => {
+    try {
+      await navigator.share({ files: [file], title: '숨비 · 오늘의 바다', text: `${date.getMonth() + 1}월 ${date.getDate()}일, 해솔과 다녀온 바다 🫧` });
+      note.textContent = '보냈어요.';
+    } catch (e) {
+      // 공유 창을 닫은 건 괜찮아요
+      if ((e as DOMException).name !== 'AbortError') note.textContent = '공유하지 못했어요. 그림으로 저장해 보세요.';
+    }
+  });
+  box.querySelector('[data-act="save"]')!.addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = file.name;
+    a.click();
+    note.textContent = `${file.name}로 저장했어요.`;
+  });
+  const title = isToday ? '오늘 다녀온 바다' : `${date.getMonth() + 1}월 ${date.getDate()}일 다녀온 바다`;
+  overlay.sheet('오늘의 카드', title, box, '닫기', () => URL.revokeObjectURL(url), 'card-sheet');
 }
 // 그냥 떠 있기를 마치면 짧게 돌아보고 첫 화면으로
 flow.onFloatEnd = (s) => {

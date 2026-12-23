@@ -202,7 +202,10 @@ export async function drawTodayCard(day?: string): Promise<{ blob: Blob; stats: 
     for (let i = 0; i < 26; i++) {
       const r = 4 + ((i * 37) % 14);
       g.beginPath();
-      g.arc(px + ((i * 151) % pw), py + ph - ((i * 97) % ph), r, 0, Math.PI * 2);
+      // 늘 같은 자리지만 한 줄로 늘어서지 않게 흩어요
+      const hx = Math.abs(Math.sin(i * 12.9898) * 43758.5453) % 1;
+      const hy = Math.abs(Math.sin(i * 78.233) * 12543.123) % 1;
+      g.arc(px + hx * pw, py + hy * ph, r, 0, Math.PI * 2);
       g.fill();
     }
     if (!imgs.length) {
@@ -251,11 +254,11 @@ export async function drawTodayCard(day?: string): Promise<{ blob: Blob; stats: 
   // 오늘 만난 친구 · 드문 친구 · 바다 지키기 (있는 것만 한 줄씩)
   let ly = sy + 140 + 72;
   const line = (text: string) => {
-    if (ly > CARD_H - 100) return;
+    if (ly > CARD_H - 96) return;
     g.font = `600 36px ${FONT}`;
     g.fillStyle = '#fff';
     g.fillText(fit(g, text, pw), px, ly);
-    ly += 58;
+    ly += 56;
   };
   const rareNames = s.rare.map((id) => RARE.find((r) => r.id === id)).filter(Boolean).map((r) => `${r!.icon} ${r!.name}`);
   if (rareNames.length) line(`✨ 드문 친구  ${rareNames.join(' · ')}`);
@@ -269,9 +272,9 @@ export async function drawTodayCard(day?: string): Promise<{ blob: Blob; stats: 
   g.font = `500 28px ${FONT}`;
   g.globalAlpha = 0.8;
   g.fillStyle = '#fff';
-  g.fillText(`도감 ${save.fish.length}종 · 해솔과 함께`, px, CARD_H - 58);
+  g.fillText(`도감 ${save.fish.length}종 · 해솔과 함께`, px, CARD_H - 44);
   g.textAlign = 'right';
-  g.fillText('sumbi 🫧', CARD_W - pad, CARD_H - 58);
+  g.fillText('sumbi 🫧', CARD_W - pad, CARD_H - 44);
   g.textAlign = 'left';
   g.globalAlpha = 1;
 
