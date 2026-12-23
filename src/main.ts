@@ -61,6 +61,7 @@ import { Samchon, Tewak } from './sea/haenyeo';
 import { ROUGH, SEA, TIME, WEATHER } from './seas';
 import { addPhoto, grab, type PhotoSubject } from './photos';
 import { applyAccess, soundCaptionsOn } from './access';
+import { dayStats, drawTodayCard } from './todayCard';
 
 // 글자 크기·자막·움직임 줄이기를 먼저 반영해요 (첫 화면부터)
 applyAccess();
@@ -218,12 +219,27 @@ flow.onDiveEnd = (s) => {
   const box = summaryBox(v.html);
   overlay.sheet(v.kicker, v.title, box, '쉬러 가기', undefined, 'summary');
 };
-/** 요약 카드 내용 + 맨 아래 "의견 남기기" (막 끝냈을 때가 가장 잘 기억나요) */
+/** 요약 카드 내용 + 오늘의 카드 + 맨 아래 "의견 남기기" (막 끝냈을 때가 가장 잘 기억나요) */
 function summaryBox(html: string) {
   const box = document.createElement('div');
-  box.innerHTML = `${html}<button type="button" class="fb-open">의견 남기기 · 1분이면 돼요</button>`;
+  const hasDay = !!dayStats();
+  box.innerHTML = `${html}${hasDay ? '<button type="button" class="card-open">📸 오늘의 카드 보기</button>' : ''}<button type="button" class="fb-open">의견 남기기 · 1분이면 돼요</button>`;
   box.querySelector('.fb-open')!.addEventListener('click', () => openFeedback());
+  box.querySelector('.card-open')?.addEventListener('click', () => void openTodayCard());
   return box;
+}
+/** 오늘의 카드: 그날 일지를 모아 그린 그림을 카드로 띄워요 */
+async function openTodayCard() {
+  const made = await drawTodayCard();
+  if (!made) return;
+  const url = URL.createObjectURL(made.blob);
+  const box = document.createElement('div');
+  box.className = 'today-card';
+  const img = document.createElement('img');
+  img.src = url;
+  img.alt = `오늘의 카드: ${made.stats.dives}번 들어가 가장 깊이 ${made.stats.maxDepth.toFixed(1)}m`;
+  box.appendChild(img);
+  overlay.sheet('오늘의 카드', '오늘 다녀온 바다', box, '닫기', () => URL.revokeObjectURL(url), 'card-sheet');
 }
 // 그냥 떠 있기를 마치면 짧게 돌아보고 첫 화면으로
 flow.onFloatEnd = (s) => {
